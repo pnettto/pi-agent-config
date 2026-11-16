@@ -18,6 +18,7 @@
     "extensions/shared",
     "extensions/session-time-limit.ts",
     "extensions/status-footer.ts",
+    "extensions/tool-calls.ts",
     "extensions/yolo.ts"
   ],
   "prompts": [

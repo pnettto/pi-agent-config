@@ -62,6 +62,7 @@
 !/extensions/shared/removal-session.ts
 !/extensions/shared/report-state.mjs
 !/extensions/status-footer.ts
+!/extensions/tool-calls.ts
 !/extensions/tests/deletion-gate.test.mjs
 !/extensions/tests/file-explorer.test.mjs
 !/extensions/tests/permission-gate.test.mjs
