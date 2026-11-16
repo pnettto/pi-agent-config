@@ -1,7 +1,7 @@
 /**
  * Status Footer — a richer, prettier status bar.
  *
- * Line 1:  📁 cwd  ⎇ branch ✚dirty ↑ahead ↓behind · session name        ⠹ editing main.ts · ⏱ 12m · 14:32
+ * Line 1:  📁 cwd  ⎇ branch ✚dirty ↑ahead ↓behind · session name        ⠹ editing main.ts · ⏱ 12m (active time; frozen when idle)
  * Line 2:  ◔ ▰▰▰▱▱▱▱▱▱▱ 31% 62k/200k   ↑12k ↓3.1k ⚡92% $0.42            ● claude-opus-4-8 · high
  * Line 3:  extension statuses (only when something set one)
  *
@@ -43,7 +43,7 @@ const shortCwd = (cwd: string) => {
 
 export default function (pi: ExtensionAPI) {
 	let enabled = true;
-	let options: { enabled?: boolean; showClock?: boolean; showCost?: boolean } = {};
+	let options: { enabled?: boolean; showCost?: boolean } = {};
 	let ctxRef: ExtensionContext | undefined;
 	let requestRender: () => void = () => {};
 
@@ -55,7 +55,7 @@ export default function (pi: ExtensionAPI) {
 	let turnCount = 0;
 	let lastRunMs: number | undefined;
 	let runStartedAt = 0;
-	const sessionStart = Date.now();
+	let activeMs = 0; // accumulated working time across finished runs
 	let git: Git = { dirty: 0, untracked: 0, ahead: 0, behind: 0 };
 
 	// ---- git -------------------------------------------------------------
@@ -142,7 +142,7 @@ export default function (pi: ExtensionAPI) {
 				frame++;
 				if (busy) tui.requestRender();
 			}, 90);
-			const tick = setInterval(() => tui.requestRender(), 30_000); // keep clock/duration fresh
+			const tick = setInterval(() => busy && tui.requestRender(), 30_000); // keep duration fresh
 			const gitPoll = setInterval(refreshGit, 20_000);
 
 			const sep = theme.fg("borderMuted", " · ");
@@ -187,12 +187,11 @@ export default function (pi: ExtensionAPI) {
 					} else {
 						act = lastRunMs !== undefined ? c("dim", `last run ${fmtDur(lastRunMs)}`) : "";
 					}
-					const clock = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+					const worked = activeMs + (busy ? Date.now() - runStartedAt : 0);
 					const r1 = [
 						act,
-						c("dim", `⏱ ${fmtDur(Date.now() - sessionStart)}`),
+						c("dim", `⏱ ${fmtDur(worked)}`),
 						c("dim", `🔧 ${toolCount}`) + (toolErrors ? c("error", ` ✗${toolErrors}`) : ""),
-						options.showClock !== false ? c("dim", clock) : "",
 					]
 						.filter(Boolean)
 						.join(sep);
@@ -294,9 +293,11 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("agent_settled", async () => {
+		if (!busy) return;
 		busy = false;
 		activity = undefined;
 		lastRunMs = Date.now() - runStartedAt;
+		activeMs += lastRunMs;
 		refreshGit();
 		requestRender();
 	});

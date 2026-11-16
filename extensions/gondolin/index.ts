@@ -628,7 +628,7 @@ export default function (pi: ExtensionAPI) {
 		vm = created;
 		ctx?.ui.setStatus(
 			"gondolin",
-			ctx.ui.theme.fg("accent", `Gondolin: ${path.basename(localCwd)} · ${created.id.slice(0, 8)}`),
+			ctx.ui.theme.fg("accent", `Gondolin: ${path.basename(localCwd)}`),
 		);
 		ctx?.ui.notify(`Gondolin VM ready. ${localCwd} is mounted at ${GUEST_WORKSPACE}.`, "info");
 		return created;

@@ -213,7 +213,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
       const fit = (s: string, w: number) => { const t = truncateToWidth(s, Math.max(0,w)); return t + ' '.repeat(Math.max(0, w - visibleWidth(t))); };
       const w = Math.max(1, Math.min(104, width)), inner = Math.max(0,w-4);
       const narrow = w < 68;
-      const frame = (s: string) => paint('│ ', 'border') + fit(s,inner) + paint(' │','border');
+      const frame = (s: string) => paint('│ ', 'accent') + fit(s,inner) + paint(' │','accent');
       // Previous maximum was 30 rows. Use 45 rows, constrained by the terminal.
       const height = Math.min(45, Math.max(8, tui.terminal.rows - 2));
       const available = Math.max(1, height - 8);
@@ -292,7 +292,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
       });
       const selectedRow = navigation.findIndex(row=>row.index===selected);
       const start = Math.max(0,Math.min(selectedRow-Math.floor(available/2),navigation.length-available));
-      const lines = [paint(`╭${'─'.repeat(Math.max(0,w-2))}╮`, 'border'), frame(theme.bold('Extensions')), frame(tabs.map((name,i) => i === tab ? theme.bold(paint(narrow ? name.slice(0,3) : name,'accent')) : paint(narrow ? name.slice(0,3) : name,'muted')).join('    ')), frame(searching ? search.render(inner)[0] : paint(search.getValue() ? `Filter: ${search.getValue()}` : '/ Search', 'muted')), frame(narrow ? paint(settingsFocused ? 'Settings · editing' : detailsFocused ? 'Details · selected' : 'Extensions · selected','accent') : paint(fit(detailsFocused ? 'Items' : '● Items',lw),detailsFocused ? 'muted' : 'accent') + paint(' │ ',detailsFocused ? 'accent' : 'border') + paint(settingsFocused ? '● Settings · editing' : detailsFocused ? '● Details · selected' : 'Details',detailsFocused ? 'accent' : 'muted'))];
+      const lines = [paint(`╭${'─'.repeat(Math.max(0,w-2))}╮`, 'accent'), frame(theme.bold('Extensions')), frame(tabs.map((name,i) => i === tab ? theme.bold(paint(narrow ? name.slice(0,3) : name,'accent')) : paint(narrow ? name.slice(0,3) : name,'muted')).join('    ')), frame(searching ? search.render(inner)[0] : paint(search.getValue() ? `Filter: ${search.getValue()}` : '/ Search', 'muted')), frame(narrow ? paint(settingsFocused ? 'Settings · editing' : detailsFocused ? 'Details · selected' : 'Extensions · selected','accent') : paint(fit(detailsFocused ? 'Items' : '● Items',lw),detailsFocused ? 'muted' : 'accent') + paint(' │ ',detailsFocused ? 'accent' : 'border') + paint(settingsFocused ? '● Settings · editing' : detailsFocused ? '● Details · selected' : 'Details',detailsFocused ? 'accent' : 'muted'))];
       for (let row=0; row<available; row++) {
        const nav = navigation[start+row];
        const idx = nav?.index ?? -1, entry = items[idx];
@@ -312,7 +312,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
        lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left,lw) + paint(' │ ',detailsFocused ? 'accent' : 'border') + right));
       }
       const position = detailsFocused ? `Details ${detailOffset+1}–${Math.min(details.length,detailOffset+available)} / ${details.length}` : `${items.length ? selected+1 : 0} / ${items.length}`;
-      lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 2 ? '↑↓ read    Enter change    ← list    Esc back' : detailCursor === settingsEntry && settingsEntry >= 0 ? 'Enter edit settings    ↑↓ navigate    ← list    Esc back' : '↑↓ navigate    ← list    Esc back') : narrow ? '↑↓ select · → details · Tab sections' : '↑↓ select    → details    Tab sections    Space switch    d technical    Esc close','muted')), paint(`╰${'─'.repeat(Math.max(0,w-2))}╯`,'border'));
+      lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 2 ? '↑↓ read    Enter change    ← list    Esc back' : detailCursor === settingsEntry && settingsEntry >= 0 ? 'Enter edit settings    ↑↓ navigate    ← list    Esc back' : '↑↓ navigate    ← list    Esc back') : narrow ? '↑↓ select · → details · Tab sections' : '↑↓ select    → details    Tab sections    Space switch    d technical    Esc close','muted')), paint(`╰${'─'.repeat(Math.max(0,w-2))}╯`,'accent'));
       return lines.map(line => truncateToWidth(line,w));
      },
     };

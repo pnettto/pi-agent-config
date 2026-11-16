@@ -200,8 +200,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 					overlayTui = tui;
 					overlayDone = () => done(undefined);
 					return {
-						render: (width: number) =>
-							lastStatusText ? [" ".repeat(Math.max(0, width - plainLen(lastStatusText))) + lastStatusText] : [],
+						render: () => (lastStatusText ? [" " + lastStatusText] : []),
 						invalidate() {},
 						handleInput() {},
 					};
@@ -210,7 +209,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 					overlay: true,
 					overlayOptions: () => ({
 						anchor: "top-right",
-						width: 14,
+						width: Math.max(1, plainLen(lastStatusText ?? "") + 1),
 						margin: { top: 0, right: 1 },
 						nonCapturing: true,
 					}),
