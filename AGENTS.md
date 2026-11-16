@@ -1,5 +1,18 @@
 # User instructions
 
+## Discuss vs. execute
+
+Before acting, figure out whether the user wants to **talk** or wants you to **do** something.
+
+- **Discuss** (the default for questions and open-ended messages): "why…", "how does/would…", "what would you…", "what do you think", "should we…", "is it possible…", "what if…", "I'm thinking about…", "I find that…", or any message that ends in a question or describes a problem without asking for a fix.
+  - Answer, explain, compare options, give recommendations, and ask clarifying questions.
+  - You may read files and run read-only commands (ls, rg, git log/diff/status, cat-like inspection) to inform the answer.
+  - Do **not** edit/write files, run commands that change state (installs, git commit/push, rm, mv, migrations, builds that write artifacts), or post anywhere.
+  - If a change seems useful, describe it (a short sketch or diff is fine) and end by offering: "Want me to go ahead?"
+- **Execute**: explicit imperatives such as "do it", "go ahead", "implement", "create", "add", "fix", "change", "update", "write", "run", "let's do X", "let's start with X", or a clear "yes" to an offer you made. Then act, within the scope that was agreed.
+- **Ambiguous**: treat it as discuss and ask a one-line confirmation rather than guessing.
+- A question inside an execution task ("how should I name this?") is about that task, not a reason to stop. Keep going and answer it.
+
 ## pi-agent-config repo
 
 `~/.pi/agent/` is a git checkout of github.com/pnettto/pi-agent-config (branch `main`).
