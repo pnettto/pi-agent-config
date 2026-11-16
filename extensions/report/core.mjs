@@ -23,7 +23,11 @@ export async function collect(root, day) {
       const at=new Date(e.timestamp); if(!(at>=start&&at<end)) continue;
       const key=createHash('sha256').update(`${e.timestamp}|${m.role}|${text}`).digest('hex');
       if(seen.has(key)) continue; seen.add(key);
-      messages.push({at:at.toISOString(),role:m.role,text});
+      const t=`${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}`;
+      const clip=(x,n)=>{x=x.replace(/```[\s\S]*?```/g,'[code]').replace(/\s+/g,' ').trim();return x.length>n?x.slice(0,n)+'…':x;};
+      // Keep every user request (clipped) but only the final assistant reply of each turn.
+      if(m.role==='assistant'&&messages.length&&messages[messages.length-1].r==='a')messages.pop();
+      messages.push({t,r:m.role==='user'?'u':'a',x:clip(text,m.role==='user'?300:400)});
     }
     if(messages.length) sessions.push({cwd,messages});
   }

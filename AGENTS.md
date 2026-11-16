@@ -13,6 +13,6 @@ Whenever you add, change, rename, or remove an extension, prompt, theme, sound, 
 4. Run `python3 scripts/check-public.py` and make sure the gitleaks hooks pass. Never bypass hooks (`--no-verify`).
 5. Commit with a descriptive message and push to `origin main`.
 
-Don't consider the work finished until the repo is pushed.
+Steps 4–5 (check, commit, push) happen once, after the whole feature or fix is finished and working — not after every intermediate edit. While still developing or debugging, keep changes local. If unsure whether the work is done, ask before committing. Once a feature is complete, don't consider it finished until the repo is pushed.
 
 Never track or publish local-only files: `auth.json`, `settings.json`, live `models.json`, `mcp.json`, `sessions/`, `reports/`, `hawk-reports/`, `side-panels.json`, `models-store.json`, `bin/`, `install/`, `setup-backups/`, or any credentials/tokens.
