@@ -3,7 +3,7 @@
 My extensions, prompts, and reusable configuration for the [pi coding agent](https://github.com/earendil-works/pi).
 The checkout lives at `~/.pi/agent`; Git ignores everything except explicitly approved source files.
 
-See **[SHARING.md](SHARING.md)** for development, publication safety, and another-computer setup.
+New computer? See **[SETUP.md](SETUP.md)**. See **[SHARING.md](SHARING.md)** for development and publication safety.
 
 ```text
 extensions/    Extension source, helpers, and tests
@@ -12,6 +12,7 @@ defaults/      Safe settings/models defaults and shared keybindings
 themes/        pnetto-dark / pnetto-light themes
 sounds/        Kalimba.mp3 notification chime (self-made)
 AGENTS.md      Agent instructions for maintaining this repo
+SETUP.md       How to set up another computer
 scripts/       Setup and publication checks
 ```
 

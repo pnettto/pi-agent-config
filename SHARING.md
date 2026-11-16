@@ -40,6 +40,8 @@ existing values; apply those deliberately on each device.
 
 ## Another computer
 
+See **[SETUP.md](SETUP.md)** for a copy-paste prompt that has pi do this for you.
+
 Install Pi, Python 3, Git, and Gitleaks (`brew install gitleaks` on macOS).
 If `~/.pi/agent` does not exist yet, clone directly:
 
