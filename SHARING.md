@@ -1,0 +1,87 @@
+# Sharing Pi configuration safely
+
+This repository is `pnettto/pi-agent-config`. Its working tree can live directly at
+`~/.pi/agent`. It starts with a fresh history; the original `pi-extensions` GitHub
+repository remains unchanged. The previous local Git metadata is backed up outside
+the agent directory under `~/.pi/pi-extensions-backup-*`.
+
+## Layout and privacy
+
+- `extensions/`: reusable extension source, helpers, and tests.
+- `prompts/`: shared prompt templates, never generated reports or personal context.
+- `defaults/settings.json`: selected safe defaults, NOT live settings.
+- `defaults/keybindings.json`: shared shortcuts; local `keybindings.json` links here.
+- `resources.json`: explicit resources connected by setup.
+- `public-files.json`: exact files permitted in the Git index.
+
+The root `.gitignore` denies everything by default and allows exact source paths.
+New shared files must be added deliberately to BOTH `.gitignore` and
+`public-files.json`. Never approve credentials, live settings, session transcripts,
+reports, logs, caches, installed dependencies, VM images, or notification audio.
+Ignoring is not a security guarantee: tracked content still needs manual review.
+
+## This computer
+
+Edit shared files directly, then run `/reload` in Pi. Run
+`python3 scripts/setup.py` for a preview and add `--apply` to connect resources and
+install publication hooks. Setup supports a checkout at the agent directory or
+an external source checkout. It never replaces conflicting files. With
+`--adopt-identical`, identical existing files are backed up to ignored local
+`setup-backups/` before linking.
+
+Live settings stay local: setup only fills missing defaults recursively. It never
+copies local settings into defaults. Later changes to defaults do not override
+existing values; apply those deliberately on each device.
+
+## Another computer
+
+Install Pi, Python 3, Git, and Gitleaks (`brew install gitleaks` on macOS).
+If `~/.pi/agent` does not exist yet, clone directly:
+
+```sh
+git clone https://github.com/pnettto/pi-agent-config.git ~/.pi/agent
+python3 ~/.pi/agent/scripts/setup.py
+python3 ~/.pi/agent/scripts/setup.py --apply
+```
+
+If Pi has already created that directory, do NOT overwrite it. Clone into
+`~/.pi/pi-agent-config` instead, then preview and apply setup there. Setup links
+only approved resources into the existing agent directory and leaves private
+files and unlisted extensions alone. Resolve any reported conflicts manually.
+
+Authenticate to Pi and configure private integrations locally. Gondolin needs its
+own dependencies, VM image, and supported host. macOS Keychain integrations are
+not portable as-is. Notification audio is not distributed; install your own
+licensed sound at `~/.pi/agent/sounds/Kalimba.mp3`.
+
+To sync: commit/push here, pull elsewhere, rerun setup, then `/reload`. Setup does
+not automatically commit, push, or upload anything.
+
+## Before publishing
+
+Setup installs pre-commit and pre-push hooks. Both fail closed when Gitleaks is
+missing or reports a finding. They validate exact approved paths, reject
+symlinks/submodules, scan staged blobs rather than working files, and scan Git
+history. Pre-push additionally checks historical paths. CI repeats checks after
+upload; it is not a prevention boundary.
+
+1. Review `git diff` and `git diff --cached` for confidential material.
+2. Approve intended new source paths in `.gitignore` and `public-files.json`.
+3. Run `python3 scripts/check-public.py --history` after staging.
+4. Commit, review outgoing commits, and push normally. Do not bypass hooks or
+   use unattended `/yolo` publishing in this repository.
+
+Scanners cannot understand all sensitive prose. Keep GitHub secret scanning and
+push protection enabled where available. If a real secret is published, revoke
+or rotate it first; deleting the current file is insufficient.
+
+## Integration boundaries
+
+Existing source is not fully privacy-audited. Hawk names a personal service
+endpoint, though credentials are read from Keychain and are not distributed.
+Review personal URLs and workflows before making this repository public.
+
+Secrets come from environment/Keychain. Personal configuration and runtime writes
+must remain ignored, never publication-approved. Tests use temporary directories,
+not real credentials. Several extensions still hard-code `~/.pi/agent`, even
+though setup supports `--agent-dir`.
