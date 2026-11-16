@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, writeFileSync, readFileSync, mkdirSync, readdirSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
-const root = '/Users/p327gvf/.pi/agent/install/releases/1.5.2/node_modules';
+// Pi's bundled node_modules: PI_NODE_MODULES, else the newest installed release.
+const releases = join(homedir(), '.pi/agent/install/releases');
+const root = process.env.PI_NODE_MODULES ?? join(releases,
+ readdirSync(releases).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1), 'node_modules');
 const require = createRequire(`${root}/jiti/package.json`);
 const { createJiti } = require('jiti');
 const tui = await import(`${root}/@earendil-works/pi-tui/dist/index.js`);

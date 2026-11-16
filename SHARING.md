@@ -2,7 +2,7 @@
 
 This repository is `pnettto/pi-agent-config`. Its working tree can live directly at
 `~/.pi/agent`. It starts with a fresh history; the original `pi-extensions` GitHub
-repository remains unchanged. The previous local Git metadata is backed up outside
+repository is archived and points here. The previous local Git metadata is backed up outside
 the agent directory under `~/.pi/pi-extensions-backup-*`.
 
 ## Layout and privacy
