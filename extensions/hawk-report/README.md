@@ -41,7 +41,7 @@ Routes:
 - `task` (alias `tasks`): add daily tasks without replacing existing tasks; multiline content becomes one task per line. Optional `--time HH:MM` applies to each new task.
 - `file` (alias `files`): raw file upload to Hawk's private file storage, up to 100 MB. Requires the Hawk deployment's file storage to be configured.
 - `notepad`: a note in the day's task-log/notepad section, using the daily notes endpoint. This is separate from the Journal note collection.
-- `report`: optional integration with the report extension; generate/cache and post a daily report. Past days are final reports; today creates a separate **so far** snapshot. Existing reports/snapshots are not overwritten.
+- `report`: optional integration with the report extension; generate/cache and post a daily report. One private journal note per local user per day, id `pi-report-<username>-<YYYY-MM-DD>`, titled `<username> - dd.mm.yy` (the macOS login name, e.g. `pedronetto - 16.11.26`). Manual posts always regenerate and replace that note (Hawk keeps note history); today's snapshot and the final report share the same note. The automatic daily job posts yesterday once and skips days already published.
 - `status`: yesterday's automatic report publication state (or a busy indication).
 
 Text routes support `--file path` to read Markdown/text from a host file instead of inline text. Paths resolve on the host relative to Pi's working directory; `~/` is supported. Notes/tasks are limited to 50 KB per request, and task batches to 100 entries. New manual posts create new entries; they are not edit/sync commands. Manual posts are not automatically retried, because an interrupted response may still have saved successfully.

@@ -4,12 +4,16 @@ export async function request(base,path,token,body,signal) {
   if(!r.ok)throw new Error(`Hawk API returned HTTP ${r.status}`);
   return r.json();
 }
-export const noteId = day => `pi-report-${day}`;
-export async function publish(base,token,day,content,signal,snapshot=false) {
-  const id=noteId(day)+(snapshot?'-snapshot':''),existing=await request(base,`/api/notes/notes/${id}`,token,undefined,signal);
-  // Never overwrite an existing report, including one edited or trashed by the user.
-  if(existing)return {id,existing:true};
+import {userInfo} from 'node:os';
+export const userName = () => userInfo().username;
+const slug = s => s.normalize('NFKD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
+export const noteId = (day, user=userName()) => `pi-report-${slug(user)}-${day}`;
+export const noteTitle = (day, user=userName()) => { const [y,m,d]=day.split('-'); return `${user} - ${d}.${m}.${y.slice(2)}`; };
+// One note per user per day. Always replace: Hawk keeps note history.
+export async function publish(base,token,day,content,signal,user=userName()) {
   if(!content.trim()||Buffer.byteLength(content)>50000)throw new Error('Report is empty or too large');
-  await request(base,'/api/notes/notes',token,{id,title:`Pi report — ${day}${snapshot?' (so far)':''}`,day,content,isPublic:false,baseRev:0,snapshot:true},signal);
-  return {id,existing:false};
+  const id=noteId(day,user),existing=await request(base,`/api/notes/notes/${id}`,token,undefined,signal);
+  const baseRev=existing?(existing.rev??existing.note?.rev??existing.revision??0):0;
+  await request(base,'/api/notes/notes',token,{id,title:noteTitle(day,user),day,content,isPublic:false,baseRev,snapshot:true},signal);
+  return {id,existing:!!existing};
 }

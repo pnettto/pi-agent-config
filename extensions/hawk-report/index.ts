@@ -23,21 +23,21 @@ export default function(pi:ExtensionAPI){
   const auth=await request(base,'/api/login',undefined,{password:credential.stdout.replace(/\n$/,'')},signal);
   if(!auth?.token)throw new Error('No Hawk token');return auth.token;
  };
- const postReport=async(ctx:ExtensionContext,day:string,signal:AbortSignal)=>{
+ const postReport=async(ctx:ExtensionContext,day:string,signal:AbortSignal,force=false)=>{
   const snapshot=day===dayKey(new Date()),key=day+(snapshot?'-snapshot':'');
   const release=await claim(stateDir,key);
   if(!release)return {status:'busy',action:'report',date:day};
   try{
    const state=await readState(stateDir,key);
-   if(state?.status==='published'||state?.status==='empty')return {status:state.status==='published'?'already_published':'empty',action:'report',date:day,id:state.id};
+   if(!force&&(state?.status==='published'||state?.status==='empty'))return {status:state.status==='published'?'already_published':'empty',action:'report',date:day,id:state.id};
    if(!pi.getCommands().some(c=>c.name==='report-generate'))throw new Error('Report extension unavailable');
    const {generateReport}=await import('../report/index.ts');
    const report=await generateReport(ctx,day,signal);
    if(report.status==='empty'){if(!snapshot)await saveState(stateDir,key,{status:'empty'});return {status:'empty',action:'report',date:day};}
    ctx.ui.setStatus('hawk-report',`Hawk: posting ${day}`);
-   const token=await login(signal),result=await publish(base,token,day,report.content,signal,snapshot);
+   const token=await login(signal),result=await publish(base,token,day,report.content,signal);
    await saveState(stateDir,key,{status:'published',id:result.id,at:new Date().toISOString()});
-   return {status:result.existing?'already_published':'published',action:'report',date:day,id:result.id};
+   return {status:result.existing?'replaced':'published',action:'report',date:day,id:result.id};
   }finally{await release();}
  };
  const status=async()=>{const date=yesterday(),state=await readState(stateDir,date);return {status:running?'running':state?.status??'not_sent',date};};
@@ -48,7 +48,7 @@ export default function(pi:ExtensionAPI){
   pending=fn(signal).finally(()=>{if(!stopped)ctx.ui.setStatus('hawk-report',undefined);running=false;pending=undefined;controller=undefined;});
   return pending;
  };
- const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
+ const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
  const announce=(ctx:ExtensionContext,result:any)=>ctx.ui.notify(`Hawk: ${result.status}${result.action?' · '+result.action:''}${result.date?' · '+result.date:''}`,result.status==='busy'?'warning':'info');
  const automatic=(ctx:ExtensionContext)=>{
   try{if(JSON.parse(readFileSync(join(stateDir,'settings.json'),'utf8')).automatic===false)return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')return;}
