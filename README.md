@@ -8,7 +8,10 @@ See **[SHARING.md](SHARING.md)** for development, publication safety, and anothe
 ```text
 extensions/    Extension source, helpers, and tests
 prompts/       Shared prompt templates
-defaults/      Safe settings defaults and shared keybindings
+defaults/      Safe settings/models defaults and shared keybindings
+themes/        pnetto-dark / pnetto-light themes
+sounds/        Kalimba.mp3 notification chime (self-made)
+AGENTS.md      Agent instructions for maintaining this repo
 scripts/       Setup and publication checks
 ```
 
@@ -22,7 +25,7 @@ python3 scripts/setup.py --apply --adopt-identical # connect + enable publicatio
 
 The setup links approved resources and adds missing safe defaults without replacing personal settings.
 Install Gitleaks before committing (`brew install gitleaks` on macOS). No credentials,
-sessions, reports, live settings, or notification audio should be added to this repo.
+sessions, reports, or live settings should be added to this repo.
 
 | Extension | What it does |
 |---|---|

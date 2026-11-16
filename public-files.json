@@ -3,9 +3,11 @@
   ".githooks/pre-push",
   ".github/workflows/public-check.yml",
   ".gitignore",
+  "AGENTS.md",
   "README.md",
   "SHARING.md",
   "defaults/keybindings.json",
+  "defaults/models.json",
   "defaults/settings.json",
   "extensions/btw.ts",
   "extensions/clear-on-quit.ts",
@@ -54,5 +56,8 @@
   "resources.json",
   "scripts/check-public.py",
   "scripts/setup.py",
-  "scripts/test_public.py"
+  "scripts/test_public.py",
+  "sounds/Kalimba.mp3",
+  "themes/pnetto-dark.json",
+  "themes/pnetto-light.json"
 ]

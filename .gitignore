@@ -14,6 +14,8 @@
 !/extensions/tests/
 !/prompts/
 !/scripts/
+!/themes/
+!/sounds/
 !/.githooks/pre-commit
 !/.githooks/pre-push
 !/.github/workflows/public-check.yml
@@ -70,3 +72,8 @@
 !/scripts/check-public.py
 !/scripts/setup.py
 !/scripts/test_public.py
+!/themes/pnetto-dark.json
+!/themes/pnetto-light.json
+!/sounds/Kalimba.mp3
+!/defaults/models.json
+!/AGENTS.md

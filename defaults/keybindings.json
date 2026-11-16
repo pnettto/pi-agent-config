@@ -1,5 +1,6 @@
 {
   "tui.editor.cursorRight": ["right"],
-  "app.editor.external": [],
-  "tui.altScreen.searchNext": ["enter"]
+  "app.editor.external": ["ctrl+shift+g"],
+  "tui.altScreen.searchNext": ["enter"],
+  "tui.altScreen.searchPrevious": ["shift+enter"]
 }

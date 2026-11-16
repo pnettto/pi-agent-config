@@ -11,13 +11,18 @@ the agent directory under `~/.pi/pi-extensions-backup-*`.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
 - `defaults/keybindings.json`: shared shortcuts; local `keybindings.json` links here.
+- `defaults/models.json`: DeepSeek provider template; copied only when `models.json` is missing.
+- `themes/`: `pnetto-dark` / `pnetto-light` themes.
+- `sounds/Kalimba.mp3`: self-made notification chime used by `notify.ts`.
+- `AGENTS.md`: agent instructions for maintaining this repo.
 - `resources.json`: explicit resources connected by setup.
 - `public-files.json`: exact files permitted in the Git index.
 
 The root `.gitignore` denies everything by default and allows exact source paths.
 New shared files must be added deliberately to BOTH `.gitignore` and
 `public-files.json`. Never approve credentials, live settings, session transcripts,
-reports, logs, caches, installed dependencies, VM images, or notification audio.
+reports, logs, caches, installed dependencies, or VM images. The only approved
+audio is the self-made `sounds/Kalimba.mp3`.
 Ignoring is not a security guarantee: tracked content still needs manual review.
 
 ## This computer
@@ -51,8 +56,9 @@ files and unlisted extensions alone. Resolve any reported conflicts manually.
 
 Authenticate to Pi and configure private integrations locally. Gondolin needs its
 own dependencies, VM image, and supported host. macOS Keychain integrations are
-not portable as-is. Notification audio is not distributed; install your own
-licensed sound at `~/.pi/agent/sounds/Kalimba.mp3`.
+not portable as-is. The notification chime `sounds/Kalimba.mp3` is self-made and
+shipped with the repo. If `models.json` is missing, setup copies
+`defaults/models.json` (DeepSeek; key read from `$DEEPSEEK_API_KEY`).
 
 To sync: commit/push here, pull elsewhere, rerun setup, then `/reload`. Setup does
 not automatically commit, push, or upload anything.
@@ -85,3 +91,11 @@ Secrets come from environment/Keychain. Personal configuration and runtime write
 must remain ignored, never publication-approved. Tests use temporary directories,
 not real credentials. Several extensions still hard-code `~/.pi/agent`, even
 though setup supports `--agent-dir`.
+
+## Local-only files
+
+These stay on each computer, are ignored by Git, and must never be added to
+`public-files.json`: `auth.json`, `settings.json`, `models.json` (live copy),
+`mcp.json` (personal MCP servers, e.g. AbletonMCP), `sessions/`, `reports/`,
+`hawk-reports/`, `side-panels.json`, `models-store.json`, `bin/`, `install/`,
+`setup-backups/`, and `sounds/` files other than `Kalimba.mp3`.

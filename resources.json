@@ -25,5 +25,12 @@
   ],
   "files": [
     "defaults/keybindings.json"
+  ],
+  "themes": [
+    "themes/pnetto-dark.json",
+    "themes/pnetto-light.json"
+  ],
+  "sounds": [
+    "sounds/Kalimba.mp3"
   ]
 }

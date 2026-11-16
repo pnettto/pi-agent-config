@@ -75,6 +75,11 @@ def main():
     for source, target in links:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.symlink_to(source, target_is_directory=source.is_dir())
+    models_path = agent/'models.json'
+    if not models_path.exists() and not models_path.is_symlink():
+        print('MODELS copy defaults/models.json -> models.json (missing locally)')
+        if args.apply:
+            models_path.write_text((ROOT/'defaults/models.json').read_text())
     if changed:
         # Live settings and backups are ignored and never publication-approved.
         temp = agent/'settings.setup.tmp'
