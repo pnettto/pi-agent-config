@@ -27,7 +27,7 @@ const descriptions: Record<string, string> = {
 };
 const usage: Record<string, string[]> = {
  'extensions': ['/extensions or Ctrl+Shift+X opens this panel.'],
- 'file-explorer': ['Ctrl+F opens the file tree. The . key toggles hidden files.'],
+ 'file-explorer': ['Ctrl+F opens the file tree. The . key toggles hidden files.', 'Click a file or press o to open it. Text reader: ↑↓ scroll, Shift+↑↓ faster, Esc/q close. Enter adds @path to chat.'],
  'git-changes': ['Ctrl+G opens source control. The . key toggles ignored files.'],
  'session-time-limit': ['/time-limit opens the clock settings.', '/time-limit 10m sets ten minutes per prompt.', '/time-limit off removes the limit for this session.'],
  'deepseek-web': ['/web status shows usage and budget.', '/web on or /web off switches the web tools.'],

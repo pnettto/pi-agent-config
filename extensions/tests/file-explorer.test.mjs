@@ -11,25 +11,33 @@ const source = stripTypeScriptTypes(fs.readFileSync(new URL("../file-explorer.ts
 	.replace(/^import .*;\n/gm, "")
 	.replace("export default function fileExplorer", "function fileExplorer");
 
-function setup(t) {
+function setup(t, settings = {}, tuiUtils = {}) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-explorer-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	fs.mkdirSync(path.join(root, "folder"));
 	fs.writeFileSync(path.join(root, "b.txt"), "b");
 	const handlers = new Map(), commands = new Map(), timers = new Set(), calls = [], reads = [];
-	let component, hidden = false, focused = false, renders = 0;
+	let component, reader, hidden = false, focused = false, renders = 0, editorText = "";
+	const notices = [];
 	const tui = { terminal: { rows: 30, columns: 120 }, requestRender: () => renders++ };
 	const theme = { fg: (_c, s) => s, bg: (_c, s) => s, underline: (s) => `<selected>${s}</selected>` };
 	const ctx = { cwd: root, hasUI: true, mode: "tui", ui: {
 		custom(factory, options) {
+			if (!options.onHandle) {
+				reader = factory(tui, theme, {}, () => { reader?.dispose(); reader = undefined; });
+				return Promise.resolve();
+			}
 			component = factory(tui, theme, {}, () => component.dispose());
 			options.onHandle({ isHidden: () => hidden, setHidden: (v) => hidden = v,
 				isFocused: () => focused, focus: () => focused = true, unfocus: () => focused = false });
 			return Promise.resolve();
 		},
-		getEditorText: () => "",
+		getEditorText: () => editorText,
+		pasteToEditor: (text) => editorText += text,
+		notify: (...args) => notices.push(args),
 	} };
 	const pi = {
+		getSettings: () => settings,
 		on: (name, handler) => handlers.set(name, handler),
 		registerCommand: (name, command) => commands.set(name, command),
 		registerShortcut() {}, events: { on() {}, emit() {} },
@@ -39,9 +47,11 @@ function setup(t) {
 		os, path, process, AbortController,
 		matchesKey: (data, key) => data === key,
 		truncateToWidth: (s, width) => s.slice(0, width), visibleWidth: (s) => s.length,
+		wrapTextWithAnsi: (s, width) => Array.from({ length: Math.ceil(s.length / width) }, (_, i) => s.slice(i * width, (i + 1) * width)),
 		execFile: (cmd, args, options, callback) => calls.push({ cmd, args, options, callback }),
 		setInterval: (callback, ms) => { const timer = { callback, ms, unref() {} }; timers.add(timer); return timer; },
 		clearInterval: (timer) => timers.delete(timer),
+		...tuiUtils,
 	});
 	factory(pi);
 	const open = () => commands.get("explorer").handler("", ctx);
@@ -51,7 +61,8 @@ function setup(t) {
 		calls.at(-1).callback(null, out);
 	};
 	return { root, handlers, commands, timers, calls, reads, open, tick, finishGit, tui,
-		component: () => component, render: () => component.render(200).join("\n"),
+		component: () => component, reader: () => reader, notices, editorText: () => editorText,
+		render: () => component.render(200).join("\n"),
 		hide: (v) => hidden = v, renders: () => renders };
 }
 
@@ -109,6 +120,93 @@ test("Git refreshes cannot overlap; hidden/narrow panels skip polling; r is remo
 	h.calls.at(-1).callback(null, h.root + "\n"); // stale completion must not start status
 	assert.equal(h.calls.length, count + 1);
 	assert.equal(h.renders(), renders);
+});
+
+test("text reader scrolls, pages, clamps, wraps on resize, closes without changing chat", async (t) => {
+	const h = setup(t);
+	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, (_, i) => `line ${i + 1}`).join("\n"));
+	await h.open();
+	h.component().handleInput("down");
+	h.component().handleInput("o");
+	const reader = h.reader();
+	assert.ok(reader);
+	const render = (width = 110) => reader.render(width).join("\n");
+	assert.match(render(), /1–24\/100/);
+	reader.handleInput("down");
+	assert.match(render(), /2–25\/100/);
+	reader.handleInput("shift+down");
+	assert.match(render(), /26–49\/100/);
+	reader.handleInput("shift+up");
+	assert.match(render(), /2–25\/100/);
+	reader.handleInput("end");
+	assert.match(render(), /77–100\/100/);
+	reader.handleInput("down");
+	assert.match(render(), /77–100\/100/);
+	reader.handleInput("home"); reader.handleInput("up");
+	assert.match(render(), /1–24\/100/);
+	h.tui.terminal.rows = 15;
+	assert.match(render(), /1–9\/100/);
+	assert.ok(reader.render(8).every(line => line.length <= 8));
+	reader.handleInput("escape");
+	assert.equal(h.reader(), undefined);
+	assert.equal(h.timers.size, 1);
+	assert.equal(h.editorText(), "");
+	h.component().handleInput("return");
+	assert.equal(h.editorText(), "@b.txt ");
+	h.component().handleInput("o");
+	h.reader().handleInput("q");
+	assert.equal(h.reader(), undefined);
+});
+
+test("real terminal utilities render Unicode within bounds and recognize modified arrows", async (t) => {
+	const releases = path.join(os.homedir(), '.pi/agent/install/releases');
+	const modules = process.env.PI_NODE_MODULES ?? path.join(releases,
+		fs.readdirSync(releases).sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).at(-1), 'node_modules');
+	const utils = await import(`${modules}/@earendil-works/pi-tui/dist/index.js`);
+	const h = setup(t, {}, {matchesKey: utils.matchesKey, truncateToWidth: utils.truncateToWidth,
+		visibleWidth: utils.visibleWidth, wrapTextWithAnsi: utils.wrapTextWithAnsi});
+	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, () => '中文 🌿 hello ' + 'x'.repeat(120)).join('\n'));
+	await h.open();
+	h.component().handleInput('\x1b[B');
+	h.component().handleInput('o');
+	const reader = h.reader();
+	for (const width of [8, 24, 60, 110]) {
+		assert.ok(reader.render(width).every(line => utils.visibleWidth(line) <= width));
+	}
+	const before = reader.render(110).join('\n');
+	reader.handleInput('\x1b[1;2B'); // Shift+Down
+	assert.notEqual(reader.render(110).join('\n'), before);
+	reader.handleInput('\x1b[1;2A');
+	assert.equal(reader.render(110).join('\n'), before);
+	reader.handleInput('\x1b');
+	assert.equal(h.reader(), undefined);
+});
+
+test("mouse opens text reader and closing explorer disposes it", async (t) => {
+	const h = setup(t);
+	await h.open();
+	h.component().handleMouse({type: "click", button: "left", y: 2});
+	assert.ok(h.reader());
+	h.reader().render(100);
+	h.reader().handleMouse({type: "wheel", wheelDelta: 3});
+	await h.handlers.get("session_shutdown")();
+	assert.equal(h.reader(), undefined);
+});
+
+test("disabled reader, binary files and large files use external opener; errors notify", async (t) => {
+	for (const kind of ["disabled", "binary", "large", "missing"]) {
+		const h = setup(t, kind === "disabled" ? {extensionPreferences: {"file-explorer": {textReader: false}}} : {});
+		if (kind === "binary") fs.writeFileSync(path.join(h.root, "b.txt"), Buffer.from([0, 1, 2, 255]));
+		if (kind === "large") fs.writeFileSync(path.join(h.root, "b.txt"), "x".repeat(2 * 1024 * 1024 + 1));
+		await h.open(); h.render();
+		h.component().handleInput("down");
+		h.render(); // cache the selected entry before simulating a deletion
+		if (kind === "missing") fs.unlinkSync(path.join(h.root, "b.txt"));
+		h.component().handleInput("o");
+		assert.equal(h.reader(), undefined);
+		if (kind === "missing") assert.match(h.notices[0][0], /Could not read/);
+		else assert.equal(h.calls.at(-1).args[0], path.join(h.root, "b.txt"));
+	}
 });
 
 test("direct disposal clears polling, and reopening does not duplicate timers", async (t) => {

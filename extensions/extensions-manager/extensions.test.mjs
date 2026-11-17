@@ -68,6 +68,17 @@ test('extension settings save selected values without replacing unrelated fields
  assert.equal(saved.unrelated,42); assert.equal(saved.extensionPreferences.notify.permission,false);
  assert.equal(saved.extensionPreferences.notify.completion,false);
 });
+test('file explorer exposes and saves the text reader toggle', async () => {
+ writeFileSync(join(home,'settings.json'),JSON.stringify({unrelated:42,extensionPreferences:{notify:{permission:false}}}));
+ const h = harness({extensionPath:'/tmp/file-explorer.ts'});
+ await open(h); await focusSettings(h);
+ assert.ok(text(h).includes('Text reader in Pi'));
+ await h.component.handleInput('\x1b[C');
+ const saved = JSON.parse(readFileSync(join(home,'settings.json'),'utf8'));
+ assert.equal(saved.extensionPreferences['file-explorer'].textReader,false);
+ assert.equal(saved.unrelated,42);
+ assert.equal(saved.extensionPreferences.notify.permission,false);
+});
 test('global settings save real Pi values and label reload requirement', async () => {
  writeFileSync(join(home,'settings.json'),JSON.stringify({unrelated:42}));
  const h = harness(); await h.commands.get('extensions').handler('',h.ctx);

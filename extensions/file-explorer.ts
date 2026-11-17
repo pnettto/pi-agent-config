@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -38,11 +38,12 @@ function saveShowHidden(v: boolean) {
  *   ←/h       collapse/up   enter (file) add @path to the message (focus stays)
  *   .         toggle hidden files (tree and Git status auto-refresh every 3s while open)
  *   c         clear change markers
- *   o         open selected file/folder in the macOS default app (Finder for folders)
+ *   o         open text in Pi's reader (configurable in /extensions); other files/folders externally
+ * Reader: ↑/↓ scroll, Shift+↑/↓ page, Esc/q close. Enter still adds @path.
  *   esc       back to editor (panel stays)   q   close panel
  *
  * Mouse (pi fullscreen mode, the default):
- *   click file    open it in the macOS default app
+ *   click file    open it in the reader, or externally when unsupported/disabled
  *   click folder  expand / collapse
  *   wheel         scroll the tree
  *   click outside close the panel
@@ -83,6 +84,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	let gitRefresh: AbortController | undefined;
 	let handle: any | undefined;
 	let closePanel: (() => void) | undefined;
+	let closeReader: (() => void) | undefined;
 	let tuiRef: any | undefined;
 	let panelComp: any | undefined;
 	let unpatchOutsideClick: (() => void) | undefined;
@@ -271,6 +273,72 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		});
 	};
 
+	/** Keep previews local to the UI: no transcript entries or model requests. */
+	const openFile = (abs: string) => {
+		if (closeReader) return;
+		const ctx = lastCtx;
+		const prefs = (pi.getSettings() as any).extensionPreferences?.["file-explorer"];
+		if (!ctx || ctx.mode !== "tui" || prefs?.textReader === false) return openExternally(abs);
+		let text: string;
+		try {
+			// Bound work on the interactive thread; never read devices, pipes or huge files.
+			const stat = fs.statSync(abs);
+			if (!stat.isFile() || stat.size > 2 * 1024 * 1024) return openExternally(abs);
+			text = fs.readFileSync(abs, "utf8");
+			if (/[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f\ufffd]/.test(text)) return openExternally(abs);
+		} catch (error) {
+			ctx.ui.notify(`Could not read ${path.relative(root, abs)}: ${String(error)}`, "error");
+			return;
+		}
+		// Strip remaining controls, including stray CR, before rendering terminal text.
+		text = text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").replace(/\f/g, " ");
+		const label = path.relative(root, abs).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
+		void ctx.ui.custom<void>((tui, theme, _kb, done) => {
+			let offset = 0, cachedWidth = -1;
+			let lines: string[] = [];
+			const height = () => Math.max(1, Math.min(40, tui.terminal.rows - 6));
+			const clamp = () => { offset = Math.max(0, Math.min(offset, Math.max(0, lines.length - height()))); };
+			closeReader = () => done();
+			return {
+				capturesViewportInput: true,
+				render(width: number) {
+					const inner = Math.max(1, width - 4);
+					if (cachedWidth !== inner) {
+						lines = text.split("\n").flatMap(line => line ? wrapTextWithAnsi(line, inner) : [""]);
+						cachedWidth = inner;
+					}
+					clamp();
+					const fit = (s: string) => truncateToWidth(s, inner, "…", true);
+					const frame = (s: string) => theme.fg("borderAccent", "│ ") + fit(s) + theme.fg("borderAccent", " │");
+					return [
+						theme.fg("borderAccent", "╭" + "─".repeat(Math.max(0, width - 2)) + "╮"),
+						frame(theme.fg("accent", `READER · ${label}`)),
+						...Array.from({ length: height() }, (_, i) => frame(lines[offset + i] ?? "")),
+						frame(theme.fg("dim", `↑↓ scroll · Shift+↑↓ faster · Esc/q close · ${offset + 1}–${Math.min(lines.length, offset + height())}/${lines.length}`)),
+						theme.fg("borderAccent", "╰" + "─".repeat(Math.max(0, width - 2)) + "╯"),
+					].map(line => truncateToWidth(line, width));
+				},
+				handleInput(data: string) {
+					if (matchesKey(data, "escape") || data === "q") return done();
+					if (matchesKey(data, "shift+up") || matchesKey(data, "pageUp")) offset -= height();
+					else if (matchesKey(data, "shift+down") || matchesKey(data, "pageDown")) offset += height();
+					else if (matchesKey(data, "up") || data === "k") offset--;
+					else if (matchesKey(data, "down") || data === "j") offset++;
+					else if (matchesKey(data, "home")) offset = 0;
+					else if (matchesKey(data, "end")) offset = lines.length;
+					clamp(); tui.requestRender();
+				},
+				handleMouse(ev: any) {
+					if (ev.type === "wheel") { offset += ev.wheelDelta ?? 0; clamp(); tui.requestRender(); }
+					return { handled: true };
+				},
+				invalidate() { cachedWidth = -1; },
+				dispose() { closeReader = undefined; },
+			};
+		}, { overlay: true, overlayOptions: { anchor: "center", width: "90%", maxHeight: "100%" } })
+			.catch(error => ctx.ui.notify(`Could not open reader: ${String(error)}`, "error"));
+	};
+
 	// ---------- mouse ----------
 
 	const handleMouse = (ev: any) => {
@@ -295,7 +363,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			if (expanded.has(row.abs)) expanded.delete(row.abs);
 			else expanded.add(row.abs);
 		} else {
-			openExternally(row.abs);
+			openFile(row.abs);
 		}
 		invalidate();
 		return { handled: true };
@@ -349,6 +417,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 						rowsCache = undefined;
 					},
 					dispose: () => {
+						closeReader?.();
 						stopPolling();
 						unpatchOutsideClick?.();
 						handle = undefined;
@@ -379,6 +448,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	};
 
 	const close = () => {
+		closeReader?.();
 		stopPolling();
 		if (handle?.isFocused()) unfocusPanel(); // hand focus back before removing
 		closePanel?.();
@@ -431,7 +501,10 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				insertIntoEditor(cur.abs); // keep focus so several files can be added
 			}
 		} else if (data === "o") {
-			if (cur) openExternally(cur.abs);
+			if (cur) {
+				if (cur.isDir) openExternally(cur.abs);
+				else openFile(cur.abs);
+			}
 		} else if (data === ".") {
 			showHidden = !showHidden;
 			saveShowHidden(showHidden);
