@@ -6,6 +6,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { removalSession, resetRemovalSession } from "./shared/removal-session.ts";
+import { yoloAllows } from "./shared/yolo-allow.ts";
 
 const dangerousPatterns: { re: RegExp; why: string }[] = [
 	{ re: /\bsudo\b/, why: "sudo" },
@@ -41,9 +42,9 @@ export default function (pi: ExtensionAPI) {
 		if (event.toolName !== "bash") return undefined;
 
 		const command = String(event.input.command ?? "");
-		const hits = dangerousPatterns.filter((p) => p.re.test(command)).map((p) => p.why);
+		const hits = yoloAllows(ctx, "dangerous-shell") ? [] : dangerousPatterns.filter((p) => p.re.test(command)).map((p) => p.why);
 		const state = removalSession(ctx);
-		const needsRemovalApproval = containsRm(command) && !state.allowed;
+		const needsRemovalApproval = !yoloAllows(ctx, "deletions") && containsRm(command) && !state.allowed;
 		if (needsRemovalApproval) hits.unshift("rm deletion");
 		if (hits.length === 0) return undefined;
 
@@ -54,6 +55,7 @@ export default function (pi: ExtensionAPI) {
 		const canAllowSession = needsRemovalApproval && hits.length === 1;
 		let choice: string | undefined;
 		try {
+			pi.events?.emit("notify:attention", { source: "permission-gate" });
 			choice = await ctx.ui.select(`⚠️  Dangerous command (${hits.join(", ")}):\n\n  ${command}\n\nAllow?${canAllowSession ? "\nSession approval covers removals on all host-backed mounts." : ""}`, [
 				"No",
 				"Yes, run it",

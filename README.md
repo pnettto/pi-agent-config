@@ -51,7 +51,30 @@ sessions, reports, or live settings should be added to this repo.
 | `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (120 columns/up to 45 rows, above Pi input, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
 | `notify.ts` | Chime when pi is done or needs permission |
 | `clear-on-quit.ts` | Clears the terminal on exit |
-| `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval (`npm install` + `build-image.sh`) |
+| `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; `--yolo-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
+
+### Gondolin startup allowances
+
+`pi --yolo-allow` opens an unchecked checklist before the VM starts. Use the
+arrow keys to move, Space to toggle, Enter to apply, or Escape to keep all
+approvals. Example: `pi --yolo-allow=accounts,commits,time-limit` skips the
+checklist. If starting with an initial prompt, use `--yolo-allow=` to open
+the checklist without Pi consuming the prompt as a flag value.
+
+| Category | Effect |
+|---|---|
+| `accounts` | Auto-approves brokered use of host accounts; tokens still stay out of the guest. |
+| `commits` | Stops asking before agent-run `git commit`. |
+| `deletions` | Skips both shell removal preflight and the VM's unlink/rmdir/rename prompts on host-backed mounts. These changes affect real host files. |
+| `dangerous-shell` | Skips other flagged shell commands, such as force-push, deployment and package publication. |
+| `time-limit` | Turns off the per-prompt time budget for the session, without saving that choice. |
+
+Allowances are independent, apply only to the starting Gondolin session, and
+are cleared on reload, session change or exit. An invalid list grants nothing.
+Outside the TUI an explicit list is required; without Gondolin the flag does
+nothing. `/creds revoke`, `/gate-commits`, and `/time-limit default` restore
+their respective controls. Protected paths, project trust, Hawk confirmations,
+and the separate `/yolo` command are unchanged.
 
 Extensions are intended to read tokens at runtime from the keychain / CLIs. This is not a guarantee or a completed audit: publication checks and manual diff review are required; see [SHARING.md](SHARING.md).
 

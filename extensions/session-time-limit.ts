@@ -20,6 +20,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { revokeYoloAllowance, yoloAllows } from "./shared/yolo-allow.ts";
 
 const EXT = "session-time-limit";
 const STATUS_KEY = EXT;
@@ -122,7 +123,8 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 
 	const remainingMs = (): number | undefined => (deadline === undefined ? undefined : deadline - Date.now());
 	const warnAtMs = (): number => Math.max(MIN_WARN_MS, Math.round(limitMs * WARN_RATIO));
-	const budgetActive = (): boolean => enabled && !unlimitedForSession;
+	const isUnlimited = (): boolean => unlimitedForSession || (lastCtx !== undefined && yoloAllows(lastCtx, "time-limit"));
+	const budgetActive = (): boolean => enabled && !isUnlimited();
 
 	function readSettings(): void {
 		const settings = pi.getSettings() as Record<string, unknown>;
@@ -170,7 +172,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 		let text: string | undefined;
 		const left = remainingMs();
 		if (!budgetActive()) {
-			text = unlimitedForSession ? theme.fg("muted", "⏱ off") : undefined;
+			text = isUnlimited() ? theme.fg("muted", "⏱ off") : undefined;
 		} else if (left === undefined) {
 			text = theme.fg("muted", `⏱ ${formatLimit(limitMs)}`);
 		} else if (left <= 0) {
@@ -247,7 +249,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 
 	function budgetSection(): string | undefined {
 		if (!enabled) return undefined;
-		if (unlimitedForSession) {
+		if (isUnlimited()) {
 			return "Time budget: none for this session — the user removed the per-prompt time limit. Take the time the task needs.";
 		}
 		if (deadline === undefined) return undefined;
@@ -292,7 +294,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 	function describeState(): string {
 		const left = remainingMs();
 		if (!enabled) return `Session time limit is disabled in settings (${EXT}).`;
-		if (unlimitedForSession) return "Session time limit: off for the rest of this session.";
+		if (isUnlimited()) return "Session time limit: off for the rest of this session.";
 		if (left === undefined) return `Session time limit: ${formatLimit(limitMs)} per prompt (no active run).`;
 		if (left <= 0) return `Session time limit: ${formatLimit(limitMs)} per prompt — used up (${formatClock(-left)} over).`;
 		return `Session time limit: ${formatLimit(limitMs)} per prompt — ${formatClock(left)} left (deadline ${formatTimeOfDay(deadline ?? Date.now())}).`;
@@ -440,6 +442,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 				]);
 				if (choice === undefined) return;
 				if (choice.startsWith("Keep")) {
+					revokeYoloAllowance(ctx, "time-limit");
 					armDeadline();
 					paint(ctx);
 					ctx.ui.notify(`Clock restarted: ${formatClock(limitMs)} left.`, "info");
@@ -450,6 +453,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 					paint(ctx);
 					ctx.ui.notify("Time limit off for the rest of this session.", "info");
 				} else if (choice === "Use the default limit") {
+					revokeYoloAllowance(ctx, "time-limit");
 					limitMs = defaultLimitMs;
 					unlimitedForSession = false;
 					armDeadline();
@@ -459,6 +463,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 				} else {
 					const parsed = await askForCustomLimit(ctx);
 					if (parsed === undefined) return;
+					revokeYoloAllowance(ctx, "time-limit");
 					limitMs = parsed;
 					unlimitedForSession = false;
 					armDeadline();
@@ -479,6 +484,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 			}
 
 			if (["default", "on"].includes(arg)) {
+				revokeYoloAllowance(ctx, "time-limit");
 				limitMs = defaultLimitMs;
 				unlimitedForSession = false;
 				armDeadline();
@@ -489,6 +495,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 			}
 
 			if (["reset", "restart"].includes(arg)) {
+				revokeYoloAllowance(ctx, "time-limit");
 				unlimitedForSession = false;
 				armDeadline();
 				paint(ctx);
@@ -501,6 +508,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 				ctx.ui.notify(`Could not read "${args.trim()}". Use 10m, 90s, 1h, off, or default.`, "warning");
 				return;
 			}
+			revokeYoloAllowance(ctx, "time-limit");
 			limitMs = parsed;
 			unlimitedForSession = false;
 			armDeadline();

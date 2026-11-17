@@ -50,8 +50,22 @@ export default function (pi: ExtensionAPI) {
 	pi.on("agent_end", async () => {
 		activeTools = 0;
 	});
+	// Debounce so an explicit attention event and the matching ui_prompt_start chime once.
+	let lastPrompt = 0;
+	const promptChime = () => {
+		if (options.permission === false) return;
+		const now = Date.now();
+		if (now - lastPrompt < 1500) return;
+		lastPrompt = now;
+		play();
+	};
 	pi.on("ui_prompt_start", async (event) => {
-		if (!running || options.permission === false) return;
-		if (activeTools > 0 || ["select", "confirm", "input"].includes(event.kind)) play();
+		if (!running) return;
+		if (activeTools > 0 || ["select", "confirm", "input"].includes(event.kind)) promptChime();
 	});
+	// Explicit signal from gates (removal/rename, dangerous commands, commits, credentials).
+	// ui_prompt_start is coalesced while any other prompt/custom UI is open (e.g. a side
+	// panel), and VFS-triggered prompts can arrive outside tool bookkeeping, so gates
+	// emit this directly right before asking.
+	pi.events.on("notify:attention", () => promptChime());
 }

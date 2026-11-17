@@ -5,6 +5,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import permissionGate from "../permission-gate.ts";
+import commitGate from "../commit-gate.ts";
+import timeLimit from "../session-time-limit.ts";
+import { parseYoloAllow, setYoloAllowances } from "../shared/yolo-allow.ts";
 
 let sessionNumber = 0;
 function setup({ hasUI = true, select = async () => "No", signal } = {}) {
@@ -98,6 +101,80 @@ test("gate registers regardless of host/VM opt-out flags and environment", async
 		if (previousEnv === undefined) delete process.env.PI_NO_GONDOLIN;
 		else process.env.PI_NO_GONDOLIN = previousEnv;
 	}
+});
+
+test("startup list supports bare, empty and explicit flags and rejects invalid lists", () => {
+	assert.equal(parseYoloAllow(["--yolo-allow"]), undefined);
+	assert.equal(parseYoloAllow(["--yolo-allow=", "initial prompt"]), undefined);
+	assert.deepEqual(parseYoloAllow(["--yolo-allow=accounts,commits,time-limit"]), ["accounts", "commits", "time-limit"]);
+	assert.throws(() => parseYoloAllow(["--yolo-allow", "accounts"]), /explicit list/);
+	assert.throws(() => parseYoloAllow(["--yolo-allow=commits,tools"]), /Unknown/);
+	assert.throws(() => parseYoloAllow(["--yolo-allow=accounts,"]), /Unknown/);
+	assert.throws(() => parseYoloAllow(["--yolo-allow", "--yolo-allow=accounts"]), /only once/);
+});
+
+test("startup allowances never bypass the other half of a mixed-danger command", async () => {
+	const command = "rm file; git push --force";
+	for (const [granted, remaining] of [["deletions", "force push"], ["dangerous-shell", "rm deletion"]]) {
+		const { call, prompts, ctx } = setup();
+		setYoloAllowances(ctx, [granted]);
+		assert.equal((await call(command)).block, true);
+		assert.match(prompts[0][0].split("\n")[0], new RegExp(remaining));
+		setYoloAllowances(ctx, ["deletions", "dangerous-shell"]);
+		assert.equal(await call(command), undefined);
+		setYoloAllowances(ctx, []);
+		assert.equal((await call(command)).block, true);
+	}
+});
+
+test("commit startup allowance is selective and /gate-commits revokes it", async () => {
+	const handlers = new Map();
+	const commands = new Map();
+	const { ctx } = setup({ hasUI: false });
+	ctx.ui.notify = () => {};
+	commitGate({
+		on: (name, handler) => handlers.set(name, handler),
+		registerCommand: (name, { handler }) => commands.set(name, handler),
+	});
+	const event = { toolName: "bash", input: { command: "git commit -m test" } };
+	setYoloAllowances(ctx, ["deletions"]);
+	assert.equal((await handlers.get("tool_call")(event, ctx)).block, true);
+	setYoloAllowances(ctx, ["commits"]);
+	assert.equal(await handlers.get("tool_call")(event, ctx), undefined);
+	await commands.get("gate-commits")("", ctx);
+	assert.equal((await handlers.get("tool_call")(event, ctx)).block, true);
+});
+
+test("time-limit startup allowance turns off the timer without persisting it", async (t) => {
+	const handlers = new Map();
+	const commands = new Map();
+	const saved = [];
+	const { ctx } = setup({ hasUI: false });
+	ctx.isIdle = () => true;
+	ctx.sessionManager.getEntries = () => [];
+	Object.assign(ctx.ui, { theme: { fg: (_color, text) => text }, notify() {}, setStatus() {} });
+	timeLimit({
+		on: (name, handler) => handlers.set(name, handler),
+		registerCommand: (name, { handler }) => commands.set(name, handler),
+		getSettings: () => ({}),
+		appendEntry: (_name, state) => saved.push(state),
+	});
+	t.after(async () => {
+		await handlers.get("session_shutdown")({}, ctx);
+		setYoloAllowances(ctx, []);
+	});
+	await handlers.get("session_start")({ reason: "startup" }, ctx);
+	// A later session_start handler may apply the startup checklist result.
+	setYoloAllowances(ctx, ["time-limit"]);
+	const event = { messageType: "user", systemPromptOptions: { sections: {} } };
+	await handlers.get("input")({ source: "interactive" }, ctx);
+	await handlers.get("before_agent_start")(event, ctx);
+	assert.match(event.systemPromptOptions.sections.time_budget, /Time budget: none/);
+	assert.deepEqual(saved, []);
+	await commands.get("time-limit")("default", ctx);
+	await handlers.get("before_agent_start")(event, ctx);
+	assert.match(event.systemPromptOptions.sections.time_budget, /Per-prompt time budget: 5 min/);
+	assert.deepEqual(saved, [{ unlimitedForSession: false, limitMs: 300000 }]);
 });
 
 test("non-bash tools are unchanged", async () => {

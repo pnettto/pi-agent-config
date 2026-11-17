@@ -30,6 +30,8 @@ import { type CredentialBroker, createCredentialBroker, SERVICES } from "./crede
 import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
+import { parseYoloAllow, setYoloAllowances, yoloCategories, yoloNames, YOLO_FLAG, type YoloCategory } from "../shared/yolo-allow.ts";
+import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	type BashOperations,
@@ -383,7 +385,7 @@ async function describeSandbox(vm: VM): Promise<string> {
 	const tools = [...installed].map((p) => PACKAGE_TOOLS[p]?.[1] ?? p);
 	const lines = [
 		`Sandbox (Alpine Linux, musl): ${[...tools, ...localBins].join(", ")}. Install anything else with \`apk add\`.`,
-		`Host credentials are available through env vars holding placeholders that are swapped for the real token on outbound HTTPS (the user approves each use; a 403 from "pi-gondolin" means it was denied — don't retry, tell the user): ${SERVICES.map((s) => `${s.label} via ${s.envVar}`).join(", ")}. CLOUDFLARE_ACCOUNT_ID is set for wrangler (\`npx wrangler ...\`). The placeholders can't sign requests, so S3-style signed APIs (e.g. R2 via aws4fetch) need real keys instead.`,
+		`Host credentials are available through env vars holding placeholders that are swapped for the real token on outbound HTTPS (use may require user approval; a 403 from "pi-gondolin" means it was denied — don't retry, tell the user): ${SERVICES.map((s) => `${s.label} via ${s.envVar}`).join(", ")}. CLOUDFLARE_ACCOUNT_ID is set for wrangler (\`npx wrangler ...\`). The placeholders can't sign requests, so S3-style signed APIs (e.g. R2 via aws4fetch) need real keys instead.`,
 	];
 	if (installed.has("chromium") && localBins.includes("playwright")) {
 		lines.push(
@@ -538,7 +540,63 @@ function createGondolinBashOps(
 	return { exec };
 }
 
+function warnYolo(ctx: ExtensionContext, message: string, level: "warning" | "error" = "warning"): void {
+	if (ctx.hasUI) ctx.ui.notify(message, level);
+	else console.error(message);
+}
+
+async function configureYolo(pi: ExtensionAPI, ctx: ExtensionContext): Promise<void> {
+	if (!pi.getFlag(YOLO_FLAG)) return;
+	let categories: YoloCategory[] | undefined;
+	try {
+		categories = parseYoloAllow(process.argv.slice(2));
+	} catch (error) {
+		warnYolo(ctx, `${(error as Error).message} No approvals skipped.`, "error");
+		return;
+	}
+	if (!categories) {
+		if (ctx.mode !== "tui") {
+			warnYolo(ctx, `--${YOLO_FLAG} needs an explicit list outside interactive mode. No approvals skipped.`);
+			return;
+		}
+		categories = await ctx.ui.custom<YoloCategory[]>((tui, theme, kb, done) => {
+			const checked = new Set<YoloCategory>();
+			let index = 0;
+			return {
+				render: (width) => [
+					theme.fg("warning", "Gondolin — choose which approvals to skip this session"),
+					...yoloNames.map((name, i) => theme.fg(i === index ? "accent" : "text",
+						`${i === index ? "›" : " "} [${checked.has(name) ? "x" : " "}] ${name} — ${yoloCategories[name]}`)),
+					theme.fg("muted", "↑↓ move · Space toggle · Enter apply · Esc keep all approvals"),
+				].map((line) => truncateToWidth(line, width)),
+				invalidate() {},
+				handleInput(data) {
+					if (kb.matches(data, "tui.select.cancel")) return done([]);
+					if (kb.matches(data, "tui.select.confirm")) return done(yoloNames.filter((name) => checked.has(name)));
+					if (kb.matches(data, "tui.select.up")) index = (index + yoloNames.length - 1) % yoloNames.length;
+					else if (kb.matches(data, "tui.select.down")) index = (index + 1) % yoloNames.length;
+					else if (matchesKey(data, Key.space)) {
+						const name = yoloNames[index];
+						if (checked.has(name)) checked.delete(name);
+						else checked.add(name);
+					} else return;
+					tui.requestRender();
+				},
+			};
+		}, { blocked: { kind: "permission", message: "Choose which Gondolin approval prompts to skip" } });
+	}
+	if (!categories?.length) return;
+	setYoloAllowances(ctx, categories);
+	ctx.ui.notify(`Gondolin: skipping ${categories.join(", ")} for this session.`, "warning");
+}
+
 export default function (pi: ExtensionAPI) {
+	pi.registerFlag(YOLO_FLAG, {
+		description: "Skip selected Gondolin approvals for this session (bare flag opens checklist).\n"
+			+ `                              --yolo-allow=CATEGORY,... supports: ${yoloNames.join(", ")}`,
+		type: "boolean",
+		default: false,
+	});
 	// Opt-out: `pi --no-vm`, `pi --no-gondolin` or `PI_NO_GONDOLIN=1 pi` runs pi normally on the host.
 	const optOutFlags = ["no-vm", "no-gondolin"];
 	for (const name of optOutFlags) {
@@ -549,7 +607,14 @@ export default function (pi: ExtensionAPI) {
 		});
 	}
 	const envOff = ["1", "true", "yes"].includes((process.env.PI_NO_GONDOLIN ?? "").toLowerCase());
-	if (envOff || optOutFlags.some((name) => process.argv.includes(`--${name}`))) return;
+	if (envOff || optOutFlags.some((name) => process.argv.includes(`--${name}`))) {
+		pi.on("session_start", (event, ctx) => {
+			if (event.reason === "startup" && pi.getFlag(YOLO_FLAG)) {
+				warnYolo(ctx, `--${YOLO_FLAG} has no effect without Gondolin.`);
+			}
+		});
+		return;
+	}
 
 	const localCwd = process.cwd();
 	const localRead = createReadTool(localCwd);
@@ -566,8 +631,9 @@ export default function (pi: ExtensionAPI) {
 	let toolsReady: Promise<unknown> | undefined;
 	let sandboxInfo = "Sandbox (Alpine Linux, musl). Install packages with `apk add`.";
 	let uiCtx: ExtensionContext | undefined;
-	const broker = createCredentialBroker(() => uiCtx);
-	const approveRemoval = createRemovalApprover(() => uiCtx);
+	const attention = () => pi.events?.emit("notify:attention", { source: "gondolin" });
+	const broker = createCredentialBroker(() => uiCtx, attention);
+	const approveRemoval = createRemovalApprover(() => uiCtx, attention);
 
 	async function startVm(ctx?: ExtensionContext): Promise<VM> {
 		uiCtx = ctx;
@@ -645,8 +711,10 @@ export default function (pi: ExtensionAPI) {
 		return vmStarting;
 	}
 
-	pi.on("session_start", async (_event, ctx) => {
+	pi.on("session_start", async (event, ctx) => {
 		resetRemovalSession(ctx);
+		setYoloAllowances(ctx, []);
+		if (event.reason === "startup") await configureYolo(pi, ctx);
 		uiCtx = ctx;
 		await ensureVm(ctx);
 	});
@@ -665,6 +733,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_shutdown", async (_event, ctx) => {
 		resetRemovalSession(ctx);
+		setYoloAllowances(ctx, []);
 		uiCtx = undefined;
 		const activeVm = vm;
 		vm = undefined;

@@ -67,6 +67,7 @@
 !/extensions/shared/report-state.mjs
 !/extensions/shared/panel.ts
 !/extensions/shared/PANELS.md
+!/extensions/shared/yolo-allow.ts
 !/extensions/status-footer.ts
 !/extensions/tool-calls.ts
 !/extensions/tests/attachments.test.mjs

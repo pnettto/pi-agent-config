@@ -6,6 +6,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { revokeYoloAllowance, yoloAllows } from "./shared/yolo-allow.ts";
 
 // Matches `git commit`, `git -C dir commit`, `git -c k=v commit --amend`, etc.
 const commitRe = /\bgit(\s+(-C|-c)\s+\S+|\s+--?[\w-]+(=\S+)?)*\s+commit\b/;
@@ -29,6 +30,7 @@ export default function (pi: ExtensionAPI) {
 		description: "Ask again before each commit in this session",
 		handler: async (_args, ctx) => {
 			allowedForSession = false;
+			revokeYoloAllowance(ctx, "commits");
 			ctx.ui.notify("Will ask before each commit", "info");
 		},
 	});
@@ -37,7 +39,7 @@ export default function (pi: ExtensionAPI) {
 		if (event.toolName !== "bash") return undefined;
 		const command = String(event.input.command ?? "");
 		if (!commitRe.test(command)) return undefined;
-		if (allowedForSession) return undefined;
+		if (allowedForSession || yoloAllows(ctx, "commits")) return undefined;
 
 		if (!ctx.hasUI) {
 			return { block: true, reason: "git commit requires user approval; no UI to confirm" };
@@ -45,6 +47,7 @@ export default function (pi: ExtensionAPI) {
 
 		const once = "Yes, this once";
 		const session = "Yes, for the rest of this session";
+		pi.events?.emit("notify:attention", { source: "commit-gate" });
 		const choice = await ctx.ui.select(`Agent wants to commit:\n\n  ${command}\n\nAllow?`, [
 			"No",
 			once,

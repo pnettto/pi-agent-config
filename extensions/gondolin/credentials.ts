@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHttpHooks } from "@earendil-works/gondolin";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { revokeYoloAllowance, yoloAllows } from "../shared/yolo-allow.ts";
 
 type Service = {
 	id: string;
@@ -177,7 +178,7 @@ function requestCarries(request: Request, placeholder: string): boolean {
 
 export type CredentialBroker = ReturnType<typeof createCredentialBroker>;
 
-export function createCredentialBroker(getCtx: () => ExtensionContext | undefined) {
+export function createCredentialBroker(getCtx: () => ExtensionContext | undefined, attention: () => void = () => {}) {
 	const placeholders = new Map<string, string>();
 	const secrets: Record<string, { hosts: string[]; value: string; placeholder: string }> = {};
 	for (const service of SERVICES) {
@@ -218,6 +219,7 @@ export function createCredentialBroker(getCtx: () => ExtensionContext | undefine
 			activeCommand ? `  from: ${activeCommand.length > 200 ? `${activeCommand.slice(0, 200)}…` : activeCommand}` : "  from: a background process",
 		];
 		const options = activeCommand ? [ALLOW_COMMAND, allowSessionLabel(service), DENY] : [allowSessionLabel(service), DENY];
+		attention();
 		const choice = await ctx.ui.select(lines.join("\n"), options, { timeout: PROMPT_TIMEOUT_MS });
 		if (choice === allowSessionLabel(service)) {
 			sessionGrants.add(service.id);
@@ -232,7 +234,8 @@ export function createCredentialBroker(getCtx: () => ExtensionContext | undefine
 	}
 
 	async function authorize(service: Service, request: Request): Promise<boolean> {
-		if (userCommandDepth > 0 || sessionGrants.has(service.id) || commandGrants.has(service.id)) return true;
+		const ctx = getCtx();
+		if (userCommandDepth > 0 || sessionGrants.has(service.id) || commandGrants.has(service.id) || (ctx && yoloAllows(ctx, "accounts"))) return true;
 		if (commandDenials.has(service.id)) return false;
 		// One prompt per service at a time; parallel requests share the answer.
 		let pending = pendingPrompts.get(service.id);
@@ -312,12 +315,16 @@ export function createCredentialBroker(getCtx: () => ExtensionContext | undefine
 			}
 		},
 		status(): string {
+			const ctx = getCtx();
+			const autoAllowed = ctx && yoloAllows(ctx, "accounts");
 			return SERVICES.map((s) => {
-				const state = sessionGrants.has(s.id) ? "allowed for session" : "asks each command";
+				const state = autoAllowed || sessionGrants.has(s.id) ? "allowed for session" : "asks each command";
 				return `${s.label} (${s.envVar}): ${state}`;
 			}).join("\n");
 		},
 		revokeAll() {
+			const ctx = getCtx();
+			if (ctx) revokeYoloAllowance(ctx, "accounts");
 			sessionGrants.clear();
 			commandGrants.clear();
 			for (const service of SERVICES) secretManager.updateSecret(service.envVar, { value: NOT_FETCHED });

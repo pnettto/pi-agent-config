@@ -4,6 +4,7 @@ import { MemoryProvider, FsRpcService } from "../gondolin/node_modules/@earendil
 import { RemovalApprovalProvider, createRemovalApprover } from "../gondolin/deletion-gate.ts";
 import permissionGate from "../permission-gate.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
+import { setYoloAllowances } from "../shared/yolo-allow.ts";
 
 let sessionNumber = 0;
 function setup(select = async () => "No", hasUI = true) {
@@ -46,6 +47,18 @@ test("no UI or failed UI cannot remove files", async () => {
 		await assert.rejects(state.provider.unlink("/file"), { code: "EACCES" });
 		assert.equal(await state.backend.readFile("/file", "utf8"), "retained");
 	}
+});
+
+test("explicit startup deletion allowance is session-scoped and skips VFS prompts", async () => {
+	const state = setup(undefined, false);
+	setYoloAllowances(state.context(), ["deletions"]);
+	await state.backend.writeFile("/file", "original");
+	await state.provider.rename("/file", "/renamed");
+	await state.provider.unlink("/renamed");
+	setYoloAllowances(state.context(), []);
+	await state.backend.writeFile("/file", "retained");
+	await assert.rejects(state.provider.unlink("/file"), { code: "EACCES" });
+	assert.equal(state.prompts.length, 0);
 });
 
 test("sync host entry points fail closed without starting an approval dialog", async () => {
