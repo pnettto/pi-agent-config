@@ -82,8 +82,10 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
  help?: string; action?(data: string, items: T[]): boolean;
  initialSelection?(item: T): boolean;
  confirm?(item: T): void;
+ confirmLabel?: string;
 }) {
  const search = new Input();
+ const confirmHelp = config.confirm ? ` · ${config.confirmLabel ?? 'Enter select'}` : '';
  let selected = config.initialSelection ? Math.max(0, config.items().findIndex(config.initialSelection)) : 0;
  let detailOffset = 0, detailsFocused = false, searching = false, focused = true;
  let available = 1, detailLength = 0;
@@ -146,8 +148,8 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
     lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left, lw) + paint(' │ ', detailsFocused ? 'accent' : 'border') + right));
    }
    lines.push(frame(paint(`${list.length ? selected + 1 : 0} / ${list.length}${config.status ? ` · ${config.status()}` : ''}`, 'muted')),
-    frame(paint(detailsFocused ? `↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page${config.confirm ? ' · Enter select' : ''} · ← list · Esc back`
-     : `↑↓ select${config.confirm ? ' · Enter select' : ''} · → details · Tab focus · / search${config.help ? ` · ${config.help}` : ''} · Esc close`, 'muted')), c.border(false));
+    frame(paint(detailsFocused ? `↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page${confirmHelp} · ← list · Esc back`
+     : `↑↓ select${confirmHelp} · → details · Tab focus · / search${config.help ? ` · ${config.help}` : ''} · Esc close`, 'muted')), c.border(false));
    return c.finish(lines);
   },
  };

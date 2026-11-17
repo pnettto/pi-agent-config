@@ -10,8 +10,9 @@
   remains in the manager.
 - `/tool-calls`: shared browser, chrome, search, focus and navigation. The extension
   supplies tool-call data, detail content, error filtering and Markdown export.
-- `/m`: shared browser with the active model initially selected, model specs in
-  the detail pane and Enter to apply a choice. The native `/model` is unchanged.
+- `/m`: shared browser for the model shortlist, with specs in the detail pane and
+  Enter to switch and save the model and effort. `/m settings` lists the available
+  catalog and Enter toggles visibility. Preferences live in local global settings.
 - `/conf`: shared chrome, search header, dimensions and positioning; retains native
   setting/submenu adapters. Tab changes list/detail focus.
 - Explorer and Git changes: shared centered positioning, dimensions, accent chrome,
