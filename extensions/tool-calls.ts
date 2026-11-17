@@ -1,6 +1,7 @@
 /**
  * Tool Calls — /toolcalls opens an overlay to inspect every tool call in the
- * current session branch (args + result), styled like the /extensions dialog.
+ * current session branch (call labels, current tool descriptions, args + result).
+ * Descriptions are looked up on demand; no model requests or execution hooks.
  *
  * Keys: ↑↓ select · → details · ← list · / filter · e errors only · x export toolcalls.md · Esc close
  */
@@ -11,9 +12,9 @@ import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 
-type Call = { id: string; name: string; args: any; result?: string; isError?: boolean; turn: number; ts?: number };
+type Call = { id: string; name: string; args: any; description?: string; result?: string; isError?: boolean; turn: number; ts?: number };
 
-function collect(ctx: ExtensionContext): Call[] {
+function collect(ctx: ExtensionContext, descriptions: Map<string, string>): Call[] {
 	const calls: Call[] = [];
 	const byId = new Map<string, Call>();
 	let turn = 0;
@@ -24,7 +25,7 @@ function collect(ctx: ExtensionContext): Call[] {
 		if (m.role === "assistant" && Array.isArray(m.content)) {
 			for (const b of m.content) {
 				if (b?.type !== "toolCall") continue;
-				const c: Call = { id: b.id, name: b.name, args: b.arguments ?? {}, turn, ts: m.timestamp };
+				const c: Call = { id: b.id, name: b.name, args: b.arguments ?? {}, description: descriptions.get(b.name), turn, ts: m.timestamp };
 				calls.push(c);
 				byId.set(b.id, c);
 			}
@@ -40,10 +41,26 @@ function collect(ctx: ExtensionContext): Call[] {
 	return calls;
 }
 
+const oneLine = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim();
+
+// Describe observable inputs, not inferred intent or successful completion.
 const summary = (c: Call) => {
 	const a = c.args ?? {};
-	const s = a.command ?? a.path ?? a.pattern ?? a.query ?? a.url ?? (Object.keys(a).length ? JSON.stringify(a) : "");
-	return String(s).split("\n")[0];
+	const path = oneLine(a.path);
+	switch (c.name) {
+		case "read": return path ? `Read ${path}${a.offset ? ` from line ${a.offset}` : ""}` : "Read file contents";
+		case "write": return path ? `Write ${path}` : "Write file contents";
+		case "edit": return path ? `Edit ${path}` : "Edit file contents";
+		case "bash":
+		case "powershell": return a.command ? `Run: ${oneLine(a.command)}` : "Run shell command";
+		case "grep": return `Search for ${oneLine(a.pattern)}${path ? ` in ${path}` : ""}`;
+		case "find": return `Find ${oneLine(a.pattern)}${path ? ` in ${path}` : ""}`;
+		case "ls": return `List ${path || "."}`;
+		case "web_search": return a.query ? `Search web: ${oneLine(a.query)}` : "Search the web";
+		case "web_fetch": return a.url ? `Fetch ${oneLine(a.url)}` : "Read web page";
+	}
+	const preview = a.command ?? a.path ?? a.pattern ?? a.query ?? a.url ?? a.action;
+	return preview != null ? oneLine(preview) : c.description ?? (Object.keys(a).length ? oneLine(JSON.stringify(a)) : "Call tool");
 };
 
 function toMarkdown(calls: Call[]): string {
@@ -53,6 +70,8 @@ function toMarkdown(calls: Call[]): string {
 		out.push(
 			`## ${i + 1}. ${c.name} — ${status}`,
 			`turn ${c.turn}${c.ts ? " · " + new Date(c.ts).toLocaleTimeString() : ""} · \`${c.id}\`\n`,
+			`### Call summary\n\n${summary(c)}\n`,
+			`### Tool description (current registry)\n\n${c.description ?? "Description unavailable (tool is not currently registered)."}\n`,
 			"### Arguments\n\n````json\n" + JSON.stringify(c.args, null, 2) + "\n````\n",
 			"### Result\n\n````\n" + (c.result ?? "(no result yet)") + "\n````\n",
 		);
@@ -65,7 +84,11 @@ export default function (pi: ExtensionAPI) {
 		description: "Inspect tool calls in this session",
 		handler: async (_args, ctx) => {
 			if (ctx.mode !== "tui") return ctx.ui.notify("/toolcalls needs the TUI", "warning");
-			const all = collect(ctx).reverse(); // newest first
+			const descriptions = new Map(pi.getAllTools().map((t) => {
+				const firstSentence = t.description.trim().split(/\n\s*\n|(?<=[.!?])\s/)[0];
+				return [t.name, truncateToWidth(oneLine(firstSentence), 180)] as const;
+			}));
+			const all = collect(ctx, descriptions).reverse(); // newest first
 			if (!all.length) return ctx.ui.notify("No tool calls in this session yet", "info");
 
 			await ctx.ui.custom<void>(
@@ -73,7 +96,7 @@ export default function (pi: ExtensionAPI) {
 					let selected = 0, offset = 0, detailOffset = 0, detailsFocused = false, searching = false, errorsOnly = false;
 					const search = new Input();
 					const list = () =>
-						all.filter((c) => (!errorsOnly || c.isError) && `${c.name} ${summary(c)}`.toLowerCase().includes(search.getValue().toLowerCase()));
+						all.filter((c) => (!errorsOnly || c.isError) && `${c.name} ${summary(c)} ${c.description ?? ""} ${JSON.stringify(c.args)}`.toLowerCase().includes(search.getValue().toLowerCase()));
 					const refresh = () => tui.requestRender();
 
 					return {
@@ -137,7 +160,9 @@ export default function (pi: ExtensionAPI) {
 							const detail: string[] = [];
 							if (c) {
 								const head = `${c.name} · turn ${c.turn}${c.ts ? " · " + new Date(c.ts).toLocaleTimeString() : ""} · ${c.isError ? "error" : c.result === undefined ? "pending" : "ok"}`;
-								detail.push(theme.bold(paint(head, c.isError ? "error" : "accent")), paint(c.id, "muted"), "", paint("Arguments", "accent"));
+								detail.push(theme.bold(paint(head, c.isError ? "error" : "accent")), paint(c.id, "muted"), "", paint("Call summary", "accent"));
+								detail.push(...wrapTextWithAnsi(summary(c), rw), "", paint("Tool description (current)", "accent"));
+								detail.push(...wrapTextWithAnsi(c.description ?? "Description unavailable (tool is not currently registered).", rw), "", paint("Arguments", "accent"));
 								for (const l of JSON.stringify(c.args, null, 2).split("\n")) detail.push(...wrapTextWithAnsi(l, rw));
 								detail.push("", paint("Result", "accent"));
 								for (const l of (c.result ?? "(no result yet)").split("\n")) detail.push(...wrapTextWithAnsi(paint(l, c.isError ? "error" : "text"), rw));
