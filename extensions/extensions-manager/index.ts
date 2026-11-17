@@ -24,7 +24,7 @@ const descriptions: Record<string, string> = {
  'deepseek-web': 'Searches the web and reads public pages through DeepSeek. Requests count toward a session budget.',
  'questionnaire': 'Asks multiple-choice questions, including multi-question forms.',
  'btw': 'Answers side questions in an overlay without adding them to the conversation context.',
- 'models': 'Shows a configurable model shortlist and saves model and effort choices as startup defaults.',
+ 'models': 'Browses available models, pins favorites in In Focus, and saves model and effort choices as startup defaults.',
  'commit-gate': 'Requests approval before the agent creates a Git commit.',
 };
 const usage: Record<string, string[]> = {
@@ -34,7 +34,7 @@ const usage: Record<string, string[]> = {
  'session-time-limit': ['/time-limit opens the clock settings.', '/time-limit 10m sets ten minutes per prompt.', '/time-limit off removes the limit for this session.'],
  'deepseek-web': ['/web status shows usage and budget.', '/web on or /web off switches the web tools.'],
  'status-footer': ['/footer switches between the custom footer and the built-in footer.'],
- 'models': ['/m opens the model shortlist. /m settings lets you search the full catalog and toggle visibility with Enter.'],
+ 'models': ['/m opens the model picker. Press / to search both sections, f to pin or unpin the highlighted model, and Enter to switch.'],
 };
 
 // Read fresh settings for each update, preserving unrelated fields.

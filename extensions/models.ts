@@ -54,31 +54,31 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
  });
 
  pi.registerCommand('m', {
-  description: 'Switch and save your model · /m settings manages the shortlist',
-  getArgumentCompletions: prefix => 'settings'.startsWith(prefix) ? [{ value: 'settings', label: 'settings' }] : null,
-  handler: async (args, ctx) => {
+  description: 'Browse all available models and pin favorites in In Focus',
+  handler: async (_args, ctx) => {
    if (ctx.mode !== 'tui') return ctx.ui.notify('/m needs the TUI', 'warning');
-   const mode = args.trim();
-   if (mode && mode !== 'settings') return ctx.ui.notify('Use /m or /m settings.', 'warning');
-   const managing = mode === 'settings';
    const scoped = ctx.scopedModels.length > 0;
    const eligible: readonly Choice[] = scoped ? ctx.scopedModels : ctx.modelRegistry.getAvailable().map(model => ({ model }));
-   // Include every available model in settings, even when this session is scoped.
-   const catalog = new Map(eligible.map(entry => [reference(entry.model), entry]));
-   if (managing && scoped) for (const model of ctx.modelRegistry.getAvailable()) {
-    const key = reference(model);
-    if (!catalog.has(key)) catalog.set(key, { model });
-   }
-   let visibility: Record<string, boolean>;
+   if (!eligible.length) return ctx.ui.notify('No models available. Use /login or configure a model provider.', 'warning');
+   // Keep existing model visibility preferences as the In Focus overrides.
+   let focusOverrides: Record<string, boolean>;
    try {
     const settings = existsSync(settingsPath) ? JSON.parse(readFileSync(settingsPath, 'utf8')) : {};
-    visibility = settings.extensionPreferences?.models?.visibility ?? {};
+    focusOverrides = settings.extensionPreferences?.models?.visibility ?? {};
    } catch {
     return ctx.ui.notify('Could not read model preferences from Pi settings.', 'error');
    }
-   const surfaced = (key: string) => typeof visibility[key] === 'boolean' ? visibility[key] : recommended.has(key);
-   const choices = managing ? [...catalog.values()] : [...catalog].filter(([key]) => surfaced(key)).map(([, entry]) => entry);
-   if (!choices.length) return ctx.ui.notify(catalog.size ? 'No surfaced models in scope. Use /m settings to show more.' : 'No models available. Use /login or configure a model provider.', 'warning');
+   const inFocus = ({ model }: Choice) => {
+    const key = reference(model);
+    return typeof focusOverrides[key] === 'boolean' ? focusOverrides[key] : recommended.has(key);
+   };
+   let choices: Choice[] = [], focusedCount = 0;
+   const regroup = () => {
+    const focused = eligible.filter(inFocus);
+    focusedCount = focused.length;
+    choices = [...focused, ...eligible.filter(entry => !inFocus(entry))];
+   };
+   regroup();
 
    const active = ctx.model && reference(ctx.model);
    const isActive = ({ model }: Choice) => reference(model) === active;
@@ -86,23 +86,19 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
    const choice = await ctx.ui.custom<Choice | undefined>((tui, theme, keys, done) => {
     host = tui;
     return createBrowserPanel<Choice>(tui, theme, keys, () => done(undefined), {
-     title: managing ? 'Model visibility' : 'Models', group: 'Models', items: () => choices,
-     initialSelection: isActive,
+     title: 'Models', group: 'Models', items: () => choices,
+     section: entry => inFocus(entry) ? 'In Focus' : 'Other models',
+     initialSelection: entry => isActive(entry) && (!focusedCount || inFocus(entry)),
      searchText: ({ model }) => `${reference(model)} ${model.name}`,
-     label: entry => {
-      const { model } = entry;
-      const marker = managing ? (surfaced(reference(model)) ? '✓ ' : '· ') : (isActive(entry) ? '● ' : '');
-      return `${marker}${model.id} · ${model.provider}`;
-     },
-     status: () => managing ? 'Enter toggles visibility' : `${scoped ? 'Session scope · ' : ''}Shortlist · /m settings to edit`,
-     confirmLabel: managing ? 'Enter toggle' : 'Enter select',
+     label: entry => `${isActive(entry) ? '● ' : ''}${entry.model.id} · ${entry.model.provider}`,
+     status: () => `f toggle In Focus (${focusedCount})${scoped ? ' · Session scope' : ''}`,
      details: entry => {
       const { model, thinkingLevel } = entry;
       const key = reference(model);
       const { input, output, cacheRead, cacheWrite } = model.cost;
       return [
        theme.bold(theme.fg('accent', model.name)), key,
-       ...(managing ? [surfaced(key) ? 'Shown in /m' : 'Hidden from /m'] : []),
+       theme.fg('muted', inFocus(entry) ? 'In Focus · f to unpin' : 'Other models · f to pin'),
        ...(isActive(entry) ? [theme.fg('success', `Active · thinking: ${ctx.thinkingLevel}`)] : []),
        ...(recommended.has(key) ? [recommended.get(key)!] : []),
        '', `Context window: ${count(model.contextWindow)} tokens`,
@@ -114,22 +110,23 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
        `Cache read: $${cacheRead} · Cache write: $${cacheWrite}`,
       ];
      },
-     confirm: entry => {
-      if (!managing) return done(entry);
-      const key = reference(entry.model);
-      const next = !surfaced(key);
+     confirm: done,
+     itemAction: (data, entry) => {
+      if (data !== 'f') return false;
+      const key = reference(entry.model), next = !inFocus(entry);
       try {
-       let updated = visibility;
+       let updated = focusOverrides;
        patchJson(settingsPath, settings => {
         const models = ((settings.extensionPreferences ??= {}).models ??= {});
         updated = models.visibility = { ...models.visibility, [key]: next };
         return settings;
        });
-       visibility = updated;
+       focusOverrides = updated;
+       regroup();
       } catch {
-       ctx.ui.notify('Could not save model visibility.', 'error');
+       ctx.ui.notify('Could not save In Focus preferences.', 'error');
       }
-      tui.requestRender();
+      return true;
      },
     });
    }, panelOverlay(() => host));

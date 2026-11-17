@@ -120,7 +120,7 @@ test('/m selects the active model initially and saves a scoped model with pinned
  const h = modelPicker();
  const result = h.open();
  assert.equal(h.options.overlayOptions.anchor, 'center');
- assert.match(text(h), /2 \/ 2 · Session scope/);
+ assert.match(text(h), /2 \/ 2 · f toggle In Focus \(2\) · Session scope/);
  assert.match(text(h), /Active · thinking: low/);
  assert.doesNotMatch(text(h), /deepseek/);
  h.panel.handleInput('/');
@@ -138,31 +138,40 @@ test('/m selects the active model initially and saves a scoped model with pinned
   defaultProvider: 'openai', defaultModel: 'gpt-6.2-sol', defaultThinkingLevel: 'high',
  });
 });
-test('/m defaults to the shortlist and /m settings persists per-model visibility', async () => {
+test('/m groups all available models and pins or unpins in place without changing the active model', async () => {
  const h = modelPicker({ scoped: false });
  h.writeSettings({ extensionPreferences: { unrelated: { keep: true } } });
+ const sections = () => text(h).split('\n')
+  .map(line => line.split('│')[1]?.trim() ?? '')
+  .filter(line => /──|claude-opus|gpt-6\.2|gpt-4 |deepseek-v4/.test(line))
+  .map(line => line.replace(/ [─]+$/, '').replace(/^[›● ]+/, '').split(' · ')[0]);
  let result = h.open();
- assert.match(text(h), /deepseek-v4-pro/);
- assert.doesNotMatch(text(h), /gpt-4 ·/);
- h.panel.handleInput('\x1b');
- await result;
- result = h.open('settings');
- assert.match(text(h), /Enter toggle/);
- for (const query of ['openai/gpt-4', 'claude-opus-5-5']) {
-  h.panel.handleInput('/');
-  for (const c of query) h.panel.handleInput(c);
-  h.panel.handleInput('\r');
-  h.panel.handleInput('\r');
-  h.panel.handleInput('\x7f');
- }
+ assert.deepEqual(sections(), [
+  'In Focus', 'claude-opus-5-5', 'gpt-6.2-sol', 'deepseek-v4-pro',
+  'Other models', 'gpt-4',
+ ]);
+ assert.match(text(h), /1 \/ 4 · f toggle In Focus \(3\)/);
+ for (let i = 0; i < 3; i++) h.panel.handleInput('\x1b[B');
+ h.panel.handleInput('f');
+ assert.match(text(h), /3 \/ 4 · f toggle In Focus \(4\)/);
+ assert.match(text(h), /openai\/gpt-4/); // selection follows its row when it moves
+ assert.doesNotMatch(text(h), /Other models/);
+ h.panel.handleInput('/');
+ for (const c of 'claude-opus') h.panel.handleInput(c);
+ h.panel.handleInput('\r');
+ h.panel.handleInput('f');
+ assert.match(text(h), /1 \/ 1 · f toggle In Focus \(3\)/);
+ assert.match(text(h), /Other models · f to pin/);
  h.panel.handleInput('\x1b');
  await result;
  assert.deepEqual(h.readSettings().extensionPreferences, {
   unrelated: { keep: true }, models: { visibility: { 'openai/gpt-4': true, 'anthropic/claude-opus-5-5': false } },
  });
  result = h.open();
- assert.match(text(h), /gpt-4 · openai/);
- assert.doesNotMatch(text(h), /claude-opus-5-5/);
+ assert.deepEqual(sections(), [
+  'In Focus', 'gpt-6.2-sol', 'gpt-4', 'deepseek-v4-pro',
+  'Other models', 'claude-opus-5-5',
+ ]);
  h.panel.handleInput('\x1b');
  await result;
  assert.deepEqual(h.calls, []);

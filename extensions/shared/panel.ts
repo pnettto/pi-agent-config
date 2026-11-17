@@ -82,10 +82,12 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
  help?: string; action?(data: string, items: T[]): boolean;
  initialSelection?(item: T): boolean;
  confirm?(item: T): void;
- confirmLabel?: string;
+ // Adjacent items with the same section share a non-selectable heading.
+ section?(item: T): string;
+ itemAction?(data: string, item: T): boolean;
 }) {
  const search = new Input();
- const confirmHelp = config.confirm ? ` · ${config.confirmLabel ?? 'Enter select'}` : '';
+ const confirmHelp = config.confirm ? ' · Enter select' : '';
  let selected = config.initialSelection ? Math.max(0, config.items().findIndex(config.initialSelection)) : 0;
  let detailOffset = 0, detailsFocused = false, searching = false, focused = true;
  let available = 1, detailLength = 0;
@@ -121,7 +123,12 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
     if (step) {
      if (detailsFocused) detailOffset = Math.max(0, Math.min(Math.max(0, detailLength - available), detailOffset + step));
      else { selected = Math.max(0, Math.min(items().length - 1, selected + step)); detailOffset = 0; }
-    } else if (config.action?.(data, items())) { selected = 0; detailOffset = 0; }
+    } else {
+     const list = items(), item = list[selected];
+     if (item !== undefined && config.itemAction?.(data, item)) {
+      selected = Math.max(0, items().indexOf(item)); detailOffset = 0;
+     } else if (config.action?.(data, list)) { selected = 0; detailOffset = 0; }
+    }
    }
    refresh();
   },
@@ -134,16 +141,27 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
    const rw = Math.max(1, narrow ? inner : inner - lw - 3), measure = Math.max(1, rw - 3);
    const detail = list[selected] ? config.details(list[selected]).flatMap(line => wrapTextWithAnsi(line, measure)) : ['No matches. Backspace clears the filter.'];
    detailLength = detail.length; detailOffset = Math.min(detailOffset, Math.max(0, detail.length - available));
-   const start = Math.max(0, Math.min(selected - Math.floor((available - 1) / 2), list.length - available + 1));
+   const rows: (number | string)[] = [];
+   let previousSection: string | undefined;
+   for (let index = 0; index < list.length; index++) {
+    const section = config.section?.(list[index]);
+    if (available > 1 && section !== undefined && section !== previousSection) rows.push(section);
+    previousSection = section;
+    rows.push(index);
+   }
+   const fixedHeading = !config.section && available > 1;
+   const listHeight = available - Number(fixedHeading);
+   const selectedRow = rows.indexOf(selected);
+   const start = Math.max(0, Math.min(selectedRow - Math.floor((listHeight - 1) / 2), rows.length - listHeight));
    const lines = [c.border(true), frame(c.title(config.title, search, searching)),
     ...(narrow ? [c.searchRow(search, searching)] : []),
     frame(narrow ? paint(detailsFocused ? 'Details · selected' : `${config.group} · selected`, 'accent')
      : fit('', lw) + paint(' │ ', detailsFocused ? 'accent' : 'border') + paint(detailsFocused ? '● Details · selected' : 'Details', detailsFocused ? 'accent' : 'muted'))];
-   const groupRows = available > 1 ? 1 : 0;
    for (let row = 0; row < available; row++) {
-    const index = start + row - groupRows, item = list[index], listWidth = narrow ? inner : lw;
-    const left = row < groupRows ? paint(theme.bold(config.group), 'accent') + paint(' ' + '─'.repeat(Math.max(0, listWidth - visibleWidth(config.group) - 1)), 'border')
-     : item ? paint(fit(`${index === selected ? '›' : ' '} ${config.label(item)}`, listWidth), 'text', index === selected) : '';
+    const entry = fixedHeading && row === 0 ? config.group : rows[start + row - Number(fixedHeading)];
+    const item = typeof entry === 'number' ? list[entry] : undefined, listWidth = narrow ? inner : lw;
+    const left = typeof entry === 'string' ? paint(theme.bold(entry), 'accent') + paint(' ' + '─'.repeat(Math.max(0, listWidth - visibleWidth(entry) - 1)), 'border')
+     : item !== undefined ? paint(fit(`${entry === selected ? '›' : ' '} ${config.label(item)}`, listWidth), 'text', entry === selected) : '';
     const right = '   ' + fit(detail[row + detailOffset] ?? '', Math.max(0, rw - 3));
     lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left, lw) + paint(' │ ', detailsFocused ? 'accent' : 'border') + right));
    }
