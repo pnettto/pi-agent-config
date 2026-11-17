@@ -156,7 +156,7 @@ class BtwOverlay implements Component, Focusable {
 
 	render(width: number): string[] {
 		const t = this.theme;
-		const chrome = panelChrome(t, width, this.tui.terminal.rows);
+		const chrome = panelChrome(t, width, this.tui.terminal.rows, this.tui);
 		const inner = Math.max(1, chrome.inner);
 
 		// Body: the whole side thread
@@ -227,8 +227,10 @@ export default function (pi: ExtensionAPI) {
 			// Side-thread history: first user message carries the transcript snapshot.
 			const history: Message[] = [userMessage];
 
+			let panelTui: TUI | undefined;
 			await ctx.ui.custom<void>(
 				(tui, theme, _kb, done) => {
+					panelTui = tui;
 					let controller = new AbortController();
 					const overlay = new BtwOverlay(tui, theme, modelLabel, () => {
 						controller.abort();
@@ -271,7 +273,7 @@ export default function (pi: ExtensionAPI) {
 					void ask();
 					return overlay;
 				},
-				panelOverlay(),
+				panelOverlay(() => panelTui),
 			);
 		},
 	});

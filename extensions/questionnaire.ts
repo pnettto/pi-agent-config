@@ -109,7 +109,9 @@ export default function questionnaire(pi: ExtensionAPI) {
 			const isMulti = questions.length > 1;
 			const totalTabs = questions.length + 1; // questions + Submit
 
+			let panelTui: any;
 			const result = await ctx.ui.custom<QuestionnaireResult>((tui, theme, kb, done) => {
+				panelTui = tui;
 				const matchesKey = (data: string, key: Parameters<typeof matchesTerminalKey>[1]) => {
 					const action = key === Key.escape ? 'tui.select.cancel' : key === Key.enter ? 'tui.select.confirm'
 						: key === Key.up ? 'tui.select.up' : key === Key.down ? 'tui.select.down' : undefined;
@@ -281,7 +283,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 				function render(width: number): string[] {
 					if (cachedLines && cachedWidth === width && cachedRows === tui.terminal.rows) return cachedLines;
 					cachedWidth = width; cachedRows = tui.terminal.rows;
-					const chrome = panelChrome(theme, width, tui.terminal.rows);
+					const chrome = panelChrome(theme, width, tui.terminal.rows, tui);
 					const lines: string[] = [];
 					let focusLine = 0;
 					const renderWidth = Math.max(1, chrome.inner);
@@ -414,7 +416,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 					},
 					handleInput,
 				};
-			}, panelOverlay());
+			}, panelOverlay(() => panelTui));
 
 			if (result.cancelled) {
 				return {

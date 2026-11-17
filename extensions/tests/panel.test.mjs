@@ -16,7 +16,7 @@ const jiti = createJiti(import.meta.url, { moduleCache: false, interopDefault: f
 } });
 const tui = await import(`${root}/@earendil-works/pi-tui/dist/index.js`);
 const { getThemeByName } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
-const { createBrowserPanel, PANEL, panelOverlay } = await jiti.import('../shared/panel.ts');
+const { createBrowserPanel, PANEL, panelOverlay, panelViewport } = await jiti.import('../shared/panel.ts');
 const { default: toolCalls } = await jiti.import('../tool-calls.ts');
 const { default: questionnaire } = await jiti.import('../questionnaire.ts');
 const { default: btw } = await jiti.import('../btw.ts');
@@ -82,6 +82,21 @@ test('shared width change affects browser and overlay defaults without consumer 
  try { PANEL.width = 90; assert.equal(panelOverlay().overlayOptions.width,90); assert.equal(tui.visibleWidth(browser().panel.render(160)[0]),90); }
  finally { PANEL.width = original; }
 });
+test('panel geometry reserves the live Pi input dock, balanced gaps and updates after resize',()=>{
+ let editorRows=3;
+ const child=n=>({render:()=>Array(n).fill('')});
+ const host={terminal:{rows:40,columns:160},children:[child(100),child(0),child(1),child(1),{render:()=>Array(editorRows).fill('')},child(0),child(2)]};
+ const opts=panelOverlay(()=>host).overlayOptions;
+ assert.equal(opts.width,120);
+ assert.equal(opts.margin.bottom,9); // seven dock rows + two-row gap
+ assert.equal(opts.margin.top,2);
+ assert.equal(opts.maxHeight,29);
+ editorRows=8; assert.equal(opts.margin.bottom,14); assert.equal(opts.maxHeight,24);
+ host.terminal.rows=60;assert.equal(opts.maxHeight,44);
+ const v=panelViewport(host);
+ const panelBottom=v.top+v.height;
+ assert.equal(host.terminal.rows-12-panelBottom,2);
+});
 function form(questions, appearance = 'dark') {
  let tool, panel, options;
  questionnaire({registerTool:t=>{tool=t;}});
@@ -118,7 +133,7 @@ test('questionnaire multi-question completion, resize and long-option scrolling'
    long.terminal.rows=rows;
    const lines=long.panel.render(width);
    assert.ok(lines.length<=Math.min(45,rows-2));
-   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(104,width));
+   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(PANEL.width,width));
   }
   assert.match(strip(long.panel.render(104).join('\n')),/Option 49/);
   long.panel.handleInput('\r'); assert.equal((await long.result).details.answers[0].value,'49');
@@ -135,11 +150,11 @@ test('BTW shares chrome, follows streaming, supports follow-ups and aborts on cl
    stream.result=async()=>({role:'assistant',content:[{type:'text',text:'Answer'}],stopReason:'stop'});return stream;
   }},ui:{custom:async(factory,opts)=>{options=opts;panel=factory({terminal,requestRender(){}},getThemeByName('dark'),keys,()=>{});},notify(){}}};
  await command.handler('First question',ctx); await new Promise(resolve=>setImmediate(resolve));
- assert.equal(options.overlayOptions.width,104); assert.equal(panel.busy,false);
+ assert.equal(options.overlayOptions.width,120); assert.equal(panel.busy,false);
  for(const rows of [10,30,80]) for(const width of [1,24,40,104,160]) {
   terminal.rows=rows;const lines=panel.render(width);
   assert.ok(lines.length<=Math.min(45,rows-2));
-  for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(104,width));
+  for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(PANEL.width,width));
  }
  for(const c of 'Follow up') panel.handleInput(c);panel.handleInput('\r');
  await new Promise(resolve=>setImmediate(resolve));assert.equal(requests.length,2);

@@ -143,9 +143,9 @@ test('registers /extensions and /tools and preserves the copy shortcut', () => {
  assert.ok(h.shortcuts.has('ctrl+shift+x')); assert.ok(!h.shortcuts.has('ctrl+x'));
 });
 test('width is capped at 104 and height increases from 30 to 45 rows', async () => {
- const h = harness(); await open(h); assert.equal(h.options.overlayOptions.width,104);
+ const h = harness(); await open(h); assert.equal(h.options.overlayOptions.width,120);
  for (const width of [28,40,60,90,120,200]) {
-  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line) <= Math.min(104,width));
+  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line) <= Math.min(120,width));
  }
  for (const rows of [10,16,20,24,40,60,100]) {
   h.terminal.rows = rows;
@@ -193,7 +193,7 @@ test('search sits top-right beside the title, with a separate row on narrow pane
   for(const char of 'search界'.repeat(12)) await h.component.handleInput(char);
   for(const width of [20,40,67,68,80,104,160]) {
    const lines=h.component.render(width);
-   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(width,104));
+   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(width,120));
    assert.ok(lines.length<=Math.min(h.terminal.rows-2,45));
   }
   await h.component.handleInput('\r');
@@ -274,7 +274,10 @@ test('inline editor stays open and Escape returns through settings and details',
 test('technical metadata is hidden until requested', async () => {
  const h = harness(); await open(h);
  assert.ok(!text(h).includes('/tmp/web.ts'));
- await h.component.handleInput('d'); assert.ok(text(h).includes('/tmp/web.ts'));
+ await h.component.handleInput('d');
+ await h.component.handleInput('\x1b[C');
+ for(let i=0;i<20 && !text(h).includes('/tmp/web.ts');i++) await h.component.handleInput('\x1b[B');
+ assert.ok(text(h).includes('/tmp/web.ts'));
  await h.component.handleInput('d'); assert.ok(!text(h).includes('/tmp/web.ts'));
 });
 test('right focuses the pane, Enter edits settings, left returns to list', async () => {
@@ -312,6 +315,7 @@ test('Tab changes focus within tools, never switches to extensions or settings',
 test('readable sections pair settings with nearby values without losing content', async () => {
  for (const appearance of ['light','dark']) {
   const h = harness({appearance,extensionPath:'/tmp/session-time-limit.ts'});
+  h.terminal.rows=60;
   await open(h);
   const output = text(h);
   assert.match(output,/Custom ─+/);

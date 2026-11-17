@@ -32,7 +32,12 @@ kit, not a second renderer or a general-purpose application framework.
 
 ## Design contract
 
-- Centered overlay, 104 columns maximum, 45 rows maximum, terminal margins.
+- Horizontally centered overlay, 120 columns maximum (15% wider than 104),
+  45 rows maximum. Reserve Pi's live input dock and two-row gaps above/below the
+  remaining content area; center vertically within that area, not the full screen.
+  The Pi 1.5.2 dock adapter measures mounted pending/status/widgets/editor/footer
+  at terminal width. A seven-row reserve is used if the host tree is unavailable.
+  Overlay option getters remeasure on resize and multiline input changes.
 - Use the injected Pi theme: accent borders/headings, muted hints, text on
   user-message background for selection, semantic success/warning/error states.
 - Title at top-left; search at top-right, separate row below the title under

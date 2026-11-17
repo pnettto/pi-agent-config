@@ -30,7 +30,7 @@ sessions, reports, or live settings should be added to this repo.
 
 | Extension | What it does |
 |---|---|
-| `conf.ts` | `/conf`: centered, two-pane `/extensions`-style settings panel (104 columns, up to 45 rows). All native `/settings` options/submenus plus prose width, automatic retry and extension preferences. Descriptions and values stay visible on the right; `/` searches, → focuses details, Space edits, Esc returns/closes. Saves globally; `/reload` to apply (project settings may override). Leaves `/settings` unchanged. Adapter targets Pi 1.5.2. |
+| `conf.ts` | `/conf`: centered, two-pane `/extensions`-style settings panel (120 columns, up to 45 rows, above Pi's input dock). All native `/settings` options/submenus plus prose width, automatic retry and extension preferences. Descriptions and values stay visible on the right; `/` searches, → focuses details, Space edits, Esc returns/closes. Saves globally; `/reload` to apply (project settings may override). Leaves `/settings` unchanged. Adapter targets Pi 1.5.2. |
 | `extensions-manager/` | `/extensions` (or `ctrl+shift+x`) shows only extensions and loading rules; `/tools` shows tools, parameter descriptions and visibility switches. Both use centered two-pane panels like `/conf`, with top-right search (a separate row on narrow panels), accent section dividers, status badges, compact label/value settings and direct Space-to-toggle loading status (applied on `/reload`, no confirmation). Tab changes pane focus, not sections. Global configuration lives in `/conf`; no global Settings tab remains. |
 | `file-explorer.ts` | Centered shared-style file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 lines, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
 | `git-changes.ts` | Centered shared-style source-control panel with stage/unstage and shared-style diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
@@ -47,7 +47,7 @@ sessions, reports, or live settings should be added to this repo.
 | `questionnaire.ts` | Shared-style centered question form, with tabs, highlighted options, free-text editing, progress/help and scrolling for long questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) |
-| `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (104 columns/up to 45 rows, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
+| `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (120 columns/up to 45 rows, above Pi input, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
 | `notify.ts` | Chime when pi is done or needs permission |
 | `clear-on-quit.ts` | Clears the terminal on exit |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval (`npm install` + `build-image.sh`) |
@@ -61,7 +61,8 @@ chrome, dimensions, search headers, common key decoding and a reusable list/deta
 browser. `/extensions`, `/tools`, `/tool-calls` and `/conf` adopt it; explorer,
 Git changes and its diff viewer share centered positioning, dimensions and chrome
 while retaining domain controls. BTW and questionnaire use the shared conversation/form
-surface, with pinned input/progress/help. All interactive custom-panel extensions now
+surface, with pinned input/progress/help. Panels reserve the live Pi input dock,
+leave two-row gaps, and center in the remaining space; sizing adapts on resize. All interactive custom-panel extensions now
 share the kit; the non-interactive timer overlay is intentionally separate. Framework changes
 propagate to adopters after `/reload`, not to panels that still use their own UI.
 See [the panel design contract and authoring guide](extensions/shared/PANELS.md).

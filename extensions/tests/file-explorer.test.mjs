@@ -81,12 +81,12 @@ for (const gitPanel of [false, true]) {
 		await h.open();
 		assert.equal(h.timers.size, 1);
 		assert.equal(h.options.overlayOptions().anchor, 'center');
-		assert.equal(h.options.overlayOptions().width, 104);
+		assert.equal(h.options.overlayOptions().width, 120);
 		for (const rows of [12,30,80]) {
 			h.tui.terminal.rows = rows;
 			const rendered = h.component().render(160);
 			assert.ok(rendered.length <= Math.min(45, rows - 2));
-			assert.ok(rendered.every(line => line.length <= 104));
+			assert.ok(rendered.every(line => line.length <= 120));
 		}
 		h.component().handleInput("escape");
 		assert.equal(h.closed(), 1);
@@ -168,26 +168,26 @@ test("attached preview follows selection; left scrolls and right restores browse
 	component.handleInput("left");
 	assert.match(h.render(), /READER/);
 	component.handleInput("down");
-	assert.match(h.render(), /2–24\/1000/);
+	assert.match(h.render(), /2–15\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /7–29\/1000/);
+	assert.match(h.render(), /7–20\/1000/);
 	component.handleInput("shift+up");
-	assert.match(h.render(), /2–24\/1000/);
+	assert.match(h.render(), /2–15\/1000/);
 	component.handleInput("pageDown");
-	assert.match(h.render(), /25–47\/1000/);
+	assert.match(h.render(), /16–29\/1000/);
 	component.handleInput("pageUp");
 	component.handleInput("end");
-	assert.match(h.render(), /978–1000\/1000/);
+	assert.match(h.render(), /987–1000\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /978–1000\/1000/);
+	assert.match(h.render(), /987–1000\/1000/);
 	component.handleInput("right");
 	assert.match(h.render(), /PREVIEW/);
-	assert.match(h.render(), /978–1000\/1000/); // focus change preserves offset
+	assert.match(h.render(), /987–1000\/1000/); // focus change preserves offset
 	component.handleInput("return");
 	assert.equal(h.editorText(), "@b.txt ");
 	component.handleInput("down");
 	assert.match(h.render(), /another preview/);
-	assert.doesNotMatch(h.render(), /line 978/);
+	assert.doesNotMatch(h.render(), /line 987/);
 	component.handleInput("left");
 	component.handleInput("escape");
 	assert.equal(h.closed(), 0);
@@ -233,11 +233,11 @@ test("mouse selects files without another overlay, preview wheel is independent,
 	assert.match(h.render(), /mouse line 1/);
 	assert.equal(h.reader(), undefined);
 	h.component().handleMouse({type: "wheel", x: 2, wheelDelta: 3});
-	assert.match(h.render(), /4–26\/100/);
+	assert.match(h.render(), /4–17\/100/);
 	h.component().handleInput("left");
 	h.component().handleInput("end");
-	h.tui.terminal.rows = 15;
-	assert.match(h.render(), /78–85\/100/);
+	h.tui.terminal.rows = 24;
+	assert.match(h.render(), /87–94\/100/);
 	h.component().handleInput("end");
 	assert.match(h.render(), /93–100\/100/);
 	await h.handlers.get("session_shutdown")();

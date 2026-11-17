@@ -92,8 +92,10 @@ export default function (pi: ExtensionAPI) {
 			const all = collect(ctx, descriptions).reverse(); // newest first
 			if (!all.length) return ctx.ui.notify("No tool calls in this session yet", "info");
 
+			let panelTui: any;
 			await ctx.ui.custom<void>(
 				(tui, theme, kb, done) => {
+					panelTui = tui;
 					let errorsOnly = false;
 					return createBrowserPanel(tui, theme, kb, done, {
 						title: "Tool calls", group: "Calls",
@@ -122,7 +124,7 @@ export default function (pi: ExtensionAPI) {
 						},
 					});
 				},
-				panelOverlay(),
+				panelOverlay(() => panelTui),
 			);
 		},
 	});

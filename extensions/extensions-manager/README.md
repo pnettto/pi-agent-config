@@ -31,7 +31,7 @@ details; it never switches to another command's content.
 | Backspace outside search | Clear the filter |
 
 Enter never launches or prepares extension commands. Commands and usage notes
-are documentation only. Both panels are capped at 104 columns and 45 rows and
+are documentation only. Both panels are capped at 120 columns and 45 rows, centered above Pi's input dock with balanced gaps, and
 adapt to smaller terminals. Search sits at the top-right beside the panel title,
 freeing an extra content row. Below 68 columns it moves to its own row so the
 query and title remain readable. `/` still focuses search; Enter/Escape leaves

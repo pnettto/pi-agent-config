@@ -29,7 +29,7 @@ export function applyDelta(target: any, before: any, after: any): any {
 // Reuse Pi's exact rows, choices, theme picker and model/warning submenus.
 // Browse them in an extensions-style centered panel with persistent descriptions.
 // The row/callback adapter depends on private SettingsList fields (Pi 1.5.2).
-export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => void, terminal = { rows: 45 }, theme = ctx.ui.theme) {
+export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => void, terminal = { rows: 45 }, theme = ctx.ui.theme, host?: any) {
  const effective: any = pi.getSettings();
  const manager: any = SettingsManager.inMemory(effective);
  const settingsPath = join(getAgentDir(), 'settings.json');
@@ -117,7 +117,7 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
   get focused() { return focused; },
   set focused(value: boolean) { focused = value; search.focused = value && searching; },
   render(width: number) {
-   const chrome = panelChrome(theme, width, terminal.rows);
+   const chrome = panelChrome(theme, width, terminal.rows, host);
    const { inner, narrow, height, fit, paint, frame } = chrome;
    viewport = Math.max(1,height-(narrow ? 7 : 6));
    const lw = Math.min(PANEL.listWidth,Math.max(22,Math.floor(inner*.32)));
@@ -184,12 +184,14 @@ export default function conf(pi: ExtensionAPI) {
   description: 'All native Pi settings plus prose width and extension preferences',
   handler: async (_args, ctx) => {
    if (ctx.mode !== 'tui') { ctx.ui.notify('/conf requires interactive mode.', 'info'); return; }
+   let panelTui: any;
    await ctx.ui.custom((tui, theme, _keys, done) => {
-    const component = createConf(pi,ctx,done,tui.terminal,theme);
+    panelTui = tui;
+    const component = createConf(pi,ctx,done,tui.terminal,theme,tui);
     const handleInput = component.handleInput;
     component.handleInput = data => { handleInput(data); tui.requestRender(); };
     return component;
-   }, panelOverlay());
+   }, panelOverlay(() => panelTui));
   },
  });
 }

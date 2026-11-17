@@ -113,7 +113,9 @@ export default function extensionsManager(pi: ExtensionAPI) {
      description: descriptions[name] ?? (owned.map(c => c.description).filter(Boolean).join(' · ') || 'No description registered. See the extension source or README.') };
    }).sort((a,b) => Number(a.path?.startsWith('builtin:')) - Number(b.path?.startsWith('builtin:')) || a.name.localeCompare(b.name));
    const exclusions = new Set<string>((pi.getSettings().extensions ?? []).filter((p: string) => p.startsWith('-')).map((p: string) => p.slice(1)));
+   let panelTui: any;
    await ctx.ui.custom<void>((tui, theme, kb, done) => {
+    panelTui = tui;
     let selected = 0, detailOffset = 0, searching = false, detailsFocused = false, focused = true;
     let message = '', settingsFocused = false, selectedSetting = 0, technical = false;
     let detailLength = 1;
@@ -198,7 +200,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
       refresh();
      },
      render(width: number) {
-      const chrome = panelChrome(theme, width, tui.terminal.rows);
+      const chrome = panelChrome(theme, width, tui.terminal.rows, tui);
       const { paint, fit, w, inner, narrow, frame, height } = chrome;
       const available = Math.max(1, height - (tab === 0 ? 7 : 8) + (narrow ? 0 : 1));
       const items = list(); selected = Math.max(0, Math.min(selected, items.length-1));
@@ -319,7 +321,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
       return chrome.finish(lines);
      },
     };
-   }, panelOverlay());
+   }, panelOverlay(() => panelTui));
   } finally { open = false; }
  }
  pi.registerCommand('extensions', { description: 'Manage extensions and loading rules', handler: async (_args,ctx) => show(ctx) });

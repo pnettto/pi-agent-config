@@ -2,14 +2,28 @@ import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } fr
 import type { Theme } from '@earendil-works/pi-coding-agent';
 
 // One source of truth for centered panel chrome. Keep extension data/actions outside it.
-export const PANEL = { width: 104, maxRows: 45, narrowAt: 68, listWidth: 29 };
-export const panelOverlay = () => ({ overlay: true as const, overlayOptions: {
- anchor: 'center' as const, width: PANEL.width, maxHeight: '100%' as const, margin: 1,
+export const PANEL = { width: 120, maxRows: 45, narrowAt: 68, listWidth: 29, gap: 2 };
+type PanelHost = { terminal: { rows: number; columns?: number }; children?: { render(width: number): string[] }[] };
+// Pi 1.5.2 mounts document, pending/status/widgets, editor, widgets and footer in
+// this order. Measure the input dock at terminal width, never the narrower panel.
+export function panelViewport(host?: PanelHost, rows = host?.terminal.rows ?? 30) {
+ let dock = 7; // Conservative fallback for non-Pi hosts / unavailable component tree.
+ if (host?.children && host.children.length >= 7) {
+  try { dock = host.children.slice(1).reduce((sum, child) => sum + child.render(host.terminal.columns ?? PANEL.width).length, 0); }
+  catch { /* Keep fallback if a renderer cannot be measured. */ }
+ }
+ const top = PANEL.gap, bottom = dock + PANEL.gap;
+ return { top, bottom, height: Math.max(1, Math.min(PANEL.maxRows, rows - top - bottom)) };
+}
+export const panelOverlay = (host?: () => PanelHost | undefined) => ({ overlay: true as const, overlayOptions: {
+ anchor: 'center' as const, get width() { return PANEL.width; },
+ get maxHeight() { return panelViewport(host?.()).height; },
+ get margin() { const v = panelViewport(host?.()); return { top: v.top, bottom: v.bottom, left: 1, right: 1 }; },
 } });
-export function panelChrome(theme: Theme, width: number, terminalRows: number) {
+export function panelChrome(theme: Theme, width: number, terminalRows: number, host?: PanelHost) {
  const w = Math.max(1, Math.min(PANEL.width, width)), inner = Math.max(0, w - 4);
  const narrow = w < PANEL.narrowAt;
- const height = Math.max(1, Math.min(PANEL.maxRows, terminalRows - 2));
+ const height = panelViewport(host, terminalRows).height;
  const paint = (text: string, role: 'text'|'accent'|'muted'|'border'|'success'|'warning'|'error' = 'text', selected = false) =>
   selected ? theme.style(text, { fg: 'text', bg: 'userMessageBg' }) : theme.fg(role, text);
  const fit = (text: string, size: number) => {
@@ -103,7 +117,7 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
    refresh();
   },
   render(width: number) {
-   const c = panelChrome(theme, width, tui.terminal.rows);
+   const c = panelChrome(theme, width, tui.terminal.rows, tui);
    const { inner, narrow, paint, fit, frame } = c;
    available = Math.max(1, c.height - (narrow ? 7 : 6));
    const list = items(); selected = Math.max(0, Math.min(selected, list.length - 1));

@@ -116,7 +116,7 @@ test('command opens a centered 104-column overlay',async()=>{
  await h.commands.get('conf').handler('',h.ctx);
  assert.equal(options.overlay,true);
  assert.equal(options.overlayOptions.anchor,'center');
- assert.equal(options.overlayOptions.width,104);
+ assert.equal(options.overlayOptions.width,120);
 });
 test('extensions-style frame fits narrow widths; Escape closes',()=>{
  const h=setup();
@@ -132,7 +132,7 @@ test('light/dark themes, descriptions and panel dimensions survive resizing',()=
    for(const width of [25,40,68,104,160]) {
     const lines=h.component.render(width);
     assert.ok(lines.length<=Math.min(45,rows-2));
-    for(const line of lines) assert.ok(visibleWidth(line)<=Math.min(104,width));
+    for(const line of lines) assert.ok(visibleWidth(line)<=Math.min(120,width));
    }
   }
   assert.match(text(h),/Automatically compact context/);

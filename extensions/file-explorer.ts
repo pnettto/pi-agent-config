@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { PANEL, panelChrome, panelOverlay } from "./shared/panel";
+import { PANEL, panelChrome, panelOverlay, panelViewport } from "./shared/panel";
 
 // shared with git-changes.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -231,7 +231,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		refreshTimer.unref();
 	};
 
-	const panelHeight = () => Math.max(1, Math.min(PANEL.maxRows, (tuiRef?.terminal?.rows ?? 30) - 2) - 5);
+	const panelHeight = () => Math.max(1, panelViewport(tuiRef).height - 5);
 
 	const revealPath = (abs: string) => {
 		let dir = path.dirname(abs);
@@ -423,7 +423,8 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				...panelOverlay(),
 				overlayOptions: () => ({
 					...panelOverlay().overlayOptions,
-					maxHeight: panelHeight() + 5,
+					get maxHeight() { return panelViewport(tuiRef).height; },
+					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
 					visible: (w: number) => w >= MIN_TERM_WIDTH,
 				}),
@@ -531,7 +532,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const totalWidth = Math.max(1, Math.min(PANEL.width, width));
 		const w = Math.min(PANEL_WIDTH, totalWidth);
 		renderedPreviewWidth = Math.max(0, totalWidth - w);
-		const chrome = panelChrome(th, w, tuiRef?.terminal?.rows ?? 30);
+		const chrome = panelChrome(th, w, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
 		const list = rows();
@@ -582,9 +583,9 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const hint = focused ? " ↑↓ browse · ← read · ⏎ @ " : " ^F close · /explorer ";
 		const pos = list.length ? ` ${selected + 1}/${list.length} ` : "";
 		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
-		if (renderedPreviewWidth < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30).finish(out);
+		if (renderedPreviewWidth < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out);
 		const pw = renderedPreviewWidth;
-		const previewChrome = panelChrome(th, pw, tuiRef?.terminal?.rows ?? 30);
+		const previewChrome = panelChrome(th, pw, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const contentWidth = Math.max(1, previewChrome.inner);
 		if (previewWidth !== contentWidth) {
 			previewLines = previewText.split("\n").flatMap(line => line ? wrapTextWithAnsi(line, contentWidth) : [""]);
@@ -602,7 +603,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			...Array.from({ length: h }, (_, i) => frame(previewLines[previewOffset + i] ?? "")),
 			frame(th.fg("muted", position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
 		];
-		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30).finish(out.map((line, i) => preview[i]! + truncateToWidth(line, w, "…", true)));
+		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out.map((line, i) => preview[i]! + truncateToWidth(line, w, "…", true)));
 	};
 
 	// ---------- registration ----------

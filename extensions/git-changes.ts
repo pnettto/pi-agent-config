@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { PANEL, panelChrome, panelOverlay } from "./shared/panel";
+import { PANEL, panelChrome, panelOverlay, panelViewport } from "./shared/panel";
 
 // shared with file-explorer.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -387,7 +387,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 				return {
 					render(width: number): string[] {
 						const th = theme;
-						const chrome = panelChrome(th, width, tui.terminal?.rows ?? 30);
+						const chrome = panelChrome(th, width, tui.terminal?.rows ?? 30, tui);
 						const { inner } = chrome;
 						viewH = Math.max(1, chrome.height - 5);
 						top = Math.max(0, Math.min(top, Math.max(0, lines.length - viewH)));
@@ -453,13 +453,13 @@ export default function gitChanges(pi: ExtensionAPI) {
 					},
 				};
 			},
-			panelOverlay(),
+			panelOverlay(() => vTui),
 		);
 	};
 
 	// ---------- panel lifecycle ----------
 
-	const panelHeight = () => Math.max(1, Math.min(PANEL.maxRows, (tuiRef?.terminal?.rows ?? 30) - 2) - 5);
+	const panelHeight = () => Math.max(1, panelViewport(tuiRef).height - 5);
 
 	const focusPanel = () => {
 		if (!handle) return;
@@ -537,7 +537,8 @@ export default function gitChanges(pi: ExtensionAPI) {
 				...panelOverlay(),
 				overlayOptions: () => ({
 					...panelOverlay().overlayOptions,
-					maxHeight: panelHeight() + 5,
+					get maxHeight() { return panelViewport(tuiRef).height; },
+					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
 					visible: (w: number) => w >= MIN_TERM_WIDTH,
 				}),
@@ -646,7 +647,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const render = (width: number): string[] => {
 		const th = themeRef;
-		const chrome = panelChrome(th, width, tuiRef?.terminal?.rows ?? 30);
+		const chrome = panelChrome(th, width, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
 		const list = rows();
