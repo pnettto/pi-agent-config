@@ -64,6 +64,8 @@
 !/extensions/session-time-limit.ts
 !/extensions/shared/removal-session.ts
 !/extensions/shared/report-state.mjs
+!/extensions/shared/panel.ts
+!/extensions/shared/PANELS.md
 !/extensions/status-footer.ts
 !/extensions/tool-calls.ts
 !/extensions/tests/attachments.test.mjs
@@ -71,6 +73,7 @@
 !/extensions/tests/deletion-gate.test.mjs
 !/extensions/tests/file-explorer.test.mjs
 !/extensions/tests/permission-gate.test.mjs
+!/extensions/tests/panel.test.mjs
 !/extensions/tests/prose-width.test.mjs
 !/extensions/yolo.ts
 !/prompts/report.md

@@ -1,0 +1,69 @@
+# Shared panel UI
+
+`panel.ts` is the shared source of truth for centered extension panels, based on
+`/extensions`. Import it; do not copy it or maintain a private palette.
+
+## Adoption
+
+- `/extensions` and `/tools`: shared chrome, dimensions, search header, overlay
+  positioning and common key decoding; domain-specific settings/loading behavior
+  remains in the manager.
+- `/tool-calls`: shared browser, chrome, search, focus and navigation. The extension
+  supplies tool-call data, detail content, error filtering and Markdown export.
+- `/conf`, explorer, Git changes, BTW and questionnaire: not migrated yet.
+  Centered positioning is the target for future migrations, including explorer/Git.
+- The small clock overlay is not an interactive panel and is outside this kit.
+
+Changes to shared code affect adopters after `/reload` (or restart), with no edits
+to consumers. They do not hot-update an already-open panel, or affect unmigrated
+panels. Specialized actions are intentionally not shared. This is a small internal
+kit, not a second renderer or a general-purpose application framework.
+
+## Design contract
+
+- Centered overlay, 104 columns maximum, 45 rows maximum, terminal margins.
+- Use the injected Pi theme: accent borders/headings, muted hints, text on
+  user-message background for selection, semantic success/warning/error states.
+- Title at top-left; search at top-right, separate row below the title under
+  68 columns. Keep cursor markers and forward focus to the search input.
+- Two panes on wide terminals. On narrow terminals, display the focused pane.
+- Arrow keys or j/k navigate; Enter/right focuses details, left returns to list;
+  Tab/Shift+Tab changes focus. Respect injected select/cancel keybindings.
+- `/` starts search; Enter/Escape leaves search without closing the panel.
+  Backspace outside search clears the filter. Escape leaves details before closing.
+- Browser details support Shift+arrows (five lines) and PageUp/PageDown.
+- Status and contextual key hints sit at the bottom. Bound all output by visible
+  terminal columns, including ANSI, wide characters and tiny terminals.
+
+## New browser panels
+
+```ts
+import { createBrowserPanel, panelOverlay } from './shared/panel';
+
+await ctx.ui.custom<void>((tui, theme, keys, done) =>
+  createBrowserPanel(tui, theme, keys, done, {
+    title: 'Example',
+    group: 'Items',
+    items: () => records,
+    label: item => item.name,
+    searchText: item => `${item.name} ${item.description}`,
+    details: item => [theme.bold(item.name), '', item.description],
+  }), panelOverlay());
+```
+
+Guard TUI-only commands with `ctx.mode === 'tui'`. Keep file writes, network calls
+and other domain actions in the extension, never in the rendering function.
+`details` returns logical lines; the browser wraps them to the detail width.
+Optional `status`, `help`, and `action(data, filteredItems)` customize domain
+feedback/actions. Return true from an action when the browser should reset its
+selection and detail scroll (for example after changing a filter).
+
+For specialized layouts, reuse `panelChrome`, `panelKey`, and `panelOverlay`.
+Prefer adding a shared capability over copying the browser. Do not force trees,
+conversations or forms into a list/detail layout; add those layouts when migrating
+their first real consumer. Configuration forms retain their own nested states.
+
+Run `node --test extensions/tests/panel.test.mjs
+extensions/extensions-manager/extensions.test.mjs extensions/tests/conf.test.mjs`
+from the repository root. Tests cover themes, resizing, search, focus, scroll,
+Escape, command naming, error filtering, export and existing manager behavior.

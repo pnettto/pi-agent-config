@@ -8,6 +8,9 @@ the agent directory under `~/.pi/pi-extensions-backup-*`.
 ## Layout and privacy
 
 - `extensions/`: reusable extension source, helpers, and tests.
+- `extensions/shared/panel.ts`: shared centered panel UI; `shared/PANELS.md` documents
+  its design contract. These helpers use the existing shared resource, not separate
+  auto-loaded extension entrypoints.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
 - `defaults/keybindings.json`: shared shortcuts; local `keybindings.json` links here.

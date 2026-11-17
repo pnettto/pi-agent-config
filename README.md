@@ -6,7 +6,7 @@ The checkout lives at `~/.pi/agent`; Git ignores everything except explicitly ap
 New computer? See **[SETUP.md](SETUP.md)**. See **[SHARING.md](SHARING.md)** for development and publication safety.
 
 ```text
-extensions/    Extension source, helpers, and tests
+extensions/    Extension source, helpers, and tests (shared panel UI in shared/panel.ts)
 prompts/       Shared prompt templates
 defaults/      Safe settings/models defaults and shared keybindings
 themes/        pnetto-dark / pnetto-light themes
@@ -47,12 +47,22 @@ sessions, reports, or live settings should be added to this repo.
 | `questionnaire.ts` | Tool for asking the user multiple-choice questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) |
-| `tool-calls.ts` | `/tool-calls` overlay with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
+| `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (104 columns/up to 45 rows, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
 | `notify.ts` | Chime when pi is done or needs permission |
 | `clear-on-quit.ts` | Clears the terminal on exit |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval (`npm install` + `build-image.sh`) |
 
 Extensions are intended to read tokens at runtime from the keychain / CLIs. This is not a guarantee or a completed audit: publication checks and manual diff review are required; see [SHARING.md](SHARING.md).
+
+## Shared panel UI
+
+[`extensions/shared/panel.ts`](extensions/shared/panel.ts) provides centered panel
+chrome, dimensions, search headers, common key decoding and a reusable list/detail
+browser. `/extensions`, `/tools` and `/tool-calls` adopt it; other panels will
+migrate incrementally, with centered positioning as the standard. Framework changes
+propagate to adopters after `/reload`, not to panels that still use their own UI.
+See [the panel design contract and authoring guide](extensions/shared/PANELS.md).
+The existing `extensions/shared` resource includes these helpers automatically.
 
 ## Configuration panel
 

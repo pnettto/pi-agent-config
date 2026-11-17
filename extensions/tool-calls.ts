@@ -10,7 +10,8 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { truncateToWidth } from "@earendil-works/pi-tui";
+import { createBrowserPanel, panelOverlay } from "./shared/panel";
 
 type Call = { id: string; name: string; args: any; description?: string; result?: string; isError?: boolean; turn: number; ts?: number };
 
@@ -92,99 +93,36 @@ export default function (pi: ExtensionAPI) {
 			if (!all.length) return ctx.ui.notify("No tool calls in this session yet", "info");
 
 			await ctx.ui.custom<void>(
-				(tui, theme, _kb, done) => {
-					let selected = 0, offset = 0, detailOffset = 0, detailsFocused = false, searching = false, errorsOnly = false;
-					const search = new Input();
-					const list = () =>
-						all.filter((c) => (!errorsOnly || c.isError) && `${c.name} ${summary(c)} ${c.description ?? ""} ${JSON.stringify(c.args)}`.toLowerCase().includes(search.getValue().toLowerCase()));
-					const refresh = () => tui.requestRender();
-
-					return {
-						invalidate() {},
-						handleInput(data: string) {
-							const items = list();
-							if (searching) {
-								if (matchesKey(data, "escape") || matchesKey(data, "enter")) searching = false;
-								else { search.handleInput(data); selected = 0; offset = 0; }
-								return refresh();
-							}
-							if (matchesKey(data, "escape") || data === "q") return detailsFocused ? ((detailsFocused = false), refresh()) : done();
-							if (data === "/") { searching = true; return refresh(); }
-							if (data === "x") {
-								const file = join(ctx.cwd, "toolcalls.md");
-								try {
-									writeFileSync(file, toMarkdown([...items].reverse()));
-									ctx.ui.notify(`Exported ${items.length} tool calls to ${file}`, "info");
-								} catch (err: any) {
-									ctx.ui.notify(`Export failed: ${err?.message ?? err}`, "error");
-								}
-								return refresh();
-							}
-							if (data === "e") { errorsOnly = !errorsOnly; selected = 0; offset = 0; return refresh(); }
-							if (matchesKey(data, "right") || matchesKey(data, "enter")) detailsFocused = true;
-							else if (matchesKey(data, "left")) detailsFocused = false;
-							else if (detailsFocused && matchesKey(data, "shift+up")) detailOffset = Math.max(0, detailOffset - 5);
-							else if (detailsFocused && matchesKey(data, "shift+down")) detailOffset += 5;
-							else if (matchesKey(data, "up")) detailsFocused ? (detailOffset = Math.max(0, detailOffset - 1)) : ((selected = Math.max(0, selected - 1)), (detailOffset = 0));
-							else if (matchesKey(data, "down")) detailsFocused ? detailOffset++ : ((selected = Math.min(items.length - 1, selected + 1)), (detailOffset = 0));
-							refresh();
+				(tui, theme, kb, done) => {
+					let errorsOnly = false;
+					return createBrowserPanel(tui, theme, kb, done, {
+						title: "Tool calls", group: "Calls",
+						items: () => all.filter(c => !errorsOnly || c.isError),
+						searchText: c => `${c.name} ${summary(c)} ${c.description ?? ""} ${JSON.stringify(c.args)}`,
+						label: c => `${c.isError ? "✗" : c.result === undefined ? "…" : "✓"} ${c.name} ${summary(c)}`,
+						status: () => `${all.length} calls · ${all.filter(c => c.isError).length} errors${errorsOnly ? " · errors only" : ""}`,
+						help: "e errors · x export",
+						details: c => [
+							theme.bold(theme.fg(c.isError ? "error" : "accent", `${c.name} · turn ${c.turn}${c.ts ? " · " + new Date(c.ts).toLocaleTimeString() : ""} · ${c.isError ? "error" : c.result === undefined ? "pending" : "ok"}`)),
+							theme.fg("muted", c.id), "", theme.fg("accent", "Tool description (current)"),
+							c.description ?? "Description unavailable (tool is not currently registered).",
+							"", theme.fg("accent", "Call summary"), summary(c),
+							"", theme.fg("accent", "Arguments"), ...JSON.stringify(c.args, null, 2).split("\n"),
+							"", theme.fg("accent", "Result"), ...(c.result ?? "(no result yet)").split("\n").map(line => theme.fg(c.isError ? "error" : "text", line)),
+						],
+						action: (data, items) => {
+							if (data === "e") { errorsOnly = !errorsOnly; return true; }
+							if (data !== "x") return false;
+							const file = join(ctx.cwd, "toolcalls.md");
+							try {
+								writeFileSync(file, toMarkdown([...items].reverse()));
+								ctx.ui.notify(`Exported ${items.length} tool calls to ${file}`, "info");
+							} catch (err: any) { ctx.ui.notify(`Export failed: ${err?.message ?? err}`, "error"); }
+							return true;
 						},
-						render(width: number) {
-							const paint = (t: string, role: "text" | "accent" | "muted" | "border" | "error" | "success" = "text", sel = false) =>
-								sel ? theme.style(t, { fg: "text", bg: "userMessageBg" }) : theme.fg(role, t);
-							const fit = (s: string, w: number) => { const t = truncateToWidth(s, Math.max(0, w)); return t + " ".repeat(Math.max(0, w - visibleWidth(t))); };
-							const w = Math.max(1, Math.min(120, width)), inner = Math.max(0, w - 4);
-							const frame = (s: string) => paint("│ ", "accent") + fit(s, inner) + paint(" │", "accent");
-							const lw = Math.max(20, Math.floor(inner * 0.42)), rw = Math.max(0, inner - lw - 3);
-							const rows = Math.max(6, Math.min(24, tui.terminal.rows - 10));
-							const items = list();
-							selected = Math.min(selected, Math.max(0, items.length - 1));
-							if (selected < offset) offset = selected;
-							if (selected >= offset + rows) offset = selected - rows + 1;
-
-							const errs = all.filter((c) => c.isError).length;
-							const lines = [
-								paint(`╭${"─".repeat(Math.max(0, w - 2))}╮`, "accent"),
-								frame(theme.bold("Tool calls") + paint(`  ${all.length} calls · ${errs} errors${errorsOnly ? " · errors only" : ""}`, "muted")),
-								frame(searching ? search.render(inner)[0] : paint(search.getValue() ? `Filter: ${search.getValue()}` : "/ Search", "muted")),
-								frame(paint(fit(detailsFocused ? "Calls" : "● Calls", lw), detailsFocused ? "muted" : "accent") + paint(" │ ", detailsFocused ? "accent" : "border") + paint(detailsFocused ? "● Details" : "Details", detailsFocused ? "accent" : "muted")),
-							];
-
-							const left: string[] = [];
-							for (let i = offset; i < Math.min(items.length, offset + rows); i++) {
-								const c = items[i];
-								const mark = c.isError ? paint("✗", "error") : c.result === undefined ? paint("…", "muted") : paint("✓", "success");
-								const text = fit(`${c.name} ${summary(c)}`, lw - 2);
-								left.push(i === selected ? mark + " " + paint(text, "text", true) : mark + " " + paint(c.name, "accent") + paint(text.slice(c.name.length), "muted"));
-							}
-
-							const c = items[selected];
-							const detail: string[] = [];
-							if (c) {
-								const head = `${c.name} · turn ${c.turn}${c.ts ? " · " + new Date(c.ts).toLocaleTimeString() : ""} · ${c.isError ? "error" : c.result === undefined ? "pending" : "ok"}`;
-								detail.push(theme.bold(paint(head, c.isError ? "error" : "accent")), paint(c.id, "muted"), "", paint("Tool description (current)", "accent"));
-								detail.push(...wrapTextWithAnsi(c.description ?? "Description unavailable (tool is not currently registered).", rw), "", paint("Call summary", "accent"));
-								detail.push(...wrapTextWithAnsi(summary(c), rw), "", paint("Arguments", "accent"));
-								for (const l of JSON.stringify(c.args, null, 2).split("\n")) detail.push(...wrapTextWithAnsi(l, rw));
-								detail.push("", paint("Result", "accent"));
-								for (const l of (c.result ?? "(no result yet)").split("\n")) detail.push(...wrapTextWithAnsi(paint(l, c.isError ? "error" : "text"), rw));
-							}
-							detailOffset = Math.min(detailOffset, Math.max(0, detail.length - rows));
-							const right = detail.slice(detailOffset, detailOffset + rows);
-
-							for (let i = 0; i < rows; i++)
-								lines.push(frame(fit(left[i] ?? "", lw) + paint(" │ ", detailsFocused ? "accent" : "border") + fit(right[i] ?? "", rw)));
-
-							lines.push(
-								frame(paint(items.length ? `${selected + 1}/${items.length}` : "No matches", "muted")),
-								frame(paint(detailsFocused ? "↑↓ scroll    Shift+↑↓ 5×    ← list    Esc back" : "↑↓ select    → details    / search    e errors only    x export .md    Esc close", "muted")),
-								paint(`╰${"─".repeat(Math.max(0, w - 2))}╯`, "accent"),
-							);
-							return lines;
-						},
-					};
+					});
 				},
-				{ overlay: true, overlayOptions: { anchor: "center", width: 120, maxHeight: "100%", margin: 1 } },
+				panelOverlay(),
 			);
 		},
 	});

@@ -4,6 +4,7 @@ import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } fr
 import { existsSync, readdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { extensionSettings, getSetting, setSetting, type Setting } from './settings';
+import { PANEL, panelChrome, panelKey, panelOverlay } from '../shared/panel';
 
 type Prefs = { compact: boolean; rememberTools: boolean; disabledTools: string[] };
 type Item = { id: string; name: string; description: string; path?: string; tool?: ToolInfo; commands?: ReturnType<ExtensionAPI['getCommands']>; observed?: boolean; setting?: Setting };
@@ -160,21 +161,22 @@ export default function extensionsManager(pi: ExtensionAPI) {
      invalidate() { search.invalidate(); },
      async handleInput(data: string) {
       if (busy) return;
+      const key = panelKey(data, kb);
       if (searching) {
-       if (kb.matches(data, 'tui.select.cancel') || kb.matches(data, 'tui.select.confirm')) { searching = false; search.focused = false; }
+       if (key === 'cancel' || key === 'confirm') { searching = false; search.focused = false; }
        else search.handleInput(data);
        selected = 0; detailOffset = 0; refresh(); return;
       }
-      if (kb.matches(data, 'tui.select.cancel') && settingsFocused) { settingsFocused = false; refresh(); return; }
-      if (kb.matches(data, 'tui.select.cancel') && detailsFocused) { detailsFocused = false; refresh(); return; }
-      if (kb.matches(data, 'tui.select.cancel') || matchesKey(data, 'ctrl+shift+x')) { done(); return; }
-      if (matchesKey(data, 'tab') || matchesKey(data, 'shift+tab')) {
+      if (key === 'cancel' && settingsFocused) { settingsFocused = false; refresh(); return; }
+      if (key === 'cancel' && detailsFocused) { detailsFocused = false; refresh(); return; }
+      if (key === 'cancel' || matchesKey(data, 'ctrl+shift+x')) { done(); return; }
+      if (key === 'focus') {
        detailsFocused = !detailsFocused; settingsFocused = false;
-      } else if (kb.matches(data, 'tui.select.up') || data === 'k') {
+      } else if (key === 'up') {
        if (settingsFocused) selectedSetting = Math.max(0,selectedSetting-1);
        else if (detailsFocused) detailOffset = Math.max(0, detailOffset - 1);
        else { selected = Math.max(0, selected - 1); detailOffset = 0; message = ''; }
-      } else if (kb.matches(data, 'tui.select.down') || data === 'j') {
+      } else if (key === 'down') {
        if (settingsFocused) selectedSetting = Math.min((extensionSettings[list()[selected]?.name] ?? []).length-1,selectedSetting+1);
        else if (detailsFocused) detailOffset = Math.min(detailLength-1, detailOffset+1);
        else { selected = Math.min(list().length - 1, selected + 1); detailOffset = 0; message = ''; }
@@ -186,8 +188,8 @@ export default function extensionsManager(pi: ExtensionAPI) {
        if (detailsFocused && (extensionSettings[list()[selected]?.name] ?? []).length && tab === 0) { settingsFocused = true; selectedSetting = 0; }
        detailsFocused = true;
       } else if (data === 'd') technical = !technical;
-      else if (data === '/') { searching = true; detailsFocused = false; settingsFocused = false; search.focused = focused; }
-      else if (matchesKey(data, 'backspace')) { search.setValue(''); selected = 0; detailOffset = 0; }
+      else if (key === 'search') { searching = true; detailsFocused = false; settingsFocused = false; search.focused = focused; }
+      else if (key === 'clear') { search.setValue(''); selected = 0; detailOffset = 0; }
       else if (data === ' ') {
        busy = true;
        try { await toggle(); } catch (error) { message = `Could not save: ${String(error)}`; }
@@ -196,18 +198,12 @@ export default function extensionsManager(pi: ExtensionAPI) {
       refresh();
      },
      render(width: number) {
-      const paint = (text: string, role: 'text'|'accent'|'muted'|'border'|'success'|'warning' = 'text', selectedRow = false) => selectedRow
-       ? theme.style(text, { fg: 'text', bg: 'userMessageBg' }) : theme.fg(role, text);
-      const fit = (s: string, w: number) => { const t = truncateToWidth(s, Math.max(0,w)); return t + ' '.repeat(Math.max(0, w - visibleWidth(t))); };
-      const w = Math.max(1, Math.min(104, width)), inner = Math.max(0,w-4);
-      const narrow = w < 68;
-      const frame = (s: string) => paint('│ ', 'accent') + fit(s,inner) + paint(' │','accent');
-      // Previous maximum was 30 rows. Use 45 rows, constrained by the terminal.
-      const height = Math.min(45, Math.max(8, tui.terminal.rows - 2));
+      const chrome = panelChrome(theme, width, tui.terminal.rows);
+      const { paint, fit, w, inner, narrow, frame, height } = chrome;
       const available = Math.max(1, height - (tab === 0 ? 7 : 8) + (narrow ? 0 : 1));
       const items = list(); selected = Math.max(0, Math.min(selected, items.length-1));
       const item = items[selected];
-      const lw = Math.min(29, Math.max(22, Math.floor(inner * .32)));
+      const lw = Math.min(PANEL.listWidth, Math.max(22, Math.floor(inner * .32)));
       const rw = Math.max(1, narrow ? inner : inner-lw-3);
       const measure = Math.max(1, rw-4);
       const details: string[] = [], settingPositions: number[] = [];
@@ -294,20 +290,12 @@ export default function extensionsManager(pi: ExtensionAPI) {
       });
       const selectedRow = navigation.findIndex(row=>row.index===selected);
       const start = Math.max(0,Math.min(selectedRow-Math.floor(available/2),navigation.length-available));
-      // Search shares the title row on wide panels; preserve the Input's cursor
-      // marker and focus so IME/cursor positioning follows the right-hand field.
-      const searchWidth = Math.min(34,Math.floor(inner*.45));
-      const searchLabel = search.getValue() ? `Filter: ${search.getValue()}` : '/ Search';
-      const searchField = searching
-       ? paint('/ ','accent')+search.render(Math.max(1,searchWidth-2))[0]
-       : paint(truncateToWidth(searchLabel,searchWidth),'muted');
-      const titleRow = narrow ? theme.bold(panelTitle)
-       : fit(theme.bold(panelTitle),inner-searchWidth)+(searching ? fit(searchField,searchWidth) : ' '.repeat(Math.max(0,searchWidth-visibleWidth(searchField)))+searchField);
+      const titleRow = chrome.title(panelTitle, search, searching);
       const lines = [
-       paint(`╭${'─'.repeat(Math.max(0,w-2))}╮`, 'accent'),
+       chrome.border(true),
        frame(titleRow),
        ...(tab === 0 ? [] : [frame(paint(`${panelTitle} only · configuration: /conf`,'muted'))]),
-       ...(narrow ? [frame(searching ? search.render(inner)[0] : paint(searchLabel,'muted'))] : []),
+       ...(narrow ? [chrome.searchRow(search, searching)] : []),
        frame(narrow ? paint(settingsFocused ? 'Settings · editing' : detailsFocused ? 'Details · selected' : 'Extensions · selected','accent') : paint(fit('',lw),detailsFocused ? 'muted' : 'accent') + paint(' │ ',detailsFocused ? 'accent' : 'border') + paint(settingsFocused ? '● Settings · editing' : detailsFocused ? '● Details · selected' : 'Details',detailsFocused ? 'accent' : 'muted')),
       ];
       for (let row=0; row<available; row++) {
@@ -327,11 +315,11 @@ export default function extensionsManager(pi: ExtensionAPI) {
        lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left,lw) + paint(' │ ',detailsFocused ? 'accent' : 'border') + right));
       }
       const position = detailsFocused ? '' : `${items.length ? selected+1 : 0} / ${items.length}`;
-      lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 0 && (extensionSettings[item?.name ?? ''] ?? []).length ? 'Enter edit settings · ↑↓ scroll · Space switch · Esc back' : '↑↓ scroll · Space switch · ← list · Esc back') : narrow ? '↑↓ select · → details · Tab focus' : '↑↓ select    → details    Tab focus    Space switch    d technical    Esc close','muted')), paint(`╰${'─'.repeat(Math.max(0,w-2))}╯`,'accent'));
-      return lines.map(line => truncateToWidth(line,w));
+      lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 0 && (extensionSettings[item?.name ?? ''] ?? []).length ? 'Enter edit settings · ↑↓ scroll · Space switch · Esc back' : '↑↓ scroll · Space switch · ← list · Esc back') : narrow ? '↑↓ select · → details · Tab focus' : '↑↓ select    → details    Tab focus    Space switch    d technical    Esc close','muted')), chrome.border(false));
+      return chrome.finish(lines);
      },
     };
-   }, { overlay: true, overlayOptions: { anchor: 'center', width: 104, maxHeight: '100%', margin: 1 } });
+   }, panelOverlay());
   } finally { open = false; }
  }
  pi.registerCommand('extensions', { description: 'Manage extensions and loading rules', handler: async (_args,ctx) => show(ctx) });
