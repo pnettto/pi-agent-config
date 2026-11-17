@@ -161,3 +161,55 @@ test('BTW shares chrome, follows streaming, supports follow-ups and aborts on cl
  assert.equal(requests[1].at(-1).content[0].text,'Follow up');
  panel.handleInput('\x1b');assert.equal(signal.aborted,true);
 });
+test('real Pi fullscreen renderer keeps overlays clear of its live editor through input growth and resize',async t=>{
+ const {createChatViewport}=await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/chat-viewport.js`);
+ const {createInteractiveTuiReference}=await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/tui-renderer.js`);
+ const terminal={rows:40,columns:160,kittyProtocolActive:false,start(){},stop(){},write(){},hideCursor(){},showCursor(){},moveBy(){},clearLine(){},clearFromCursor(){},clearScreen(){}};
+ const renderer=new tui.TuiAltScreen(terminal,false);
+ t.after(()=>renderer.stop());
+ const host=createInteractiveTuiReference(()=>renderer);
+ const theme=getThemeByName('dark');
+ const editor=new tui.Editor(host,{borderColor:s=>s,selectList:{selectedPrefix:s=>s,selectedText:s=>s,description:s=>s,scrollInfo:s=>s,noMatch:s=>s}});
+ const container=(component)=>{const c=new tui.Container();if(component)c.addChild(component);return c;};
+ const document=container(new tui.Text('Short transcript',0,0));
+ const pendingMessages=container(),status=container(),widgetsAbove=container(),editorContainer=container(editor),widgetsBelow=container(),footer=container(new tui.Text('Pi footer',0,0));
+ const components=[document,pendingMessages,status,widgetsAbove,editorContainer,widgetsBelow,footer];
+ for(const c of components)renderer.addChild(c);
+ renderer.setLayoutRoot(createChatViewport({document,pendingMessages,status,widgetsAbove,editor:editorContainer,widgetsBelow,footer}).root);
+ const panel=createBrowserPanel(host,theme,keys,()=>{},{title:'Placement test',group:'Items',items:()=>['One'],label:x=>x,searchText:x=>x,details:x=>[x]});
+ let overlay=renderer.showOverlay(panel,panelOverlay(()=>host).overlayOptions);
+ renderer.start();
+ const sizes=[[40,160,'PI_INPUT'],[40,160,'PI_INPUT\nsecond\nthird\nfourth'],[24,90,'PI_INPUT\nsecond'],[65,180,'PI_INPUT'],[30,120,'PI_INPUT '+'wrap '.repeat(60)]];
+ const checkPlacement=()=>{
+  const {rows,columns}=terminal;
+  renderer.renderNow();
+  const bounds=overlay.getBounds();assert.ok(bounds);
+  const screen=renderer.getScreenLines().map(strip);
+  const inputRow=screen.findIndex(line=>line.includes('PI_INPUT'));
+  assert.ok(inputRow>=0,'Pi input remains visible');
+  const dockHeight=components.slice(1).reduce((sum,c)=>sum+c.render(columns).length,0);
+  const dockTop=rows-dockHeight;
+  const topGap=bounds.row;
+  const bottomGap=dockTop-bounds.row-bounds.height;
+  assert.ok(bottomGap>=PANEL.gap,`gap before input dock: ${bottomGap}`);
+  assert.ok(Math.abs(topGap-bottomGap)<=1,`balanced gaps: ${topGap}/${bottomGap}`);
+  assert.equal(bounds.width,Math.min(PANEL.width,columns-2));
+  return {bounds,screen};
+ };
+ for(const [rows,columns,text] of sizes){
+  terminal.rows=rows;terminal.columns=columns;editor.setText(text);checkPlacement();
+ }
+ overlay.hide();
+ let tool;
+ questionnaire({registerTool:value=>{tool=value;}});
+ const result=tool.execute('placement',{questions:[question()]},undefined,undefined,{mode:'tui',ui:{custom:(factory,options)=>new Promise(resolve=>{
+  const form=factory(host,theme,keys,resolve);
+  overlay=renderer.showOverlay(form,options.overlayOptions);
+ })}});
+ for(const [rows,columns,text] of sizes){
+  terminal.rows=rows;terminal.columns=columns;editor.setText(text);
+  const {bounds,screen}=checkPlacement();
+  assert.ok(screen.slice(bounds.row,bounds.row+bounds.height).some(line=>line.includes('answered')),'questionnaire progress footer stays pinned');
+ }
+ renderer.getFocusedComponent().handleInput('\x1b');await result;
+});

@@ -56,15 +56,18 @@ kit, not a second renderer or a general-purpose application framework.
 ```ts
 import { createBrowserPanel, panelOverlay } from './shared/panel';
 
-await ctx.ui.custom<void>((tui, theme, keys, done) =>
-  createBrowserPanel(tui, theme, keys, done, {
+let panelHost: Parameters<typeof createBrowserPanel>[0] | undefined;
+await ctx.ui.custom<void>((tui, theme, keys, done) => {
+  panelHost = tui;
+  return createBrowserPanel(tui, theme, keys, done, {
     title: 'Example',
     group: 'Items',
     items: () => records,
     label: item => item.name,
     searchText: item => `${item.name} ${item.description}`,
     details: item => [theme.bold(item.name), '', item.description],
-  }), panelOverlay());
+  });
+}, panelOverlay(() => panelHost));
 ```
 
 Guard TUI-only commands with `ctx.mode === 'tui'`. Keep file writes, network calls
@@ -79,7 +82,10 @@ For specialized layouts, reuse `panelChrome`, `panelKey`, and `panelOverlay`.
 scrollable conversation/form body with pinned bottom rows; returns the rendered
 lines, clamped offset and viewport height. Body lines should already be wrapped.
 Forward focus to nested Input/Editor components, and invalidate cached output on
-width, height or theme changes.
+width, height or theme changes. Pass the live host to
+`panelChrome(theme, width, tui.terminal.rows, tui)` and include the returned
+`chrome.height` in render cache keys: Pi's editor, pending messages or widgets
+can grow without a terminal resize.
 Prefer adding a shared capability over copying the browser. Do not force trees,
 conversations or forms into a list/detail layout; use the shared page surface
 for those layouts. Configuration forms retain their own nested states.
@@ -88,3 +94,6 @@ Run `node --test extensions/tests/panel.test.mjs
 extensions/extensions-manager/extensions.test.mjs extensions/tests/conf.test.mjs`
 from the repository root. Tests cover themes, resizing, search, focus, scroll,
 Escape, command naming, error filtering, export and existing manager behavior.
+A real Pi fullscreen-renderer integration test also checks input visibility,
+balanced gaps, live multiline/wrapped input, resizing, and questionnaire footer
+reflow when the available height changes.

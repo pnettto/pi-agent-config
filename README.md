@@ -62,7 +62,8 @@ browser. `/extensions`, `/tools`, `/tool-calls` and `/conf` adopt it; explorer,
 Git changes and its diff viewer share centered positioning, dimensions and chrome
 while retaining domain controls. BTW and questionnaire use the shared conversation/form
 surface, with pinned input/progress/help. Panels reserve the live Pi input dock,
-leave two-row gaps, and center in the remaining space; sizing adapts on resize. All interactive custom-panel extensions now
+leave two-row gaps, and center in the remaining space; sizing adapts on resize
+and input-dock growth, including questionnaire footer reflow. All interactive custom-panel extensions now
 share the kit; the non-interactive timer overlay is intentionally separate. Framework changes
 propagate to adopters after `/reload`, not to panels that still use their own UI.
 See [the panel design contract and authoring guide](extensions/shared/PANELS.md).

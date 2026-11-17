@@ -123,7 +123,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 				let inputMode = false;
 				let inputQuestionId: string | null = null;
 				let cachedLines: string[] | undefined;
-				let cachedWidth = -1, cachedRows = -1, offset = 0, viewport = 1, focused = true, reveal = true;
+				let cachedWidth = -1, cachedRows = -1, cachedHeight = -1, offset = 0, viewport = 1, focused = true, reveal = true;
 				const answers = new Map<string, Answer>();
 
 				// Editor for "Type something" option
@@ -281,9 +281,11 @@ export default function questionnaire(pi: ExtensionAPI) {
 				}
 
 				function render(width: number): string[] {
-					if (cachedLines && cachedWidth === width && cachedRows === tui.terminal.rows) return cachedLines;
-					cachedWidth = width; cachedRows = tui.terminal.rows;
 					const chrome = panelChrome(theme, width, tui.terminal.rows, tui);
+					// The input dock can grow without a terminal resize (multiline Pi input,
+					// pending messages or widgets). Its height is part of the render cache key.
+					if (cachedLines && cachedWidth === width && cachedRows === tui.terminal.rows && cachedHeight === chrome.height) return cachedLines;
+					cachedWidth = width; cachedRows = tui.terminal.rows; cachedHeight = chrome.height;
 					const lines: string[] = [];
 					let focusLine = 0;
 					const renderWidth = Math.max(1, chrome.inner);
