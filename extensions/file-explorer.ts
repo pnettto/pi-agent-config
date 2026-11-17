@@ -35,17 +35,19 @@ function saveShowHidden(v: boolean) {
  *
  * When focused:
  *   ↑/↓ j/k   move          →/l/enter   expand dir
- *   ←/h       collapse/up   enter (file) add @path to the message (focus stays)
+ *   ←/h       focus file preview; on folders collapse/up
+ *   enter (file) add @path to the message (focus stays)
  *   .         toggle hidden files (tree and Git status auto-refresh every 3s while open)
  *   c         clear change markers
- *   o         open text in Pi's reader (configurable in /extensions); other files/folders externally
- * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 pages, PgUp/PgDn page, Esc/q close. Enter still adds @path.
+ *   Selecting files automatically previews text to the left of the tree, in this same overlay.
+ *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
+ * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 pages, PgUp/PgDn page, →/Esc/q return to tree.
  *   esc / q   close panel and return to editor
  *
  * Mouse (pi fullscreen mode, the default):
- *   click file    open it in the reader, or externally when unsupported/disabled
+ *   click file    select and preview it without stealing chat focus
  *   click folder  expand / collapse
- *   wheel         scroll the tree
+ *   wheel         scroll the pane under the pointer
  *   click outside close the panel
  *   Clicks never take keyboard focus, so typing keeps going to the chat input.
  *
@@ -84,7 +86,15 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	let gitRefresh: AbortController | undefined;
 	let handle: any | undefined;
 	let closePanel: (() => void) | undefined;
-	let closeReader: (() => void) | undefined;
+	let viewerFocused = false;
+	let previewKey = "";
+	let previewPath: string | undefined;
+	let previewText = "";
+	let previewReadable = false;
+	let previewOffset = 0;
+	let previewWidth = -1;
+	let previewLines: string[] = [];
+	let renderedPreviewWidth = 0;
 	let tuiRef: any | undefined;
 	let panelComp: any | undefined;
 	let unpatchOutsideClick: (() => void) | undefined;
@@ -273,72 +283,44 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		});
 	};
 
-	/** Keep previews local to the UI: no transcript entries or model requests. */
-	const openFile = (abs: string) => {
-		if (closeReader) return;
-		const ctx = lastCtx;
-		const prefs = (pi.getSettings() as any).extensionPreferences?.["file-explorer"];
-		if (!ctx || ctx.mode !== "tui" || prefs?.textReader === false) return openExternally(abs);
-		let text: string;
+	/** Automatic previews never launch applications or add anything to chat. */
+	const syncPreview = () => {
+		const list = rows();
+		selected = Math.max(0, Math.min(selected, list.length - 1));
+		const row = list[selected];
+		const enabled = (pi.getSettings() as any).extensionPreferences?.["file-explorer"]?.textReader !== false;
+		let key = `${row?.abs ?? ""}:${enabled}`;
+		let stat: fs.Stats | undefined;
+		try { if (row && !row.isDir && enabled) stat = fs.statSync(row.abs); } catch {}
+		key += `:${stat?.mtimeMs}:${stat?.ctimeMs}:${stat?.size}`;
+		if (key === previewKey) return;
+		const sameFile = previewPath === row?.abs;
+		previewPath = row?.abs;
+		previewKey = key;
+		previewReadable = false;
+		previewWidth = -1;
+		if (!sameFile) previewOffset = 0;
+		previewText = !row || row.isDir ? "Select a file to preview." : !enabled ? "Text preview disabled · press o to open externally." : "Preview unavailable · press o to open externally.";
+		if (!row || row.isDir || !enabled) { viewerFocused = false; return; }
 		try {
-			// Bound work on the interactive thread; never read devices, pipes or huge files.
-			const stat = fs.statSync(abs);
-			if (!stat.isFile() || stat.size > 2 * 1024 * 1024) return openExternally(abs);
-			text = fs.readFileSync(abs, "utf8");
-			if (/[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f\ufffd]/.test(text)) return openExternally(abs);
-		} catch (error) {
-			ctx.ui.notify(`Could not read ${path.relative(root, abs)}: ${String(error)}`, "error");
-			return;
-		}
-		// Strip remaining controls, including stray CR, before rendering terminal text.
-		text = text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").replace(/\f/g, " ");
-		const label = path.relative(root, abs).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
-		void ctx.ui.custom<void>((tui, theme, _kb, done) => {
-			let offset = 0, cachedWidth = -1;
-			let lines: string[] = [];
-			const height = () => Math.max(1, Math.min(40, tui.terminal.rows - 6));
-			const clamp = () => { offset = Math.max(0, Math.min(offset, Math.max(0, lines.length - height()))); };
-			closeReader = () => done();
-			return {
-				capturesViewportInput: true,
-				render(width: number) {
-					const inner = Math.max(1, width - 4);
-					if (cachedWidth !== inner) {
-						lines = text.split("\n").flatMap(line => line ? wrapTextWithAnsi(line, inner) : [""]);
-						cachedWidth = inner;
-					}
-					clamp();
-					const fit = (s: string) => truncateToWidth(s, inner, "…", true);
-					const frame = (s: string) => theme.fg("borderAccent", "│ ") + fit(s) + theme.fg("borderAccent", " │");
-					return [
-						theme.fg("borderAccent", "╭" + "─".repeat(Math.max(0, width - 2)) + "╮"),
-						frame(theme.fg("accent", `READER · ${label}`)),
-						...Array.from({ length: height() }, (_, i) => frame(lines[offset + i] ?? "")),
-						frame(theme.fg("dim", `↑↓ scroll · Shift+↑↓ 5 pages · Esc/q close · ${offset + 1}–${Math.min(lines.length, offset + height())}/${lines.length}`)),
-						theme.fg("borderAccent", "╰" + "─".repeat(Math.max(0, width - 2)) + "╯"),
-					].map(line => truncateToWidth(line, width));
-				},
-				handleInput(data: string) {
-					if (matchesKey(data, "escape") || data === "q") return done();
-					if (matchesKey(data, "shift+up")) offset -= height() * 5;
-					else if (matchesKey(data, "shift+down")) offset += height() * 5;
-					else if (matchesKey(data, "pageUp")) offset -= height();
-					else if (matchesKey(data, "pageDown")) offset += height();
-					else if (matchesKey(data, "up") || data === "k") offset--;
-					else if (matchesKey(data, "down") || data === "j") offset++;
-					else if (matchesKey(data, "home")) offset = 0;
-					else if (matchesKey(data, "end")) offset = lines.length;
-					clamp(); tui.requestRender();
-				},
-				handleMouse(ev: any) {
-					if (ev.type === "wheel") { offset += ev.wheelDelta ?? 0; clamp(); tui.requestRender(); }
-					return { handled: true };
-				},
-				invalidate() { cachedWidth = -1; },
-				dispose() { closeReader = undefined; },
-			};
-		}, { overlay: true, overlayOptions: { anchor: "center", width: "90%", maxHeight: "100%" } })
-			.catch(error => ctx.ui.notify(`Could not open reader: ${String(error)}`, "error"));
+			// Bound reads and avoid devices/pipes; binary/large files stay in the browser.
+			if (!stat?.isFile() || stat.size > 2 * 1024 * 1024) return;
+			const text = fs.readFileSync(row.abs, "utf8");
+			if (/[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f\ufffd]/.test(text)) return;
+			previewText = text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").replace(/\f/g, " ");
+			previewReadable = true;
+		} catch { previewText = "Could not read file · press o to retry externally."; }
+	};
+
+	const clampPreview = () => {
+		previewOffset = Math.max(0, Math.min(previewOffset, Math.max(0, previewLines.length - panelHeight())));
+	};
+
+	const openFile = (abs: string) => {
+		syncPreview();
+		if (previewReadable) viewerFocused = true;
+		else openExternally(abs);
+		tuiRef?.requestRender();
 	};
 
 	// ---------- mouse ----------
@@ -346,6 +328,11 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const handleMouse = (ev: any) => {
 		// Row 0 is the top border, rows 1..h are tree rows, last row is the bottom border.
 		const h = panelHeight();
+		if ((ev.x ?? renderedPreviewWidth) < renderedPreviewWidth) {
+			if (ev.type === "wheel") { previewOffset += ev.wheelDelta ?? 0; clampPreview(); }
+			tuiRef?.requestRender();
+			return { handled: true };
+		}
 		if (ev.type === "wheel") {
 			const max = Math.max(0, rows().length - h);
 			scroll = Math.max(0, Math.min(max, scroll + (ev.wheelDelta ?? 0)));
@@ -364,9 +351,8 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		if (row.isDir) {
 			if (expanded.has(row.abs)) expanded.delete(row.abs);
 			else expanded.add(row.abs);
-		} else {
-			openFile(row.abs);
 		}
+		viewerFocused = false;
 		invalidate();
 		return { handled: true };
 	};
@@ -417,9 +403,11 @@ export default function fileExplorer(pi: ExtensionAPI) {
 					handleMouse: (ev: any) => handleMouse(ev),
 					invalidate: () => {
 						rowsCache = undefined;
+						previewWidth = -1;
 					},
 					dispose: () => {
-						closeReader?.();
+						viewerFocused = false;
+						previewKey = "";
 						stopPolling();
 						unpatchOutsideClick?.();
 						handle = undefined;
@@ -434,7 +422,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				overlay: true,
 				overlayOptions: () => ({
 					anchor: "top-right",
-					width: PANEL_WIDTH,
+					width: "85%",
 					maxHeight: panelHeight() + 2,
 					margin: { top: 0, right: 0 },
 					nonCapturing: true,
@@ -450,7 +438,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	};
 
 	const close = () => {
-		closeReader?.();
+		viewerFocused = false;
 		stopPolling();
 		if (handle?.isFocused()) unfocusPanel(); // hand focus back before removing
 		closePanel?.();
@@ -465,6 +453,22 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	// ---------- input ----------
 
 	const handleInput = (data: string) => {
+		syncPreview();
+		if (viewerFocused && !matchesKey(data, "ctrl+f")) {
+			if (matchesKey(data, "right") || data === "l" || matchesKey(data, "escape") || data === "q") viewerFocused = false;
+			else if (matchesKey(data, "shift+up")) previewOffset -= panelHeight() * 5;
+			else if (matchesKey(data, "shift+down")) previewOffset += panelHeight() * 5;
+			else if (matchesKey(data, "pageUp")) previewOffset -= panelHeight();
+			else if (matchesKey(data, "pageDown")) previewOffset += panelHeight();
+			else if (matchesKey(data, "up") || data === "k") previewOffset--;
+			else if (matchesKey(data, "down") || data === "j") previewOffset++;
+			else if (matchesKey(data, "home")) previewOffset = 0;
+			else if (matchesKey(data, "end")) previewOffset = previewLines.length;
+			else if (matchesKey(data, "return")) { const row = rows()[selected]; if (row && !row.isDir) insertIntoEditor(row.abs); }
+			clampPreview();
+			tuiRef?.requestRender();
+			return;
+		}
 		const list = rows();
 		const cur = list[selected];
 		const move = (d: number) => {
@@ -489,7 +493,8 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				else move(1);
 			}
 		} else if (matchesKey(data, "left") || data === "h") {
-			if (cur?.isDir && expanded.has(cur.abs)) expanded.delete(cur.abs);
+			if (cur && !cur.isDir) viewerFocused = true;
+			else if (cur?.isDir && expanded.has(cur.abs)) expanded.delete(cur.abs);
 			else if (cur) {
 				const parent = path.dirname(cur.abs);
 				const idx = list.findIndex((r) => r.abs === parent);
@@ -522,14 +527,16 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	// ---------- render ----------
 
 	const render = (width: number): string[] => {
+		syncPreview();
 		const th = themeRef;
-		const w = Math.max(10, width);
-		const inner = w - 2;
+		const totalWidth = Math.max(1, width);
+		const w = Math.min(PANEL_WIDTH, totalWidth);
+		renderedPreviewWidth = Math.max(0, totalWidth - w);
+		const inner = Math.max(1, w - 2);
 		const h = panelHeight();
 		const list = rows();
 		const refs = referenced();
-		const focused = !!handle?.isFocused();
-		if (selected >= list.length) selected = Math.max(0, list.length - 1);
+		const focused = !!handle?.isFocused() && !viewerFocused;
 		if (keepSelectionVisible) {
 			if (selected < scroll) scroll = selected;
 			if (selected >= scroll + h) scroll = selected - h + 1;
@@ -574,11 +581,31 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			out.push(border("│") + line + border("│"));
 		}
 
-		const hint = focused ? " ↑↓ ←→ ⏎ o . esc ^F " : " ^F close · /explorer ";
+		const hint = focused ? " ↑↓ browse · ← read · ⏎ @ " : " ^F close · /explorer ";
 		const pos = list.length ? ` ${selected + 1}/${list.length} ` : "";
 		const fill = Math.max(0, inner - visibleWidth(hint) - visibleWidth(pos));
 		out.push(border("╰") + th.fg("dim", hint) + border("─".repeat(fill)) + th.fg("dim", pos) + border("╯"));
-		return out.map((l) => truncateToWidth(l, w));
+		if (renderedPreviewWidth < 4) return out.map((l) => truncateToWidth(l, totalWidth));
+		const pw = renderedPreviewWidth;
+		const contentWidth = Math.max(1, pw - 4);
+		if (previewWidth !== contentWidth) {
+			previewLines = previewText.split("\n").flatMap(line => line ? wrapTextWithAnsi(line, contentWidth) : [""]);
+			previewWidth = contentWidth;
+		}
+		clampPreview();
+		const pb = (s: string) => th.fg(viewerFocused && handle?.isFocused() ? "borderAccent" : "border", s);
+		const frame = (s: string) => pb("│ ") + truncateToWidth(s, contentWidth, "…", true) + pb(" │");
+		const row = list[selected];
+		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
+		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
+		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 pages · → browser" : "← focus preview";
+		const position = previewReadable ? ` · ${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
+		const preview = [
+			pb("╭") + th.fg("accent", previewTitle) + pb("─".repeat(Math.max(0, pw - 2 - visibleWidth(previewTitle))) + "╮"),
+			...Array.from({ length: h }, (_, i) => frame(previewLines[previewOffset + i] ?? "")),
+			pb("╰") + truncateToWidth(th.fg("dim", ` ${hintText}${position} `), pw - 2, "…", true) + pb("╯"),
+		];
+		return out.map((line, i) => truncateToWidth(preview[i]! + truncateToWidth(line, w, "…", true), totalWidth));
 	};
 
 	// ---------- registration ----------

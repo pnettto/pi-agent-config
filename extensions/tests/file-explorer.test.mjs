@@ -145,46 +145,43 @@ test("Git refreshes cannot overlap; hidden/narrow panels skip polling; r is remo
 	assert.equal(h.renders(), renders);
 });
 
-test("text reader scrolls, pages, clamps, wraps on resize, closes without changing chat", async (t) => {
+test("attached preview follows selection; left scrolls and right restores browser selection", async (t) => {
 	const h = setup(t);
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 1000}, (_, i) => `line ${i + 1}`).join("\n"));
+	fs.writeFileSync(path.join(h.root, "c.txt"), "another preview");
 	await h.open();
-	h.component().handleInput("down");
-	h.component().handleInput("o");
-	const reader = h.reader();
-	assert.ok(reader);
-	const render = (width = 110) => reader.render(width).join("\n");
-	assert.match(render(), /1–24\/1000/);
-	reader.handleInput("down");
-	assert.match(render(), /2–25\/1000/);
-	reader.handleInput("shift+down");
-	assert.match(render(), /122–145\/1000/);
-	reader.handleInput("shift+up");
-	assert.match(render(), /2–25\/1000/);
-	reader.handleInput("pageDown");
-	assert.match(render(), /26–49\/1000/);
-	reader.handleInput("pageUp");
-	assert.match(render(), /2–25\/1000/);
-	reader.handleInput("end");
-	assert.match(render(), /977–1000\/1000/);
-	reader.handleInput("shift+down");
-	assert.match(render(), /977–1000\/1000/);
-	reader.handleInput("home"); reader.handleInput("shift+up");
-	assert.match(render(), /1–24\/1000/);
-	h.tui.terminal.rows = 15;
-	assert.match(render(), /1–9\/1000/);
-	reader.handleInput("shift+down");
-	assert.match(render(), /46–54\/1000/);
-	assert.ok(reader.render(8).every(line => line.length <= 8));
-	reader.handleInput("escape");
-	assert.equal(h.reader(), undefined);
-	assert.equal(h.timers.size, 1);
-	assert.equal(h.editorText(), "");
-	h.component().handleInput("return");
+	const component = h.component();
+	component.handleInput("down");
+	assert.match(h.render(), /line 1/); // no o/Enter needed
+	assert.equal(h.reader(), undefined); // exactly one overlay
+	component.handleInput("left");
+	assert.match(h.render(), /READER/);
+	component.handleInput("down");
+	assert.match(h.render(), /2–23\/1000/);
+	component.handleInput("shift+down");
+	assert.match(h.render(), /112–133\/1000/);
+	component.handleInput("shift+up");
+	assert.match(h.render(), /2–23\/1000/);
+	component.handleInput("pageDown");
+	assert.match(h.render(), /24–45\/1000/);
+	component.handleInput("pageUp");
+	component.handleInput("end");
+	assert.match(h.render(), /979–1000\/1000/);
+	component.handleInput("shift+down");
+	assert.match(h.render(), /979–1000\/1000/);
+	component.handleInput("right");
+	assert.match(h.render(), /PREVIEW/);
+	assert.match(h.render(), /979–1000\/1000/); // focus change preserves offset
+	component.handleInput("return");
 	assert.equal(h.editorText(), "@b.txt ");
-	h.component().handleInput("o");
-	h.reader().handleInput("q");
-	assert.equal(h.reader(), undefined);
+	component.handleInput("down");
+	assert.match(h.render(), /another preview/);
+	assert.doesNotMatch(h.render(), /line 979/);
+	component.handleInput("left");
+	component.handleInput("escape");
+	assert.equal(h.closed(), 0);
+	component.handleInput("escape");
+	assert.equal(h.closed(), 1);
 });
 
 test("real terminal utilities render Unicode within bounds and recognize modified arrows", async (t) => {
@@ -197,8 +194,8 @@ test("real terminal utilities render Unicode within bounds and recognize modifie
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, () => '中文 🌿 hello ' + 'x'.repeat(120)).join('\n'));
 	await h.open();
 	h.component().handleInput('\x1b[B');
-	h.component().handleInput('o');
-	const reader = h.reader();
+	h.component().handleInput('\x1b[D');
+	const reader = h.component();
 	for (const width of [8, 24, 60, 110]) {
 		assert.ok(reader.render(width).every(line => utils.visibleWidth(line) <= width));
 	}
@@ -207,22 +204,32 @@ test("real terminal utilities render Unicode within bounds and recognize modifie
 	assert.notEqual(reader.render(110).join('\n'), before);
 	reader.handleInput('\x1b[1;2A');
 	assert.equal(reader.render(110).join('\n'), before);
-	reader.handleInput('\x1b');
+	reader.handleInput('\x1b[C');
+	assert.match(reader.render(110).join('\n'), /PREVIEW/);
 	assert.equal(h.reader(), undefined);
 });
 
-test("mouse opens text reader and closing explorer disposes it", async (t) => {
+test("mouse selects files without another overlay, preview wheel is independent, resize clamps", async (t) => {
 	const h = setup(t);
+	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, (_, i) => `mouse line ${i + 1}`).join("\n"));
 	await h.open();
-	h.component().handleMouse({type: "click", button: "left", y: 2});
-	assert.ok(h.reader());
-	h.reader().render(100);
-	h.reader().handleMouse({type: "wheel", wheelDelta: 3});
-	await h.handlers.get("session_shutdown")();
+	h.render();
+	h.component().handleMouse({type: "click", button: "left", x: 180, y: 2});
+	assert.match(h.render(), /mouse line 1/);
 	assert.equal(h.reader(), undefined);
+	h.component().handleMouse({type: "wheel", x: 2, wheelDelta: 3});
+	assert.match(h.render(), /4–25\/100/);
+	h.component().handleInput("left");
+	h.component().handleInput("end");
+	h.tui.terminal.rows = 15;
+	assert.match(h.render(), /79–86\/100/);
+	h.component().handleInput("end");
+	assert.match(h.render(), /93–100\/100/);
+	await h.handlers.get("session_shutdown")();
+	assert.equal(h.timers.size, 0);
 });
 
-test("disabled reader, binary files and large files use external opener; errors notify", async (t) => {
+test("unsupported previews never auto-launch apps; explicit o opens externally", async (t) => {
 	for (const kind of ["disabled", "binary", "large", "missing"]) {
 		const h = setup(t, kind === "disabled" ? {extensionPreferences: {"file-explorer": {textReader: false}}} : {});
 		if (kind === "binary") fs.writeFileSync(path.join(h.root, "b.txt"), Buffer.from([0, 1, 2, 255]));
@@ -231,11 +238,33 @@ test("disabled reader, binary files and large files use external opener; errors 
 		h.component().handleInput("down");
 		h.render(); // cache the selected entry before simulating a deletion
 		if (kind === "missing") fs.unlinkSync(path.join(h.root, "b.txt"));
+		h.render();
+		assert.equal(h.calls.length, 1); // only initial Git lookup, never an opener
+		assert.match(h.render(), /preview disabled|Preview unavailable|Could not read/);
 		h.component().handleInput("o");
 		assert.equal(h.reader(), undefined);
-		if (kind === "missing") assert.match(h.notices[0][0], /Could not read/);
-		else assert.equal(h.calls.at(-1).args[0], path.join(h.root, "b.txt"));
+		assert.equal(h.calls.at(-1).args[0], path.join(h.root, "b.txt"));
 	}
+});
+
+test("preview refreshes edited files and clears stale text for folders and deletions", async (t) => {
+	const h = setup(t);
+	await h.open();
+	h.component().handleInput("down");
+	assert.match(h.render(), /PREVIEW · b.txt/);
+	fs.writeFileSync(path.join(h.root, "b.txt"), "updated contents");
+	h.tick();
+	assert.match(h.render(), /updated contents/);
+	h.component().handleInput("home");
+	assert.match(h.render(), /Select a file to preview/);
+	assert.doesNotMatch(h.render(), /updated contents/);
+	h.component().handleInput("down");
+	h.render();
+	fs.unlinkSync(path.join(h.root, "b.txt"));
+	h.tick();
+	assert.match(h.render(), /Select a file to preview/);
+	assert.doesNotMatch(h.render(), /updated contents/);
+	assert.equal(h.editorText(), "");
 });
 
 test("direct disposal clears polling, and reopening does not duplicate timers", async (t) => {
