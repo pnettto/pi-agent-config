@@ -120,7 +120,7 @@ test('/m selects the active model initially and saves a scoped model with pinned
  const h = modelPicker();
  const result = h.open();
  assert.equal(h.options.overlayOptions.anchor, 'center');
- assert.match(text(h), /2 \/ 2 · f toggle In Focus \(2\) · Session scope/);
+ assert.match(text(h), /2 \/ 2 · 2 In Focus · Session scope/);
  assert.match(text(h), /Active · thinking: low/);
  assert.doesNotMatch(text(h), /deepseek/);
  h.panel.handleInput('/');
@@ -150,17 +150,18 @@ test('/m groups all available models and pins or unpins in place without changin
   'In Focus', 'claude-opus-5-5', 'gpt-6.2-sol', 'deepseek-v4-pro',
   'Other models', 'gpt-4',
  ]);
- assert.match(text(h), /1 \/ 4 · f toggle In Focus \(3\)/);
+ assert.match(text(h), /1 \/ 4 · 3 In Focus/);
+ assert.match(strip(h.panel.render(104).join('\n')), /Enter select · → details · Tab focus · \/ search · f pin\/unpin · Esc close/);
  for (let i = 0; i < 3; i++) h.panel.handleInput('\x1b[B');
  h.panel.handleInput('f');
- assert.match(text(h), /3 \/ 4 · f toggle In Focus \(4\)/);
+ assert.match(text(h), /3 \/ 4 · 4 In Focus/);
  assert.match(text(h), /openai\/gpt-4/); // selection follows its row when it moves
  assert.doesNotMatch(text(h), /Other models/);
  h.panel.handleInput('/');
  for (const c of 'claude-opus') h.panel.handleInput(c);
  h.panel.handleInput('\r');
  h.panel.handleInput('f');
- assert.match(text(h), /1 \/ 1 · f toggle In Focus \(3\)/);
+ assert.match(text(h), /1 \/ 1 · 3 In Focus/);
  assert.match(text(h), /Other models · f to pin/);
  h.panel.handleInput('\x1b');
  await result;

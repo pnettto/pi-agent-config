@@ -91,7 +91,8 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
      initialSelection: entry => isActive(entry) && (!focusedCount || inFocus(entry)),
      searchText: ({ model }) => `${reference(model)} ${model.name}`,
      label: entry => `${isActive(entry) ? '● ' : ''}${entry.model.id} · ${entry.model.provider}`,
-     status: () => `f toggle In Focus (${focusedCount})${scoped ? ' · Session scope' : ''}`,
+     status: () => `${focusedCount} In Focus${scoped ? ' · Session scope' : ''}`,
+     help: 'f pin/unpin',
      details: entry => {
       const { model, thinkingLevel } = entry;
       const key = reference(model);
