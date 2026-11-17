@@ -43,7 +43,7 @@ sessions, reports, or live settings should be added to this repo.
 | `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors |
-| `btw.ts` | `/btw <question>` — ask a side question about the session (even mid-run); answer streams in a shared-style centered conversation panel where you can type follow-ups; never added to context |
+| `btw.ts` | `/btw` opens the panel ready for your question; `/btw <question>` starts answering immediately. Ask about the session even mid-run; answer streams in a shared-style centered conversation panel where you can type follow-ups; never added to context |
 | `questionnaire.ts` | Shared-style centered question form, with tabs, highlighted options, free-text editing, progress/help and scrolling for long questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) |

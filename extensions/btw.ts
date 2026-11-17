@@ -79,7 +79,7 @@ class BtwOverlay implements Component, Focusable {
 	private input = new Input({ prompt: "› " });
 	private _focused = false;
 
-	/** Called when the user submits a follow-up question. */
+	/** Called when the user submits the first question or a follow-up. */
 	onSubmit?: (question: string) => void;
 
 	constructor(
@@ -161,6 +161,9 @@ class BtwOverlay implements Component, Focusable {
 
 		// Body: the whole side thread
 		const body: string[] = [];
+		if (!this.turns.length) {
+			body.push(...wrapTextWithAnsi("Ask a side question about this session.", inner).map(line => t.fg("muted", line)));
+		}
 		this.turns.forEach((turn, i) => {
 			if (i > 0) body.push("");
 			body.push(...wrapTextWithAnsi(`Q: ${turn.question}`, inner).map((l) => t.fg("accent", t.bold(l))));
@@ -182,7 +185,7 @@ class BtwOverlay implements Component, Focusable {
 		// Footer
 		const state = this.busy ? t.fg("warning", "● streaming") : t.fg("success", "✓ ready");
 		const pos = body.length > bodyHeight ? t.fg("dim", ` ${this.scroll + 1}-${this.scroll + visible.length}/${body.length}`) : "";
-		const help = t.fg("dim", this.busy ? "↑↓/PgUp/PgDn scroll · Esc close" : "Enter follow up · ↑↓/PgUp/PgDn scroll · Esc close · not saved to session");
+		const help = t.fg("dim", this.busy ? "↑↓/PgUp/PgDn scroll · Esc close" : this.turns.length ? "Enter follow up · ↑↓/PgUp/PgDn scroll · Esc close · not saved to session" : "Enter ask · Esc close · not saved to session");
 		const inputLine = this.input.render(inner)[0] ?? "";
 
 		return panelPage(chrome, t.bold(`BTW · ${this.modelLabel}`), body, {
@@ -196,9 +199,11 @@ export default function (pi: ExtensionAPI) {
 	pi.registerCommand("btw", {
 		description: "Ask a side question about this session (not added to context)",
 		handler: async (args, ctx) => {
-			let question = args.trim();
-			if (!question && ctx.hasUI) question = ((await ctx.ui.input("btw:", "your side question")) ?? "").trim();
-			if (!question) return;
+			const question = args.trim();
+			if (!question && ctx.mode !== "tui") {
+				if (ctx.hasUI) ctx.ui.notify("Usage: /btw <question> (or open /btw in the terminal UI)", "info");
+				return;
+			}
 
 			const model = ctx.model;
 			if (!model) {
@@ -206,16 +211,16 @@ export default function (pi: ExtensionAPI) {
 				return;
 			}
 
-			const userMessage: UserMessage = {
+			const firstMessage = (text: string): UserMessage => ({
 				role: "user",
-				content: [{ type: "text", text: buildPrompt(ctx, question) }],
+				content: [{ type: "text", text: buildPrompt(ctx, text) }],
 				timestamp: Date.now(),
-			};
+			});
 			const modelLabel = `${model.provider}/${model.id}`;
 
 			// Non-TUI fallback: plain request + notify
 			if (ctx.mode !== "tui") {
-				const res = await ctx.modelRegistry.complete(model, { systemPrompt: SYSTEM_PROMPT, messages: [userMessage] });
+				const res = await ctx.modelRegistry.complete(model, { systemPrompt: SYSTEM_PROMPT, messages: [firstMessage(question)] });
 				const text = res.content
 					.filter((c): c is { type: "text"; text: string } => c.type === "text")
 					.map((c) => c.text)
@@ -225,7 +230,7 @@ export default function (pi: ExtensionAPI) {
 			}
 
 			// Side-thread history: first user message carries the transcript snapshot.
-			const history: Message[] = [userMessage];
+			const history: Message[] = question ? [firstMessage(question)] : [];
 
 			let panelTui: TUI | undefined;
 			await ctx.ui.custom<void>(
@@ -264,13 +269,15 @@ export default function (pi: ExtensionAPI) {
 					};
 
 					overlay.onSubmit = (q) => {
-						history.push({ role: "user", content: [{ type: "text", text: q }], timestamp: Date.now() });
+						history.push(history.length ? { role: "user", content: [{ type: "text", text: q }], timestamp: Date.now() } : firstMessage(q));
 						overlay.startTurn(q);
 						void ask();
 					};
 
-					overlay.startTurn(question);
-					void ask();
+					if (question) {
+						overlay.startTurn(question);
+						void ask();
+					}
 					return overlay;
 				},
 				panelOverlay(() => panelTui),

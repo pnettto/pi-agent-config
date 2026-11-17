@@ -18,7 +18,9 @@
   minimum terminal widths are preserved; these layouts do not yet add search.
 - `/btw`: shared centered conversation surface with pinned follow-up input,
   streaming status and help; retains Markdown rendering and private side-thread
-  history. Uses the same theme/chrome rather than a separate tinted palette.
+  history. `/btw` without text opens the panel immediately; the first question
+  is typed in its input, with no inline dialog or model request until submission.
+  Uses the same theme/chrome rather than a separate tinted palette.
 - Questionnaire: shared centered form surface, bounded scrolling body, highlighted
   selection, pinned progress/help, question tabs and nested free-text editor.
   PageUp/PageDown scroll long prompts/options; selection and editor cursor are

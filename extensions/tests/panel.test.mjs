@@ -160,6 +160,19 @@ test('BTW shares chrome, follows streaming, supports follow-ups and aborts on cl
  await new Promise(resolve=>setImmediate(resolve));assert.equal(requests.length,2);
  assert.equal(requests[1].at(-1).content[0].text,'Follow up');
  panel.handleInput('\x1b');assert.equal(signal.aborted,true);
+ // No-argument /btw opens immediately; no inline dialog or request until Enter.
+ requests.length=0;let snapshots=0;
+ ctx.ui.input=()=>assert.fail('The initial question belongs in the panel');
+ ctx.sessionManager.buildSessionProjection=()=>{snapshots++;return {messages:[]};};
+ await command.handler('   ',ctx);
+ assert.equal(requests.length,0);assert.equal(snapshots,0);assert.equal(panel.busy,false);
+ assert.match(strip(panel.render(120).join('\n')),/Ask a side question/);
+ panel.handleInput('\r');assert.equal(requests.length,0);
+ for(const c of 'First panel question')panel.handleInput(c);panel.handleInput('\r');
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(requests.length,1);assert.equal(snapshots,1);
+ assert.match(requests[0][0].content[0].text,/<side_question>\nFirst panel question\n<\/side_question>/);
+ panel.handleInput('\x1b');assert.equal(signal.aborted,true);
 });
 test('real Pi fullscreen renderer keeps overlays clear of its live editor through input growth and resize',async t=>{
  const {createChatViewport}=await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/chat-viewport.js`);
