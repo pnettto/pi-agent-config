@@ -3,7 +3,7 @@
  * current session branch (call labels, current tool descriptions, args + result).
  * Descriptions are looked up on demand; no model requests or execution hooks.
  *
- * Keys: ↑↓ select · → details · ← list · / filter · e errors only · x export toolcalls.md · Esc close
+ * Keys: ↑↓ select/scroll · Shift+↑↓ scroll 5 lines in details · → details · ← list · / filter · e errors only · x export toolcalls.md · Esc close
  */
 
 import { writeFileSync } from "node:fs";
@@ -123,6 +123,8 @@ export default function (pi: ExtensionAPI) {
 							if (data === "e") { errorsOnly = !errorsOnly; selected = 0; offset = 0; return refresh(); }
 							if (matchesKey(data, "right") || matchesKey(data, "enter")) detailsFocused = true;
 							else if (matchesKey(data, "left")) detailsFocused = false;
+							else if (detailsFocused && matchesKey(data, "shift+up")) detailOffset = Math.max(0, detailOffset - 5);
+							else if (detailsFocused && matchesKey(data, "shift+down")) detailOffset += 5;
 							else if (matchesKey(data, "up")) detailsFocused ? (detailOffset = Math.max(0, detailOffset - 1)) : ((selected = Math.max(0, selected - 1)), (detailOffset = 0));
 							else if (matchesKey(data, "down")) detailsFocused ? detailOffset++ : ((selected = Math.min(items.length - 1, selected + 1)), (detailOffset = 0));
 							refresh();
@@ -175,7 +177,7 @@ export default function (pi: ExtensionAPI) {
 
 							lines.push(
 								frame(paint(items.length ? `${selected + 1}/${items.length}` : "No matches", "muted")),
-								frame(paint(detailsFocused ? "↑↓ scroll    ← list    Esc back" : "↑↓ select    → details    / search    e errors only    x export .md    Esc close", "muted")),
+								frame(paint(detailsFocused ? "↑↓ scroll    Shift+↑↓ 5×    ← list    Esc back" : "↑↓ select    → details    / search    e errors only    x export .md    Esc close", "muted")),
 								paint(`╰${"─".repeat(Math.max(0, w - 2))}╯`, "accent"),
 							);
 							return lines;
