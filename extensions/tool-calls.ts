@@ -1,5 +1,5 @@
 /**
- * Tool Calls — /toolcalls opens an overlay to inspect every tool call in the
+ * Tool Calls — /tool-calls opens an overlay to inspect every tool call in the
  * current session branch (call labels, current tool descriptions, args + result).
  * Descriptions are looked up on demand; no model requests or execution hooks.
  *
@@ -80,10 +80,10 @@ function toMarkdown(calls: Call[]): string {
 }
 
 export default function (pi: ExtensionAPI) {
-	pi.registerCommand("toolcalls", {
+	pi.registerCommand("tool-calls", {
 		description: "Inspect tool calls in this session",
 		handler: async (_args, ctx) => {
-			if (ctx.mode !== "tui") return ctx.ui.notify("/toolcalls needs the TUI", "warning");
+			if (ctx.mode !== "tui") return ctx.ui.notify("/tool-calls needs the TUI", "warning");
 			const descriptions = new Map(pi.getAllTools().map((t) => {
 				const firstSentence = t.description.trim().split(/\n\s*\n|(?<=[.!?])\s/)[0];
 				return [t.name, truncateToWidth(oneLine(firstSentence), 180)] as const;
