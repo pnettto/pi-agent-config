@@ -8,14 +8,16 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	Editor,
+	CURSOR_MARKER,
 	type EditorTheme,
 	Key,
-	matchesKey,
+	matchesKey as matchesTerminalKey,
 	Text,
 	visibleWidth,
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
+import { panelChrome, panelOverlay, panelPage } from "./shared/panel";
 
 // Types
 interface QuestionOption {
@@ -107,13 +109,19 @@ export default function questionnaire(pi: ExtensionAPI) {
 			const isMulti = questions.length > 1;
 			const totalTabs = questions.length + 1; // questions + Submit
 
-			const result = await ctx.ui.custom<QuestionnaireResult>((tui, theme, _kb, done) => {
+			const result = await ctx.ui.custom<QuestionnaireResult>((tui, theme, kb, done) => {
+				const matchesKey = (data: string, key: Parameters<typeof matchesTerminalKey>[1]) => {
+					const action = key === Key.escape ? 'tui.select.cancel' : key === Key.enter ? 'tui.select.confirm'
+						: key === Key.up ? 'tui.select.up' : key === Key.down ? 'tui.select.down' : undefined;
+					return action ? kb.matches(data, action) : matchesTerminalKey(data, key);
+				};
 				// State
 				let currentTab = 0;
 				let optionIndex = 0;
 				let inputMode = false;
 				let inputQuestionId: string | null = null;
 				let cachedLines: string[] | undefined;
+				let cachedWidth = -1, cachedRows = -1, offset = 0, viewport = 1, focused = true, reveal = true;
 				const answers = new Map<string, Answer>();
 
 				// Editor for "Type something" option
@@ -132,6 +140,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 				// Helpers
 				function refresh() {
 					cachedLines = undefined;
+					editor.focused = focused && inputMode;
 					tui.requestRender();
 				}
 
@@ -187,6 +196,11 @@ export default function questionnaire(pi: ExtensionAPI) {
 				};
 
 				function handleInput(data: string) {
+					reveal = true;
+					if (!inputMode && (matchesKey(data, 'pageUp') || matchesKey(data, 'pageDown'))) {
+						offset = Math.max(0, offset + (matchesKey(data, 'pageUp') ? -viewport : viewport));
+						reveal = false; refresh(); return;
+					}
 					// Input mode: route to editor
 					if (inputMode) {
 						if (matchesKey(data, Key.escape)) {
@@ -245,6 +259,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 					// Select option
 					if (matchesKey(data, Key.enter) && q) {
 						const opt = opts[optionIndex];
+						if (!opt) return;
 						if (opt.isOther) {
 							inputMode = true;
 							inputQuestionId = q.id;
@@ -264,10 +279,12 @@ export default function questionnaire(pi: ExtensionAPI) {
 				}
 
 				function render(width: number): string[] {
-					if (cachedLines) return cachedLines;
-
+					if (cachedLines && cachedWidth === width && cachedRows === tui.terminal.rows) return cachedLines;
+					cachedWidth = width; cachedRows = tui.terminal.rows;
+					const chrome = panelChrome(theme, width, tui.terminal.rows);
 					const lines: string[] = [];
-					const renderWidth = Math.max(1, width);
+					let focusLine = 0;
+					const renderWidth = Math.max(1, chrome.inner);
 					const q = currentQuestion();
 					const opts = currentOptions();
 
@@ -288,8 +305,6 @@ export default function questionnaire(pi: ExtensionAPI) {
 						}
 					}
 
-					lines.push(theme.fg("accent", "─".repeat(renderWidth)));
-
 					// Tab bar (multi-question only)
 					if (isMulti) {
 						const tabs: string[] = ["← "];
@@ -300,14 +315,14 @@ export default function questionnaire(pi: ExtensionAPI) {
 							const box = isAnswered ? "■" : "□";
 							const color = isAnswered ? "success" : "muted";
 							const text = ` ${box} ${lbl} `;
-							const styled = isActive ? theme.bg("selectedBg", theme.fg("text", text)) : theme.fg(color, text);
+							const styled = isActive ? chrome.paint(text, 'text', true) : theme.fg(color, text);
 							tabs.push(`${styled} `);
 						}
 						const canSubmit = allAnswered();
 						const isSubmitTab = currentTab === questions.length;
 						const submitText = " ✓ Submit ";
 						const submitStyled = isSubmitTab
-							? theme.bg("selectedBg", theme.fg("text", submitText))
+							? chrome.paint(submitText, 'text', true)
 							: theme.fg(canSubmit ? "success" : "dim", submitText);
 						tabs.push(`${submitStyled} →`);
 						addWrappedWithPrefix(" ", tabs.join(""));
@@ -324,7 +339,10 @@ export default function questionnaire(pi: ExtensionAPI) {
 							const label = `${i + 1}. ${opt.label}${isOther && inputMode ? " ✎" : ""}`;
 							const color = selected || (isOther && inputMode) ? "accent" : "text";
 
+							const start = lines.length;
+							if (selected) focusLine = start;
 							addWrappedWithPrefix(prefix, theme.fg(color, label));
+							if (selected) for (let row = start; row < lines.length; row++) lines[row] = chrome.paint(chrome.fit(lines[row], renderWidth), 'text', true);
 							if (opt.description) {
 								addWrappedWithPrefix("     ", theme.fg("muted", opt.description));
 							}
@@ -342,8 +360,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 						for (const line of editor.render(Math.max(1, renderWidth - 2))) {
 							lines.push(` ${line}`);
 						}
-						lines.push("");
-						addWrappedWithPrefix(" ", theme.fg("dim", "Enter to submit • Esc to cancel"));
+
 					} else if (currentTab === questions.length) {
 						addWrappedWithPrefix(" ", theme.fg("accent", theme.bold("Ready to submit")));
 						lines.push("");
@@ -371,27 +388,33 @@ export default function questionnaire(pi: ExtensionAPI) {
 						renderOptions();
 					}
 
-					lines.push("");
-					if (!inputMode) {
-						const help = isMulti
-							? "Tab/←→ navigate • ↑↓ select • Enter confirm • Esc cancel"
-							: "↑↓ navigate • Enter select • Esc cancel";
-						addWrappedWithPrefix(" ", theme.fg("dim", help));
+					if (inputMode) {
+						const cursor = lines.findIndex(line => line.includes(CURSOR_MARKER));
+						focusLine = cursor >= 0 ? cursor : Math.max(0, lines.length - 4);
 					}
-					lines.push(theme.fg("accent", "─".repeat(renderWidth)));
-
-					cachedLines = lines;
-					return lines;
+					const help = inputMode ? 'Enter submit · Esc back to options' : isMulti
+						? 'Tab/←→ questions · ↑↓ select · PgUp/PgDn scroll · Enter confirm · Esc cancel'
+						: '↑↓ select · PgUp/PgDn scroll · Enter confirm · Esc cancel';
+					const page = panelPage(chrome, theme.bold('Questionnaire'), lines, {
+						offset, focusLine: reveal ? focusLine : undefined,
+						bottom: [theme.fg('muted', `${answers.size} / ${questions.length} answered`), theme.fg('muted', help)],
+					});
+					offset = page.offset; viewport = page.bodyHeight;
+					cachedLines = page.lines;
+					return cachedLines;
 				}
 
 				return {
+					get focused() { return focused; },
+					set focused(value: boolean) { focused = value; editor.focused = value && inputMode; cachedLines = undefined; },
+					capturesViewportInput: true,
 					render,
 					invalidate: () => {
-						cachedLines = undefined;
+						cachedLines = undefined; editor.invalidate();
 					},
 					handleInput,
 				};
-			});
+			}, panelOverlay());
 
 			if (result.cancelled) {
 				return {

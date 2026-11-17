@@ -29,11 +29,10 @@ import {
 	Markdown,
 	matchesKey,
 	type TUI,
-	truncateToWidth,
-	visibleWidth,
+	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 
-const BG_COLOR = "customMessageBg" as const; // theme bg used for the overlay panel
+import { panelChrome, panelOverlay, panelPage } from "./shared/panel";
 const MAX_CONTEXT_CHARS = 300_000; // keep the most recent part of long sessions
 
 const SYSTEM_PROMPT = `You are answering a quick "by the way" side question from the user about an ongoing coding-agent session.
@@ -72,6 +71,7 @@ interface Turn {
 }
 
 class BtwOverlay implements Component, Focusable {
+	readonly capturesViewportInput = true;
 	private turns: Turn[] = [];
 	private scroll = 0;
 	private follow = true;
@@ -156,22 +156,14 @@ class BtwOverlay implements Component, Focusable {
 
 	render(width: number): string[] {
 		const t = this.theme;
-		const inner = Math.max(10, width - 4);
-		const border = (s: string) => t.fg("accent", s);
-		const row = (s: string) => {
-			const clipped = truncateToWidth(s, inner);
-			return `${border("│")} ${clipped}${" ".repeat(Math.max(0, inner - visibleWidth(clipped)))} ${border("│")}`;
-		};
-
-		// Header
-		const title = ` btw · ${this.modelLabel} `;
-		const top = border(`╭─${truncateToWidth(title, width - 4)}${"─".repeat(Math.max(0, width - 3 - visibleWidth(title)))}╮`);
+		const chrome = panelChrome(t, width, this.tui.terminal.rows);
+		const inner = Math.max(1, chrome.inner);
 
 		// Body: the whole side thread
 		const body: string[] = [];
 		this.turns.forEach((turn, i) => {
 			if (i > 0) body.push("");
-			body.push(...wrap(`Q: ${turn.question}`, inner).map((l) => t.fg("accent", t.bold(l))));
+			body.push(...wrapTextWithAnsi(`Q: ${turn.question}`, inner).map((l) => t.fg("accent", t.bold(l))));
 			body.push("");
 			if (turn.answer) body.push(...turn.md.render(inner));
 			else if (turn.status === "streaming") body.push(t.fg("dim", "thinking…"));
@@ -179,8 +171,7 @@ class BtwOverlay implements Component, Focusable {
 			if (turn.status === "aborted") body.push("", t.fg("warning", "Aborted"));
 		});
 
-		const maxTotal = Math.max(8, Math.floor(this.tui.terminal.rows * 0.8));
-		const bodyHeight = Math.max(3, maxTotal - 6);
+		const bodyHeight = Math.max(1, chrome.height - 6);
 		this.lastBodyHeight = bodyHeight;
 		const maxScroll = Math.max(0, body.length - bodyHeight);
 		if (this.follow) this.scroll = maxScroll;
@@ -194,40 +185,11 @@ class BtwOverlay implements Component, Focusable {
 		const help = t.fg("dim", this.busy ? "↑↓/PgUp/PgDn scroll · Esc close" : "Enter follow up · ↑↓/PgUp/PgDn scroll · Esc close · not saved to session");
 		const inputLine = this.input.render(inner)[0] ?? "";
 
-		const lines = [
-			top,
-			...visible.map(row),
-			row(t.fg("dim", "─".repeat(inner))),
-			row(inputLine),
-			row(`${state}${pos}  ${help}`),
-			border(`╰${"─".repeat(Math.max(0, width - 2))}╯`),
-		];
-
-		// Tinted background for contrast with the main window. Re-apply the bg
-		// after any reset sequences emitted by inner styling (markdown, fg colors).
-		const bg = t.getBgAnsi(BG_COLOR);
-		return lines.map((l) => {
-			const padded = l + " ".repeat(Math.max(0, width - visibleWidth(l)));
-			return `${bg}${padded.replace(/\x1b\[(0|49)?m/g, (m) => m + bg)}\x1b[49m`;
-		});
+		return panelPage(chrome, t.bold(`BTW · ${this.modelLabel}`), body, {
+			offset: this.scroll,
+			bottom: [inputLine, `${state}${pos}`, help],
+		}).lines;
 	}
-}
-
-function wrap(text: string, width: number): string[] {
-	const out: string[] = [];
-	for (const para of text.split("\n")) {
-		let line = "";
-		for (const word of para.split(/\s+/)) {
-			if (line && visibleWidth(line) + 1 + visibleWidth(word) > width) {
-				out.push(line);
-				line = word;
-			} else {
-				line = line ? `${line} ${word}` : word;
-			}
-		}
-		out.push(line);
-	}
-	return out;
 }
 
 export default function (pi: ExtensionAPI) {
@@ -309,10 +271,7 @@ export default function (pi: ExtensionAPI) {
 					void ask();
 					return overlay;
 				},
-				{
-					overlay: true,
-					overlayOptions: { anchor: "center", width: "85%", maxHeight: "85%" },
-				},
+				panelOverlay(),
 			);
 		},
 	});

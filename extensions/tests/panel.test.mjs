@@ -11,11 +11,17 @@ const require = createRequire(`${root}/jiti/package.json`);
 const { createJiti } = require('jiti');
 const jiti = createJiti(import.meta.url, { moduleCache: false, interopDefault: false, alias: {
  '@earendil-works/pi-tui': `${root}/@earendil-works/pi-tui/dist/index.js`,
+ '@earendil-works/pi-coding-agent': `${root}/@earendil-works/pi-coding-agent/dist/index.js`,
+ 'typebox': `${root}/typebox/build/index.mjs`,
 } });
 const tui = await import(`${root}/@earendil-works/pi-tui/dist/index.js`);
 const { getThemeByName } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
 const { createBrowserPanel, PANEL, panelOverlay } = await jiti.import('../shared/panel.ts');
 const { default: toolCalls } = await jiti.import('../tool-calls.ts');
+const { default: questionnaire } = await jiti.import('../questionnaire.ts');
+const { default: btw } = await jiti.import('../btw.ts');
+const { initTheme } = await import(`${root}/@earendil-works/pi-coding-agent/dist/index.js`);
+initTheme('dark',false);
 const strip = s => s.replace(/\x1b\[[0-9;]*m/g, '');
 const keys = { matches: (data, id) => tui.matchesKey(data, ({'tui.select.up':'up','tui.select.down':'down','tui.select.confirm':'enter','tui.select.cancel':'escape'})[id]) };
 function browser(appearance = 'dark') {
@@ -75,4 +81,68 @@ test('shared width change affects browser and overlay defaults without consumer 
  const original = PANEL.width;
  try { PANEL.width = 90; assert.equal(panelOverlay().overlayOptions.width,90); assert.equal(tui.visibleWidth(browser().panel.render(160)[0]),90); }
  finally { PANEL.width = original; }
+});
+function form(questions, appearance = 'dark') {
+ let tool, panel, options;
+ questionnaire({registerTool:t=>{tool=t;}});
+ const terminal = {rows:20,columns:104};
+ const result = tool.execute('q',{questions},undefined,undefined,{mode:'tui',ui:{custom:(factory,opts)=>{
+  options=opts;
+  return new Promise(resolve=>{panel=factory({terminal,requestRender(){}},getThemeByName(appearance),keys,resolve);});
+ }}});
+ return {result,terminal,get panel(){return panel;},get options(){return options;}};
+}
+const question = (id='one') => ({id,prompt:'Choose an option 中文 🌿',options:[{value:'a',label:'Alpha'},{value:'b',label:'Beta'}]});
+test('questionnaire is centered, submits selection, and handles nested Escape and custom answers',async()=>{
+ const h=form([question()]); assert.equal(h.options.overlayOptions.anchor,'center');
+ h.panel.handleInput('\x1b[B'); h.panel.handleInput('\r');
+ assert.equal((await h.result).details.answers[0].value,'b');
+ const custom=form([question()]);
+ custom.panel.focused=true; custom.panel.handleInput('\x1b[B'); custom.panel.handleInput('\x1b[B'); custom.panel.handleInput('\r');
+ custom.panel.handleInput('\x1b'); // back to options, not cancel
+ custom.panel.handleInput('\r');
+ for(const c of 'My answer') custom.panel.handleInput(c);
+ custom.panel.handleInput('\r');
+ assert.equal((await custom.result).details.answers[0].value,'My answer');
+ const cancel=form([question()]); cancel.panel.handleInput('\x1b'); assert.equal((await cancel.result).details.cancelled,true);
+});
+test('questionnaire multi-question completion, resize and long-option scrolling',async()=>{
+ const h=form([question('one'),question('two')]);
+ h.panel.handleInput('\r'); h.panel.handleInput('\r');
+ assert.match(strip(h.panel.render(104).join('\n')),/Ready to submit/);
+ h.panel.handleInput('\r'); assert.equal((await h.result).details.answers.length,2);
+ for(const appearance of ['light','dark']) {
+  const long=form([{...question(),options:Array.from({length:50},(_,i)=>({value:String(i),label:`Option ${i} 中文 🌿`}))}],appearance);
+  for(let i=0;i<49;i++) long.panel.handleInput('\x1b[B');
+  for(const rows of [10,20,60]) for(const width of [1,24,40,104,160]) {
+   long.terminal.rows=rows;
+   const lines=long.panel.render(width);
+   assert.ok(lines.length<=Math.min(45,rows-2));
+   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(104,width));
+  }
+  assert.match(strip(long.panel.render(104).join('\n')),/Option 49/);
+  long.panel.handleInput('\r'); assert.equal((await long.result).details.answers[0].value,'49');
+ }
+});
+test('BTW shares chrome, follows streaming, supports follow-ups and aborts on close without session writes',async()=>{
+ let command,panel,options,signal; const requests=[];
+ btw({registerCommand:(_name,c)=>{command=c;}});
+ const terminal={rows:30,columns:104};
+ const ctx={mode:'tui',cwd:'/tmp',model:{provider:'test',id:'model'},sessionManager:{buildSessionProjection:()=>({messages:[]})},
+  modelRegistry:{streamSimple:(_model,history,opts)=>{
+   signal=opts.signal; requests.push([...history.messages]);
+   const stream=(async function*(){yield {type:'text_delta',delta:'Side answer 中文 🌿\n'.repeat(60)};})();
+   stream.result=async()=>({role:'assistant',content:[{type:'text',text:'Answer'}],stopReason:'stop'});return stream;
+  }},ui:{custom:async(factory,opts)=>{options=opts;panel=factory({terminal,requestRender(){}},getThemeByName('dark'),keys,()=>{});},notify(){}}};
+ await command.handler('First question',ctx); await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(options.overlayOptions.width,104); assert.equal(panel.busy,false);
+ for(const rows of [10,30,80]) for(const width of [1,24,40,104,160]) {
+  terminal.rows=rows;const lines=panel.render(width);
+  assert.ok(lines.length<=Math.min(45,rows-2));
+  for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(104,width));
+ }
+ for(const c of 'Follow up') panel.handleInput(c);panel.handleInput('\r');
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(requests.length,2);
+ assert.equal(requests[1].at(-1).content[0].text,'Follow up');
+ panel.handleInput('\x1b');assert.equal(signal.aborted,true);
 });

@@ -43,8 +43,8 @@ sessions, reports, or live settings should be added to this repo.
 | `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors |
-| `btw.ts` | `/btw <question>` — ask a side question about the session (even mid-run); answer streams in a tinted overlay where you can type follow-ups; never added to context |
-| `questionnaire.ts` | Tool for asking the user multiple-choice questions |
+| `btw.ts` | `/btw <question>` — ask a side question about the session (even mid-run); answer streams in a shared-style centered conversation panel where you can type follow-ups; never added to context |
+| `questionnaire.ts` | Shared-style centered question form, with tabs, highlighted options, free-text editing, progress/help and scrolling for long questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) |
 | `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (104 columns/up to 45 rows, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
@@ -60,7 +60,9 @@ Extensions are intended to read tokens at runtime from the keychain / CLIs. This
 chrome, dimensions, search headers, common key decoding and a reusable list/detail
 browser. `/extensions`, `/tools`, `/tool-calls` and `/conf` adopt it; explorer,
 Git changes and its diff viewer share centered positioning, dimensions and chrome
-while retaining domain controls. BTW and questionnaire remain to migrate. Framework changes
+while retaining domain controls. BTW and questionnaire use the shared conversation/form
+surface, with pinned input/progress/help. All interactive custom-panel extensions now
+share the kit; the non-interactive timer overlay is intentionally separate. Framework changes
 propagate to adopters after `/reload`, not to panels that still use their own UI.
 See [the panel design contract and authoring guide](extensions/shared/PANELS.md).
 The existing `extensions/shared` resource includes these helpers automatically.

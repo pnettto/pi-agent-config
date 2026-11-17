@@ -32,6 +32,21 @@ export function panelChrome(theme: Theme, width: number, terminalRows: number) {
  return { w, inner, narrow, height, paint, fit, frame, border, title, searchRow, finish };
 }
 
+/** Conversation/form surface with a bounded body and pinned status/input/help rows. */
+export function panelPage(chrome: ReturnType<typeof panelChrome>, title: string, body: string[],
+ options: { offset?: number; focusLine?: number; bottom: string[] }) {
+ const bodyHeight = Math.max(1, chrome.height - 3 - options.bottom.length);
+ let offset = Math.max(0, Math.min(options.offset ?? 0, Math.max(0, body.length - bodyHeight)));
+ if (options.focusLine !== undefined) {
+  if (options.focusLine < offset) offset = options.focusLine;
+  if (options.focusLine >= offset + bodyHeight) offset = options.focusLine - bodyHeight + 1;
+ }
+ const visible = Array.from({ length: bodyHeight }, (_, i) => body[offset + i] ?? '');
+ const lines = [chrome.border(true), chrome.frame(chrome.paint(title, 'accent')),
+  ...visible.map(chrome.frame), ...options.bottom.map(chrome.frame), chrome.border(false)];
+ return { lines: chrome.finish(lines), offset, bodyHeight };
+}
+
 type Keys = { matches(data: string, action: string): boolean };
 export function panelKey(data: string, keys: Keys) {
  if (keys.matches(data, 'tui.select.cancel')) return 'cancel';

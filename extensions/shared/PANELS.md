@@ -16,7 +16,13 @@
   title/status/help rows and selection styling. Explorer keeps its attached preview;
   Git's diff viewer also uses the shared chrome. Domain controls and existing
   minimum terminal widths are preserved; these layouts do not yet add search.
-- BTW and questionnaire: not migrated yet.
+- `/btw`: shared centered conversation surface with pinned follow-up input,
+  streaming status and help; retains Markdown rendering and private side-thread
+  history. Uses the same theme/chrome rather than a separate tinted palette.
+- Questionnaire: shared centered form surface, bounded scrolling body, highlighted
+  selection, pinned progress/help, question tabs and nested free-text editor.
+  PageUp/PageDown scroll long prompts/options; selection and editor cursor are
+  kept visible. Escape leaves free-text editing before cancelling the form.
 - The small clock overlay is not an interactive panel and is outside this kit.
 
 Changes to shared code affect adopters after `/reload` (or restart), with no edits
@@ -64,9 +70,14 @@ feedback/actions. Return true from an action when the browser should reset its
 selection and detail scroll (for example after changing a filter).
 
 For specialized layouts, reuse `panelChrome`, `panelKey`, and `panelOverlay`.
+`panelPage(chrome, title, bodyLines, {offset, focusLine, bottom})` provides a
+scrollable conversation/form body with pinned bottom rows; returns the rendered
+lines, clamped offset and viewport height. Body lines should already be wrapped.
+Forward focus to nested Input/Editor components, and invalidate cached output on
+width, height or theme changes.
 Prefer adding a shared capability over copying the browser. Do not force trees,
-conversations or forms into a list/detail layout; add those layouts when migrating
-their first real consumer. Configuration forms retain their own nested states.
+conversations or forms into a list/detail layout; use the shared page surface
+for those layouts. Configuration forms retain their own nested states.
 
 Run `node --test extensions/tests/panel.test.mjs
 extensions/extensions-manager/extensions.test.mjs extensions/tests/conf.test.mjs`
