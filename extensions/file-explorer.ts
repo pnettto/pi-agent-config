@@ -40,7 +40,7 @@ function saveShowHidden(v: boolean) {
  *   c         clear change markers
  *   o         open text in Pi's reader (configurable in /extensions); other files/folders externally
  * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 pages, PgUp/PgDn page, Esc/q close. Enter still adds @path.
- *   esc       back to editor (panel stays)   q   close panel
+ *   esc / q   close panel and return to editor
  *
  * Mouse (pi fullscreen mode, the default):
  *   click file    open it in the reader, or externally when unsupported/disabled
@@ -472,7 +472,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		};
 
 		if (matchesKey(data, "escape")) {
-			unfocusPanel();
+			close();
 			return;
 		} else if (data === "q" || matchesKey(data, "ctrl+f")) {
 			close();

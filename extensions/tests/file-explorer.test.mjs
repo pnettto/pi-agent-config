@@ -11,15 +11,20 @@ const source = stripTypeScriptTypes(fs.readFileSync(new URL("../file-explorer.ts
 	.replace(/^import .*;\n/gm, "")
 	.replace("export default function fileExplorer", "function fileExplorer");
 
-function setup(t, settings = {}, tuiUtils = {}) {
+const gitSource = stripTypeScriptTypes(fs.readFileSync(new URL("../git-changes.ts", import.meta.url), "utf8"))
+	.replace(/^import .*;\n/gm, "")
+	.replace("export default function gitChanges", "function gitChanges");
+
+function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-explorer-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	fs.mkdirSync(path.join(root, "folder"));
 	fs.writeFileSync(path.join(root, "b.txt"), "b");
 	const handlers = new Map(), commands = new Map(), timers = new Set(), calls = [], reads = [];
-	let component, reader, hidden = false, focused = false, renders = 0, editorText = "";
+	let component, reader, hidden = false, focused = false, renders = 0, editorText = "", closed = 0, restoredTarget;
+	const editor = {};
 	const notices = [];
-	const tui = { terminal: { rows: 30, columns: 120 }, requestRender: () => renders++ };
+	const tui = { terminal: { rows: 30, columns: 120 }, requestRender: () => renders++, getFocusedComponent: () => editor };
 	const theme = { fg: (_c, s) => s, bg: (_c, s) => s, underline: (s) => `<selected>${s}</selected>` };
 	const ctx = { cwd: root, hasUI: true, mode: "tui", ui: {
 		custom(factory, options) {
@@ -27,9 +32,9 @@ function setup(t, settings = {}, tuiUtils = {}) {
 				reader = factory(tui, theme, {}, () => { reader?.dispose(); reader = undefined; });
 				return Promise.resolve();
 			}
-			component = factory(tui, theme, {}, () => component.dispose());
+			component = factory(tui, theme, {}, () => { closed++; component.dispose(); });
 			options.onHandle({ isHidden: () => hidden, setHidden: (v) => hidden = v,
-				isFocused: () => focused, focus: () => focused = true, unfocus: () => focused = false });
+				isFocused: () => focused, focus: () => focused = true, unfocus: (options) => { focused = false; restoredTarget = options?.target; } });
 			return Promise.resolve();
 		},
 		getEditorText: () => editorText,
@@ -42,7 +47,7 @@ function setup(t, settings = {}, tuiUtils = {}) {
 		registerCommand: (name, command) => commands.set(name, command),
 		registerShortcut() {}, events: { on() {}, emit() {} },
 	};
-	const factory = vm.runInNewContext(source + "\nfileExplorer;", {
+	const factory = vm.runInNewContext(gitPanel ? gitSource + "\ngitChanges;" : source + "\nfileExplorer;", {
 		fs: { ...fs, readdirSync: (...args) => { reads.push(args[0]); return fs.readdirSync(...args); } },
 		os, path, process, AbortController,
 		matchesKey: (data, key) => data === key,
@@ -54,7 +59,7 @@ function setup(t, settings = {}, tuiUtils = {}) {
 		...tuiUtils,
 	});
 	factory(pi);
-	const open = () => commands.get("explorer").handler("", ctx);
+	const open = () => commands.get(gitPanel ? "changes" : "explorer").handler("", ctx);
 	const tick = () => { for (const timer of timers) timer.callback(); };
 	const finishGit = (out = "") => {
 		calls.at(-1).callback(null, root + "\n");
@@ -63,7 +68,24 @@ function setup(t, settings = {}, tuiUtils = {}) {
 	return { root, handlers, commands, timers, calls, reads, open, tick, finishGit, tui,
 		component: () => component, reader: () => reader, notices, editorText: () => editorText,
 		render: () => component.render(200).join("\n"),
-		hide: (v) => hidden = v, renders: () => renders };
+		hide: (v) => hidden = v, blur: () => focused = false, renders: () => renders,
+		closed: () => closed, focusRestored: () => !focused && restoredTarget === editor };
+}
+
+for (const gitPanel of [false, true]) {
+	test(`Escape closes focused ${gitPanel ? 'Git changes' : 'file explorer'} panel and restores editor focus`, async (t) => {
+		const h = setup(t, {}, {}, gitPanel);
+		await h.open();
+		assert.equal(h.timers.size, 1);
+		h.component().handleInput("escape");
+		assert.equal(h.closed(), 1);
+		assert.equal(h.timers.size, 0);
+		assert.ok(h.focusRestored());
+		await h.open();
+		assert.equal(h.timers.size, 1);
+		await h.handlers.get("session_shutdown")();
+		assert.equal(h.timers.size, 0);
+	});
 }
 
 test("polls every 3s only while open, scans expanded directories, preserves selected path", async (t) => {
@@ -75,7 +97,8 @@ test("polls every 3s only while open, scans expanded directories, preserves sele
 	h.finishGit();
 	h.render();
 	h.component().handleInput("down"); // b.txt, after folder
-	h.component().handleInput("escape"); // expose selected path via underline
+	h.blur(); // simulate chat regaining focus; expose selected path via underline
+	h.render();
 	fs.writeFileSync(path.join(h.root, "a.txt"), "a");
 	h.reads.length = 0;
 	h.tick();

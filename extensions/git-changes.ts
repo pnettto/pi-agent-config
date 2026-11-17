@@ -42,7 +42,7 @@ function saveShowHidden(v: boolean) {
  *   o        open file in the macOS default app
  *   a / @    add @path to the chat message (focus stays)
  *   .        toggle hidden files (gitignored; shared with the file explorer)
- *   r        refresh       esc  back to chat (panel stays)   q / ctrl+g  close
+ *   r        refresh       esc / q / ctrl+g  close and return to chat
  *
  * Diff viewer:
  *   ↑/↓ j/k scroll · PgUp/PgDn/space · g/G top/bottom · [ ] prev/next hunk
@@ -590,7 +590,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 			selected = Math.max(0, Math.min(list.length - 1, selected + d));
 		};
 
-		if (matchesKey(data, "escape")) return unfocusPanel();
+		if (matchesKey(data, "escape")) return close();
 		if (data === "q" || matchesKey(data, "ctrl+g")) return close();
 
 		if (matchesKey(data, "up") || data === "k") move(-1);

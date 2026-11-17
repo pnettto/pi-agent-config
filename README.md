@@ -31,8 +31,8 @@ sessions, reports, or live settings should be added to this repo.
 | Extension | What it does |
 |---|---|
 | `extensions-manager/` | `/extensions` or `ctrl+shift+x`: extension loading rules, tool switches, searchable details, and display settings; Enter focuses details and arrows scroll |
-| `file-explorer.ts` | File tree (`ctrl+f`, `.` hidden files), auto-refreshing Git status; click/`o` opens UTF-8 text up to 2 MiB in a local reader (↑↓ scroll, Shift+↑↓ jumps 5 pages, PgUp/PgDn one page, Esc/`q` close). Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings; other files open externally. Enter still adds `@path` to chat. |
-| `git-changes.ts` | Source-control side panel with stage/unstage and diff viewer (`ctrl+g`, `.` toggles ignored files) |
+| `file-explorer.ts` | File tree (`ctrl+f`, `.` hidden files), auto-refreshing Git status; click/`o` opens UTF-8 text up to 2 MiB in a local reader (↑↓ scroll, Shift+↑↓ jumps 5 pages, PgUp/PgDn one page, Esc/`q` close). Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings; other files open externally. Enter still adds `@path` to chat. Esc closes the panel when focused. |
+| `git-changes.ts` | Source-control side panel with stage/unstage and diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
 | `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
 | `commit-gate.ts` | Asks before the agent runs `git commit` |
