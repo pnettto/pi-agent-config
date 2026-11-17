@@ -20,11 +20,11 @@ details; it never switches to another command's content.
 | --- | --- |
 | ↑ / ↓ | Select an item |
 | Enter / → | Focus the selected item's details |
-| ↑ / ↓ in details | Move the reading cursor; scroll at the edge |
+| ↑ / ↓ in details | Scroll directly, without a line cursor |
 | Tab / Shift+Tab | Switch focus between list and details |
 | Escape / ← in details | Return to the item list |
 | Escape in the list | Close |
-| Space | Switch tool visibility or request an extension loading change |
+| Space | Toggle tool visibility or the extension's loading status directly |
 | d | Show or hide technical notes and source paths |
 | / | Search names and descriptions |
 | Enter / Escape during search | Finish editing the filter |
@@ -32,15 +32,30 @@ details; it never switches to another command's content.
 
 Enter never launches or prepares extension commands. Commands and usage notes
 are documentation only. Both panels are capped at 104 columns and 45 rows and
-adapt to smaller terminals. Narrow layouts show details after Enter.
+adapt to smaller terminals. Search sits at the top-right beside the panel title,
+freeing an extra content row. Below 68 columns it moves to its own row so the
+query and title remain readable. `/` still focuses search; Enter/Escape leaves
+the filter active and Backspace outside search clears it. Narrow layouts show
+details after Enter.
+
+Section rules and theme-accent headings separate settings, commands and technical
+details. Load status uses a compact badge; commands are accented independently of
+their explanations. Setting values sit beside their labels and stack underneath
+on narrow panes. The current item stays highlighted while reading its details;
+editable settings show a focused row with `‹ ›` controls. There is no detail-line
+cursor or line counter. Enter in extension details opens its inline settings;
+Space toggles loading unless a setting is currently being edited.
 
 ## Extension loading
 
 Local extensions appear first; built-ins appear last. Each group is sorted by
-name. Space requests confirmation, then saves an exact inclusion or exclusion
-to global Pi `settings.json`, preserving unrelated settings. Run `/reload` to
-apply. Reloading may restart integrations or the sandbox. The panel cannot
-disable itself.
+name. Space toggles loading immediately in the selected extension's details,
+without any confirmation screen. The status badge updates to **Disabled on reload**
+or **Enabled on reload**, and the nearby hint shows what Space will do next.
+This saves an exact inclusion or exclusion to global Pi `settings.json`, preserving
+unrelated settings. It does not unload or load code immediately: run `/reload`
+to apply. Disabling an extension can remove safety hooks or integrations.
+Reloading may restart integrations or the sandbox. The panel cannot disable itself.
 
 “Loaded” means Pi's registry reports commands or tools from that source.
 “Local extension · load status unverified” means a local entrypoint was found,
@@ -49,7 +64,7 @@ or CLI extensions may not appear. Project-local files are inspected only in
 trusted projects. Project and CLI rules can override global rules.
 
 Per-extension inline settings remain available in the extension's details.
-Navigate to **Settings →** and press Enter. ↑/↓ chooses a setting, ←/→ changes
+Focus the details pane, then press Enter. ↑/↓ chooses a setting, ←/→ changes
 its value, and Escape returns to details. These preferences are also available
 in `/conf`; changes require `/reload`.
 

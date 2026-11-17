@@ -98,7 +98,8 @@ test('extensions panel has no Tools or global Settings section', async () => {
  const h = harness(); await open(h);
  for(let i=0;i<6;i++) {
   const output=text(h);
-  assert.ok(output.includes('Extensions only'));
+  assert.ok(!output.includes('Extensions only'));
+  assert.ok(!output.includes('configuration: /conf'));
   assert.ok(!output.includes('Available tools'));
   assert.ok(!output.includes('List Density'));
   await h.component.handleInput('\t');
@@ -121,14 +122,8 @@ async function open(h,command='extensions') { await h.commands.get(command).hand
 async function focusSettings(h) {
  text(h);
  await h.component.handleInput('\x1b[C');
- for (let i=0;i<60;i++) {
-  const output = text(h);
-  if (output.includes('› Settings  →')) {
-   await h.component.handleInput('\r'); text(h); return;
-  }
-  await h.component.handleInput('\x1b[B');
- }
- assert.fail('Settings row should be reachable with arrows');
+ await h.component.handleInput('\r');
+ assert.ok(text(h).includes('Settings · editing'));
 }
 test('safe JSON patch preserves unrelated settings and refuses malformed JSON', () => {
  const path = join(home,'settings.json'); writeFileSync(path,JSON.stringify({unrelated:42,extensions:[]}));
@@ -161,13 +156,14 @@ test('width is capped at 104 and height increases from 30 to 45 rows', async () 
 });
 test('Enter focuses details; arrows scroll without changing selection; Escape returns', async () => {
  const h = harness(); await open(h,'tools');
- const before = text(h); assert.ok(before.includes('● Items'));
+ const before = text(h); assert.ok(!before.includes('● Items')); assert.ok(!before.includes('● Details · selected'));
  await h.component.handleInput('\r'); const focused = text(h); assert.ok(focused.includes('● Details · selected'));
  await h.component.handleInput('\x1b[B');
  assert.notEqual(text(h),focused);
  assert.equal(h.toolCalls,0); assert.equal(h.editorChanges,0);
- await h.component.handleInput('\x1b[A'); assert.ok(text(h).includes('Details 1–'));
- await h.component.handleInput('\x1b'); assert.ok(text(h).includes('● Items')); assert.equal(h.closed,false);
+ await h.component.handleInput('\x1b[A'); assert.equal(text(h),focused);
+ assert.ok(!text(h).includes('Details 1–'));
+ await h.component.handleInput('\x1b'); assert.ok(!text(h).includes('● Details · selected')); assert.equal(h.closed,false);
  await h.component.handleInput('\x1b[B'); assert.ok(text(h).includes('Still callable'));
  await h.component.handleInput('\x1b'); assert.equal(h.closed,true);
 });
@@ -184,21 +180,75 @@ test('Space switches tools, but not while the agent is busy', async () => {
  await running.component.handleInput(' ');
  assert.equal(running.toolCalls,0); assert.ok(text(running).includes('finish'));
 });
+test('search sits top-right beside the title, with a separate row on narrow panels', async () => {
+ for (const command of ['extensions','tools']) {
+  const h=harness(); await open(h,command);
+  const wide=strip(h.component.render(104).join('\n')).split('\n');
+  assert.match(wide[1],command==='extensions' ? /Extensions\s+\/ Search\s*│$/ : /Tools\s+\/ Search\s*│$/);
+  assert.ok(wide[1].indexOf('/ Search')>70);
+  const narrow=strip(h.component.render(40).join('\n')).split('\n');
+  assert.ok(!narrow[1].includes('/ Search'));
+  assert.ok(narrow.some((line,index)=>index>1 && line.includes('/ Search')));
+  await h.component.handleInput('/');
+  for(const char of 'search界'.repeat(12)) await h.component.handleInput(char);
+  for(const width of [20,40,67,68,80,104,160]) {
+   const lines=h.component.render(width);
+   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(width,104));
+   assert.ok(lines.length<=Math.min(h.terminal.rows-2,45));
+  }
+  await h.component.handleInput('\r');
+  assert.match(strip(h.component.render(104)[1]),/Filter:/);
+  await h.component.handleInput('\x7f');
+  assert.match(strip(h.component.render(104)[1]),/\/ Search/);
+ }
+});
 test('search and clear work', async () => {
  const h = harness(); await open(h); await h.component.handleInput('/');
  for (const char of 'zzznomatch') await h.component.handleInput(char);
  await h.component.handleInput('\r'); assert.ok(text(h).includes('No matches'));
  await h.component.handleInput('\x7f'); assert.ok(!text(h).includes('No matches'));
 });
-test('extension loading changes preserve settings and require confirmation', async () => {
+test('Space toggles loading directly in details, preserves settings and needs no confirmation', async () => {
  writeFileSync(join(home,'settings.json'),JSON.stringify({unrelated:42,extensions:[]}));
- const h = harness(); let confirmations = 0;
- h.ctx.ui.confirm = async () => { confirmations++; return false; };
- await open(h); await h.component.handleInput(' '); assert.equal(confirmations,1);
- assert.deepEqual(JSON.parse(readFileSync(join(home,'settings.json'),'utf8')).extensions,[]);
- h.ctx.ui.confirm = async () => true; await h.component.handleInput(' ');
+ const h = harness();
+ h.ctx.ui.confirm = async () => { assert.fail('No confirmation dialog should open'); };
+ await open(h); await h.component.handleInput('\x1b[C');
+ assert.match(text(h),/\[ Enabled \]/);
+ assert.match(text(h),/Space to disable/);
+ await h.component.handleInput(' ');
  assert.deepEqual(JSON.parse(readFileSync(join(home,'settings.json'),'utf8')), {unrelated:42,extensions:['-/tmp/web.ts']});
- assert.ok(text(h).includes('/reload'));
+ assert.match(text(h),/\[ Disabled on reload \]/);
+ assert.match(text(h),/Space to enable/);
+ assert.ok(!text(h).includes('Confirm change'));
+ assert.ok(text(h).includes('/web')); // Details remain visible.
+ await h.component.handleInput(' ');
+ assert.deepEqual(JSON.parse(readFileSync(join(home,'settings.json'),'utf8')), {unrelated:42,extensions:['+/tmp/web.ts']});
+ assert.match(text(h),/\[ Enabled on reload \]/);
+ assert.equal(h.closed,false);
+});
+test('failed loading writes leave the status unchanged and the manager cannot disable itself', async () => {
+ writeFileSync(join(home,'settings.json'),'broken');
+ const h=harness(); await open(h); await h.component.handleInput(' ');
+ assert.match(text(h),/Could not save/);
+ assert.match(text(h),/\[ Enabled \]/);
+ assert.equal(readFileSync(join(home,'settings.json'),'utf8'),'broken');
+ writeFileSync(join(home,'settings.json'),JSON.stringify({extensions:[]}));
+ const manager=harness({extensionPath:'/tmp/extensions-manager/index.ts'});
+ await open(manager); await manager.component.handleInput(' ');
+ assert.match(text(manager),/cannot disable itself/);
+ assert.deepEqual(JSON.parse(readFileSync(join(home,'settings.json'),'utf8')).extensions,[]);
+});
+test('status toggle supports both themes and narrow details without a line cursor', async () => {
+ for (const appearance of ['light','dark']) {
+  const h = harness({appearance}); await open(h); await h.component.handleInput('\x1b[C');
+  for (const width of [28,40,68,104]) {
+   const lines=h.component.render(width);
+   for (const line of lines) assert.ok(tui.visibleWidth(line)<=width);
+   assert.match(strip(lines.join('\n')),/Enabled/);
+   assert.ok(!strip(lines.join('\n')).includes('› [ Enabled ]'));
+   assert.ok(!strip(lines.join('\n')).includes('Details 1–'));
+  }
+ }
 });
 test('light and dark themes work without a custom palette or promotional text', async () => {
  for (const appearance of ['light','dark']) {
@@ -208,7 +258,7 @@ test('light and dark themes work without a custom palette or promotional text', 
   await h.component.handleInput('\t'); await h.component.handleInput('\t');
   const output = text(h);
   assert.ok(!/atelier|clay|sage|Palette|make space|\bwarm\b/i.test(output));
-  assert.ok(output.includes('Extensions only'));
+  assert.ok(!output.includes('Extensions only'));
  }
 });
 test('inline editor stays open and Escape returns through settings and details', async () => {
@@ -218,7 +268,8 @@ test('inline editor stays open and Escape returns through settings and details',
  await h.component.handleInput('\x1b'); assert.equal(h.closed,false);
  assert.ok(text(h).includes('● Details · selected'));
  await h.component.handleInput('\x1b'); assert.equal(h.closed,false);
- assert.ok(text(h).includes('● Items'));
+ assert.ok(!text(h).includes('● Items'));
+ assert.ok(!text(h).includes('● Details · selected'));
 });
 test('technical metadata is hidden until requested', async () => {
  const h = harness(); await open(h);
@@ -226,17 +277,17 @@ test('technical metadata is hidden until requested', async () => {
  await h.component.handleInput('d'); assert.ok(text(h).includes('/tmp/web.ts'));
  await h.component.handleInput('d'); assert.ok(!text(h).includes('/tmp/web.ts'));
 });
-test('right focuses the pane, Settings is reached with arrows, left returns to list', async () => {
+test('right focuses the pane, Enter edits settings, left returns to list', async () => {
  const h = harness({extensionPath:'/tmp/notify.ts'}); await open(h);
- const initial = text(h); assert.ok(initial.includes('● Items'));
+ const initial = text(h); assert.ok(!initial.includes('● Items')); assert.ok(!initial.includes('● Details · selected'));
  await h.component.handleInput('\x1b[C');
  const active = text(h); assert.ok(active.includes('● Details · selected'));
  assert.ok(!active.includes('Settings · editing'));
- for(let i=0;i<60 && !text(h).includes('› Settings  →');i++) await h.component.handleInput('\x1b[B');
  assert.ok(text(h).includes('Enter edit settings'));
+ assert.ok(!text(h).includes('› Settings  →'));
  await h.component.handleInput('\r'); assert.ok(text(h).includes('● Settings · editing'));
- await h.component.handleInput('\x1b'); assert.ok(text(h).includes('› Settings  →'));
- await h.component.handleInput('\x1b[D'); assert.ok(text(h).includes('● Items'));
+ await h.component.handleInput('\x1b'); assert.ok(text(h).includes('Settings  →'));
+ await h.component.handleInput('\x1b[D'); assert.ok(!text(h).includes('● Details · selected'));
  assert.equal(h.closed,false);
 });
 test('conf panel preferences control tool persistence and initial output expansion', async () => {
@@ -257,6 +308,35 @@ test('Tab changes focus within tools, never switches to extensions or settings',
   assert.ok(!text(h).includes('Custom'));
  }
  assert.equal(h.toolCalls,0);
+});
+test('readable sections pair settings with nearby values without losing content', async () => {
+ for (const appearance of ['light','dark']) {
+  const h = harness({appearance,extensionPath:'/tmp/session-time-limit.ts'});
+  await open(h);
+  const output = text(h);
+  assert.match(output,/Custom ─+/);
+  assert.match(output,/\[ Enabled \]/);
+  assert.match(output,/Loaded/);
+  assert.match(output,/Settings  → ─+/);
+  assert.match(output,/Commands ─+/);
+  assert.match(output,/Time limit enabled {2,4}On/);
+  assert.match(output,/Default minutes {2,8}5 min/);
+  assert.ok(output.includes('Sets a per-prompt time limit.'));
+  assert.ok(output.includes('/time-limit off removes the limit for this session.'));
+  await focusSettings(h);
+  assert.match(text(h),/› Time limit enabled {2,4}‹ On ›/);
+ }
+});
+test('narrow details stack setting labels and values without clipping them', async () => {
+ const h = harness({extensionPath:'/tmp/session-time-limit.ts'}); await open(h);
+ await h.component.handleInput('\x1b[C');
+ const output = strip(h.component.render(40).join('\n'));
+ assert.match(output,/Time limit enabled/);
+ assert.match(output,/Default minutes/);
+ assert.match(output,/5 min/);
+ for (const width of [20,28,40,60,68,80,104]) {
+  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line)<=width);
+ }
 });
 if (process.env.EXTENSIONS_PREVIEW) {
  const h = harness({extensionPath:'/tmp/notify.ts'}); await open(h); h.terminal.rows=42;
