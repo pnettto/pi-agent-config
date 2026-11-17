@@ -47,6 +47,7 @@ sessions, reports, or live settings should be added to this repo.
 | `questionnaire.ts` | Shared-style centered question form, with tabs, highlighted options, free-text editing, progress/help and scrolling for long questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) |
+| `models.ts` | `/m` opens the shared model picker. Search with `/`, inspect specs with Tab, and press Enter to switch models for this session. Respects session model scope and pinned thinking levels; leaves `/model` and defaults unchanged. |
 | `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (120 columns/up to 45 rows, above Pi input, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
 | `notify.ts` | Chime when pi is done or needs permission |
 | `clear-on-quit.ts` | Clears the terminal on exit |
@@ -58,7 +59,7 @@ Extensions are intended to read tokens at runtime from the keychain / CLIs. This
 
 [`extensions/shared/panel.ts`](extensions/shared/panel.ts) provides centered panel
 chrome, dimensions, search headers, common key decoding and a reusable list/detail
-browser. `/extensions`, `/tools`, `/tool-calls` and `/conf` adopt it; explorer,
+browser. `/extensions`, `/tools`, `/tool-calls`, `/conf` and `/m` adopt it; explorer,
 Git changes and its diff viewer share centered positioning, dimensions and chrome
 while retaining domain controls. BTW and questionnaire use the shared conversation/form
 surface, with pinned input/progress/help. Panels reserve the live Pi input dock,

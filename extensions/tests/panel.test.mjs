@@ -18,6 +18,7 @@ const tui = await import(`${root}/@earendil-works/pi-tui/dist/index.js`);
 const { getThemeByName } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
 const { createBrowserPanel, PANEL, panelOverlay, panelViewport } = await jiti.import('../shared/panel.ts');
 const { default: toolCalls } = await jiti.import('../tool-calls.ts');
+const { default: models } = await jiti.import('../models.ts');
 const { default: questionnaire } = await jiti.import('../questionnaire.ts');
 const { default: btw } = await jiti.import('../btw.ts');
 const { initTheme } = await import(`${root}/@earendil-works/pi-coding-agent/dist/index.js`);
@@ -76,6 +77,76 @@ test('tool-calls uses framework, keeps error filtering and filtered Markdown exp
  panel.handleInput('x');
  const markdown = readFileSync(join(cwd,'toolcalls.md'),'utf8');
  assert.match(markdown,/Read files\./); assert.match(markdown,/failed/); assert.ok(!markdown.includes('"good"'));
+});
+function modelPicker({ scoped = true, authorized = true, empty = false } = {}) {
+ const model = (id, provider = 'example') => ({
+  id, provider, name: id.toUpperCase(), cost: { input: 1, output: 2, cacheRead: 0, cacheWrite: 0 },
+  contextWindow: 100000, maxTokens: 10000, input: ['text'], reasoning: true,
+ });
+ const fast = model('fast'), active = model('active'), other = model('other', 'second');
+ const calls = [], notices = [], commands = new Map();
+ let panel, options;
+ models({
+  registerCommand: (name, command) => commands.set(name, command),
+  async setModel(value) { calls.push(['model', value.id]); return authorized; },
+  setThinkingLevel(value) { calls.push(['thinking', value]); },
+ });
+ assert.deepEqual([...commands.keys()], ['m']);
+ const ctx = {
+  mode: 'tui', model: active, thinkingLevel: 'low',
+  scopedModels: scoped ? [{ model: fast, thinkingLevel: 'high' }, { model: active }] : [],
+  modelRegistry: { getAvailable() { assert.ok(!scoped); return empty ? [] : [active, other]; } },
+  ui: {
+   notify: (...args) => notices.push(args),
+   custom: (factory, opts) => new Promise(resolve => {
+    options = opts;
+    panel = factory({ terminal: { rows: 45 }, requestRender() {} }, getThemeByName('dark'), keys, resolve);
+   }),
+  },
+ };
+ const result = commands.get('m').handler('', ctx);
+ return { panel, options, result, calls, notices };
+}
+test('/m selects the active model initially and confirms a filtered scoped model with pinned thinking', async () => {
+ const h = modelPicker();
+ assert.equal(h.options.overlayOptions.anchor, 'center');
+ assert.match(text(h), /2 \/ 2 · Session scope/);
+ assert.match(text(h), /Active · thinking: low/);
+ h.panel.handleInput('/');
+ for (const c of 'example/fast') h.panel.handleInput(c);
+ h.panel.handleInput('\r');
+ assert.match(text(h), /1 \/ 1/);
+ assert.match(text(h), /Scoped thinking level: high/);
+ assert.deepEqual(h.calls, []);
+ h.panel.handleInput('\t');
+ assert.match(strip(h.panel.render(50).join('\n')), /Context window: 100,000 tokens/);
+ h.panel.handleInput('\r');
+ await h.result;
+ assert.deepEqual(h.calls, [['model', 'fast'], ['thinking', 'high']]);
+});
+test('/m uses available models without a scope, handles empty searches and cancels without changes', async () => {
+ const h = modelPicker({ scoped: false });
+ assert.match(text(h), /other · second/);
+ h.panel.handleInput('/');
+ h.panel.handleInput('z');
+ h.panel.handleInput('\r');
+ h.panel.handleInput('\r');
+ assert.match(text(h), /No matches/);
+ h.panel.handleInput('\x1b');
+ await h.result;
+ assert.deepEqual(h.calls, []);
+ const empty = modelPicker({ scoped: false, empty: true });
+ await empty.result;
+ assert.equal(empty.panel, undefined);
+ assert.match(empty.notices[0][0], /No models available/);
+});
+test('/m does not apply pinned thinking if model authentication fails', async () => {
+ const h = modelPicker({ authorized: false });
+ h.panel.handleInput('\x1b[A');
+ h.panel.handleInput('\r');
+ await h.result;
+ assert.deepEqual(h.calls, [['model', 'fast']]);
+ assert.deepEqual(h.notices, [['No authentication configured for example', 'error']]);
 });
 test('shared width change affects browser and overlay defaults without consumer edits', async () => {
  const original = PANEL.width;

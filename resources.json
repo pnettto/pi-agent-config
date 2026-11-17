@@ -11,6 +11,7 @@
     "extensions/git-checkpoint.ts",
     "extensions/gondolin",
     "extensions/hawk-report",
+    "extensions/models.ts",
     "extensions/notify.ts",
     "extensions/permission-gate.ts",
     "extensions/protected-paths.ts",

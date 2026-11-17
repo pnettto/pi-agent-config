@@ -39,6 +39,7 @@
   "extensions/hawk-report/manual.test.mjs",
   "extensions/hawk-report/posting.mjs",
   "extensions/hawk-report/posting.test.mjs",
+  "extensions/models.ts",
   "extensions/notify.ts",
   "extensions/permission-gate.ts",
   "extensions/protected-paths.ts",

@@ -77,12 +77,15 @@ export function panelKey(data: string, keys: Keys) {
 /** Searchable browser: extension supplies rows, details, and optional domain actions. */
 export function createBrowserPanel<T>(tui: { terminal: { rows: number }; requestRender(): void }, theme: Theme, keys: Keys,
  done: () => void, config: {
- title: string; group: string; items(): T[]; searchText(item: T): string;
+ title: string; group: string; items(): readonly T[]; searchText(item: T): string;
  label(item: T): string; details(item: T): string[]; status?(): string;
  help?: string; action?(data: string, items: T[]): boolean;
+ initialSelection?(item: T): boolean;
+ confirm?(item: T): void;
 }) {
  const search = new Input();
- let selected = 0, detailOffset = 0, detailsFocused = false, searching = false, focused = true;
+ let selected = config.initialSelection ? Math.max(0, config.items().findIndex(config.initialSelection)) : 0;
+ let detailOffset = 0, detailsFocused = false, searching = false, focused = true;
  let available = 1, detailLength = 0;
  const items = () => config.items().filter(item => config.searchText(item).toLowerCase().includes(search.getValue().toLowerCase()));
  const refresh = () => tui.requestRender();
@@ -102,7 +105,11 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
     if (detailsFocused) detailsFocused = false; else { done(); return; }
    } else if (key === 'focus') detailsFocused = !detailsFocused;
    else if (key === 'left') detailsFocused = false;
-   else if (key === 'right' || key === 'confirm') detailsFocused = true;
+   else if (key === 'confirm' && config.confirm) {
+    const item = items()[selected];
+    if (item !== undefined) config.confirm(item);
+    return;
+   } else if (key === 'right' || key === 'confirm') detailsFocused = true;
    else if (key === 'search') { searching = true; detailsFocused = false; search.focused = focused; }
    else if (key === 'clear') { search.setValue(''); selected = 0; detailOffset = 0; }
    else {
@@ -139,8 +146,8 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
     lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left, lw) + paint(' │ ', detailsFocused ? 'accent' : 'border') + right));
    }
    lines.push(frame(paint(`${list.length ? selected + 1 : 0} / ${list.length}${config.status ? ` · ${config.status()}` : ''}`, 'muted')),
-    frame(paint(detailsFocused ? '↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page · ← list · Esc back'
-     : `↑↓ select · → details · Tab focus · / search${config.help ? ` · ${config.help}` : ''} · Esc close`, 'muted')), c.border(false));
+    frame(paint(detailsFocused ? `↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page${config.confirm ? ' · Enter select' : ''} · ← list · Esc back`
+     : `↑↓ select${config.confirm ? ' · Enter select' : ''} · → details · Tab focus · / search${config.help ? ` · ${config.help}` : ''} · Esc close`, 'muted')), c.border(false));
    return c.finish(lines);
   },
  };
