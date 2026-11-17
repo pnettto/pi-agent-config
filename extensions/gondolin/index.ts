@@ -27,6 +27,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { RealFSProvider, VM } from "@earendil-works/gondolin";
 import { type CredentialBroker, createCredentialBroker, SERVICES } from "./credentials.ts";
+import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -693,6 +694,8 @@ export default function (pi: ExtensionAPI) {
 			);
 		},
 	});
+
+	pi.on("input", createImageInputHandler(ensureVm));
 
 	pi.registerTool({
 		...localRead,

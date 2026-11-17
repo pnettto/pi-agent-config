@@ -94,6 +94,26 @@ must remain ignored, never publication-approved. Tests use temporary directories
 not real credentials. Several extensions still hard-code `~/.pi/agent`, even
 though setup supports `--agent-dir`.
 
+## Gondolin screenshot imports
+
+`extensions/gondolin/attachments.ts` imports absolute PNG/JPEG/GIF/WebP paths
+explicitly included in human terminal prompts (dragged images or Pi clipboard-image
+paste). Shell-escaped, quoted, and raw paths with spaces are supported. The input
+hook reads only those host files, checks image signatures, rejects final symlinks
+and special files, and limits imports to 8 images, 20 MiB each, 40 MiB total per
+prompt. It does not evaluate shell syntax or list/mount host folders. RPC and
+extension-generated input never triggers host imports.
+
+Each prompt gets a private `mktemp` directory inside the VM under
+`/tmp/pi-attachments.*`; the prompt paths are rewritten only after all copies
+succeed. Failures stop submission and restore idle editor input for retry.
+Imported copies remain VM-local until VM destruction; no attachment bytes or
+host-path mapping are saved in this repository. Images in persisted prompts
+point to ephemeral VM paths, so reattach after a restart or `/reload`.
+The existing `extensions/gondolin` resource includes the helper automatically;
+there is no separate extension or resource to enable. Test with
+`node --test extensions/tests/attachments.test.mjs`.
+
 ## Local-only files
 
 These stay on each computer, are ignored by Git, and must never be added to
