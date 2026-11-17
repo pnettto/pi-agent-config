@@ -38,9 +38,10 @@ export default function(pi:ExtensionAPI){
    const report=await generateReport(ctx,day,signal);
    if(report.status==='empty'){if(!snapshot)await saveState(stateDir,key,{status:'empty'});return {status:'empty',action:'report',date:day};}
    ctx.ui.setStatus('hawk-report',`Hawk: posting ${day}`);
-   const token=await login(signal),result=await publish(base,token,day,report.content,signal);
+   const token=await login(signal),result=await publish(base,token,day,report.content,signal,undefined,{manual:force});
+   if(result.skipped)return {status:'trashed',action:'report',date:day,id:result.id};
    await saveState(stateDir,key,{status:'published',id:result.id,at:new Date().toISOString()});
-   return {status:result.existing?'replaced':'published',action:'report',date:day,id:result.id};
+   return {status:result.existing?'replaced':'published',action:'report',date:day,id:result.id,replacement:result.replacement};
   }finally{await release();}
  };
  const status=async()=>{const date=yesterday(),state=await readState(stateDir,date);return {status:running?'running':state?.status??'not_sent',date};};
@@ -63,11 +64,11 @@ export default function(pi:ExtensionAPI){
   return checkReport(base,token,day,signal,undefined,states.map(s=>s?.id).filter((id:any)=>typeof id==='string'));
  },external);
  const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
- const announce=(ctx:ExtensionContext,result:any)=>ctx.ui.notify(`Hawk: ${result.status}${result.action?' · '+result.action:''}${result.date?' · '+result.date:''}`,result.status==='busy'?'warning':'info');
+ const announce=(ctx:ExtensionContext,result:any)=>ctx.ui.notify(`Hawk: ${result.status}${result.action?' · '+result.action:''}${result.date?' · '+result.date:''}`,['busy','trashed'].includes(result.status)?'warning':'info');
  const automatic=(ctx:ExtensionContext)=>{
   try{if(JSON.parse(readFileSync(join(stateDir,'settings.json'),'utf8')).automatic===false)return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')return;}
   if(stopped||running||ctx.mode!=='tui'||Date.now()-lastAttempt<10*60*1000)return;
-  void work(ctx,signal=>postReport(ctx,yesterday(),signal)).then(result=>{if(result.status==='published')announce(ctx,result);}).catch(()=>{if(!stopped)ctx.ui.notify('Automatic Hawk report failed; it can retry on later Pi use.','warning');});
+  void work(ctx,signal=>postReport(ctx,yesterday(),signal)).then(result=>{if(['published','trashed'].includes(result.status))announce(ctx,result);}).catch(()=>{if(!stopped)ctx.ui.notify('Automatic Hawk report failed; it can retry on later Pi use.','warning');});
  };
  pi.on('session_start',(_event,ctx)=>{stopped=false;automatic(ctx);});
  pi.on('before_agent_start',(_event,ctx)=>automatic(ctx));

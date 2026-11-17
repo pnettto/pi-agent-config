@@ -118,6 +118,57 @@ test('nested diagnostic stages retain the original failure stage',async()=>{
   throw Object.assign(new Error('private command output'),{code:44});
  })),error=>reportCheckFailure(error).stage==='Keychain credential lookup');
 });
+test('manual publish replaces trashed reports, reuses active replacements, automation never recreates',async()=>{
+ const original=globalThis.fetch,canonical='pi-report-tester-2026-11-16';
+ const trashed={id:canonical,day:'2026-11-16',title:'old',content:'old body',rev:4,deletedAt:123};
+ const notes=new Map([[canonical,{...trashed}]]),writes=[];
+ globalThis.fetch=async(url,opts)=>{
+  if(opts.method==='POST'){
+   assert.equal(url.pathname,'/api/notes/notes');const body=JSON.parse(opts.body);writes.push(body);
+   notes.set(body.id,{...body,rev:body.baseRev+1,createdAt:Date.now()});return new Response('{"success":true}');
+  }
+  if(url.pathname==='/api/notes/index')return new Response(JSON.stringify([...notes.values()]));
+  const note=notes.get(decodeURIComponent(url.pathname.split('/').at(-1)));
+  return note?new Response(JSON.stringify(note)):new Response('',{status:404});
+ };
+ try{
+  const automatic=await publish('https://example.test','token','2026-11-16','report',undefined,'tester');
+  assert.equal(automatic.status,'trashed');assert.equal(writes.length,0);
+  const first=await publish('https://example.test','token','2026-11-16','report',undefined,'tester',{manual:true});
+  assert.ok(first.id.startsWith(canonical+'-replacement-'));assert.equal(first.existing,false);assert.equal(first.replacement,true);
+  assert.equal(writes[0].baseRev,0);assert.equal(writes[0].isPublic,false);assert.equal(writes[0].day,'2026-11-16');
+  assert.deepEqual(notes.get(canonical),trashed);
+  const second=await publish('https://example.test','token','2026-11-16','updated',undefined,'tester',{manual:true});
+  assert.equal(second.id,first.id);assert.equal(second.existing,true);assert.equal(writes[1].baseRev,1);assert.equal(notes.size,2);
+  const final=await publish('https://example.test','token','2026-11-16','final',undefined,'tester');
+  assert.equal(final.id,first.id);assert.equal(notes.size,2);
+  const check=await checkReport('https://example.test','token','2026-11-16',undefined,'tester');
+  assert.equal(check.notes.find(n=>n.id===first.id).status,'visible');
+  notes.get(first.id).deletedAt=456;
+  assert.equal((await publish('https://example.test','token','2026-11-16','auto',undefined,'tester')).skipped,true);
+  const third=await publish('https://example.test','token','2026-11-16','new',undefined,'tester',{manual:true});
+  assert.notEqual(third.id,first.id);assert.equal(notes.size,3);assert.equal(notes.get(first.id).deletedAt,456);
+ }finally{globalThis.fetch=original;}
+});
+test('lost replacement save response is not retried; next explicit publish discovers the saved note',async()=>{
+ const original=globalThis.fetch,canonical='pi-report-tester-2026-11-16';
+ const notes=new Map([[canonical,{id:canonical,day:'2026-11-16',deletedAt:1,rev:1}]]);let posts=0;
+ globalThis.fetch=async(url,opts)=>{
+  if(opts.method==='POST'){
+   posts++;const body=JSON.parse(opts.body);notes.set(body.id,{...body,rev:body.baseRev+1});
+   if(posts===1)throw new TypeError('response lost');return new Response('{"success":true}');
+  }
+  if(url.pathname==='/api/notes/index')return new Response(JSON.stringify([...notes.values()]));
+  const note=notes.get(url.pathname.split('/').at(-1));return note?new Response(JSON.stringify(note)):new Response('',{status:404});
+ };
+ try{
+  await assert.rejects(publish('https://example.test','token','2026-11-16','report',undefined,'tester',{manual:true}),/response lost/);
+  assert.equal(posts,1);assert.equal(notes.size,2);
+  const saved=[...notes.keys()].find(id=>id!==canonical);
+  const next=await publish('https://example.test','token','2026-11-16','updated',undefined,'tester',{manual:true});
+  assert.equal(next.id,saved);assert.equal(notes.size,2);assert.equal(posts,2);
+ }finally{globalThis.fetch=original;}
+});
 test('API failures reject rather than report success',async()=>{
  const original=globalThis.fetch;globalThis.fetch=async()=>new Response('',{status:401});
  try{await assert.rejects(publish('https://example.test','bad','2026-11-16','report'),/HTTP 401/);}

@@ -40,7 +40,7 @@ sessions, reports, or live settings should be added to this repo.
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
-| `hawk-report/` | `/hawk` guided menu and approved note/task/file/report posting; `/hawk check today` reads remote report existence/date/trash/index metadata without uploading, with sanitized stage-specific failures; quoted text/path parsing |
+| `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors |
 | `btw.ts` | `/btw <question>` — ask a side question about the session (even mid-run); answer streams in a tinted overlay where you can type follow-ups; never added to context |
 | `questionnaire.ts` | Tool for asking the user multiple-choice questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |

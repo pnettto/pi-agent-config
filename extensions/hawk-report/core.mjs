@@ -5,6 +5,7 @@ export async function request(base,path,token,body,signal) {
   return r.json();
 }
 import {userInfo} from 'node:os';
+import {randomUUID} from 'node:crypto';
 export const userName = () => userInfo().username;
 const slug = s => s.normalize('NFKD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase();
 export const noteId = (day, user=userName()) => `pi-report-${slug(user)}-${day}`;
@@ -44,7 +45,8 @@ export async function checkReport(base,token,day,signal,user=userName(),recorded
     if(!Array.isArray(result)||result.some(n=>!n||typeof n.id!=='string'))throw Object.assign(new Error('Invalid Hawk notes index'),{code:'HAWK_INVALID_RESPONSE'});
     return result;
   });
-  const ids=[...new Set([noteId(day,user),`pi-report-${day}`,...recordedIds])];
+  const prefix=noteId(day,user)+'-replacement-';
+  const ids=[...new Set([noteId(day,user),`pi-report-${day}`,...recordedIds,...index.filter(n=>n.id.startsWith(prefix)).map(n=>n.id)])];
   const notes=[];
   for(const id of ids){
     const note=await diagnosticStage('report note lookup',async()=>{
@@ -72,11 +74,28 @@ export function formatReportCheck(result){
     `${n.id}: ${n.status}${n.found?`\n  ${n.title} · date: ${n.day??'none'} · ${n.contentBytes} bytes`:''}`),
     'Read-only: no report was generated, uploaded or restored.'].join('\n');
 }
-// One note per user per day. Always replace: Hawk keeps note history.
-export async function publish(base,token,day,content,signal,user=userName()) {
+// Manual publishing may create a replacement; never restore a trashed note.
+// Discover replacements remotely so snapshots/final reports and other Pi sessions
+// reuse the same active note, including after an upload response was lost.
+export async function publish(base,token,day,content,signal,user=userName(),{manual=false}={}) {
   if(!content.trim()||Buffer.byteLength(content)>50000)throw new Error('Report is empty or too large');
-  const id=noteId(day,user),existing=await request(base,`/api/notes/notes/${id}`,token,undefined,signal);
+  const canonical=noteId(day,user),prefix=canonical+'-replacement-';
+  let id=canonical,existing=await request(base,`/api/notes/notes/${id}`,token,undefined,signal);
+  if(existing?.deletedAt){
+    const index=await request(base,'/api/notes/index',token,undefined,signal);
+    if(!Array.isArray(index))throw new Error('Invalid Hawk notes index');
+    const candidates=index.filter(n=>typeof n?.id==='string'&&n.id.startsWith(prefix)&&n.day===day&&!n.deletedAt)
+      .sort((a,b)=>(b.createdAt??0)-(a.createdAt??0)||a.id.localeCompare(b.id));
+    let active;
+    for(const candidate of candidates){
+      const note=await request(base,`/api/notes/notes/${encodeURIComponent(candidate.id)}`,token,undefined,signal);
+      if(note&&!note.deletedAt&&note.day===day){active=note;id=candidate.id;break;}
+    }
+    if(!active&&!manual)return {id:canonical,existing:true,skipped:true,status:'trashed'};
+    existing=active;
+    if(!active)id=prefix+randomUUID();
+  }
   const baseRev=existing?(existing.rev??existing.note?.rev??existing.revision??0):0;
   await request(base,'/api/notes/notes',token,{id,title:noteTitle(day,user),day,content,isPublic:false,baseRev,snapshot:true},signal);
-  return {id,existing:!!existing};
+  return {id,existing:!!existing,replacement:id!==canonical};
 }
