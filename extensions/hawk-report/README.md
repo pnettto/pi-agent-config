@@ -10,7 +10,7 @@ The extension also registers a model-only **`hawk` tool**. You can ask the assis
 {"action":"file","path":"index.html"}
 ```
 
-Supported actions: `note`, `journal`, `task`, `file`, `notepad`, `report`, `status`. Optional fields: `content`, `path`, `title`, `date`, `time`. For text destinations, provide inline content OR a text-file path, not both. `status` is read-only and needs no confirmation; every manual write, including reports, requires approval. Missing UI, denial, dismissal and cancellation block authentication and posting.
+Supported actions: `note`, `journal`, `task`, `file`, `notepad`, `report`, `check`, `status`. Optional fields: `content`, `path`, `title`, `date`, `time`. For text destinations, provide inline content OR a text-file path, not both. `status` is local-only; `check` authenticates and reads remote report metadata (default today). Neither needs upload confirmation; every manual write, including reports, requires approval. Missing UI, denial, dismissal and cancellation block authentication and posting.
 
 Both `/hawk` and the tool call `sendHawk()` in `manual.mjs`: the same validation, host-file handling, approval, authentication and posting flow. The tool waits for completion and returns structured status/IDs/metadata, never passwords or tokens. It emits progress updates while running. Errors do not cause automatic retries. Model instructions explicitly prefer the tool over shell scripts or recreated API logic.
 
@@ -29,6 +29,8 @@ The automatic daily report path retains the user's standing authorization and do
 /hawk journal --file "report.md" --date yesterday --title "Work report"
 /hawk report today
 /hawk report yesterday
+/hawk check today
+/hawk check yesterday
 /hawk status
 /hawk help
 ```
@@ -44,7 +46,8 @@ Routes:
 - `file` (alias `files`): raw file upload to Hawk's private file storage, up to 100 MB. Requires the Hawk deployment's file storage to be configured.
 - `notepad`: a note in the day's task-log/notepad section, using the daily notes endpoint. This is separate from the Journal note collection.
 - `report`: optional integration with the report extension; generate/cache and post a daily report. One private journal note per local user per day, id `pi-report-<username>-<YYYY-MM-DD>`, titled `<username> - dd.mm.yy` (the macOS login name, e.g. `pedronetto - 16.11.26`). Manual posts always regenerate and replace that note (Hawk keeps note history); today's snapshot and the final report share the same note. The automatic daily job posts yesterday once and skips days already published.
-- `status`: yesterday's automatic report publication state (or a busy indication).
+- `check`: read-only remote report diagnostic, default today. Checks current per-user ID, legacy ID, and IDs recorded in local publication state. Reports existence, title, date, trashed state, body byte count and whether listing metadata is consistent. Returns no report body or credentials; never generates, uploads, restores, or changes local publication state. Results are displayed persistently in chat. `visible` means the note and listing metadata are live and correctly dated; it cannot confirm browser rendering. Use after `/reload`, or ask the assistant to call `hawk` with `action: "check"`.
+- `status`: yesterday's **local** automatic report publication state (or a busy indication); this is not remote verification.
 
 Text routes support `--file path` to read Markdown/text from a host file instead of inline text. Paths resolve on the host relative to Pi's working directory; `~/` is supported. Notes/tasks are limited to 50 KB per request, and task batches to 100 entries. New manual posts create new entries; they are not edit/sync commands. Manual posts are not automatically retried, because an interrupted response may still have saved successfully.
 

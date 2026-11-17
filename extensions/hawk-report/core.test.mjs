@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {bounds,yesterday,claim,readState,saveState} from '../shared/report-state.mjs';
 import {collect} from '../report/core.mjs';
-import {publish} from './core.mjs';
+import {publish,checkReport,formatReportCheck} from './core.mjs';
 
 test('yesterday respects local calendar/month boundaries',()=>{
  assert.equal(yesterday(new Date(2026,10,1,1)),'2026-10-31');
@@ -44,6 +44,43 @@ test('publish creates a private per-user journal note titled "<username> - dd.mm
  globalThis.fetch=async(url,opts)=>{if(opts.method==='GET')return new Response('',{status:404});body=JSON.parse(opts.body);return new Response('{"success":true}');};
  try{await publish('https://example.test','token','2026-11-16','## Pi report',undefined,'pedronetto');assert.equal(body.day,'2026-11-16');assert.equal(body.isPublic,false);assert.equal(body.baseRev,0);assert.equal(body.id,'pi-report-pedronetto-2026-11-16');assert.equal(body.title,'pedronetto - 16.11.26');}
  finally{globalThis.fetch=original;}
+});
+test('report check is GET-only, checks current/legacy/recorded IDs and omits bodies',async()=>{
+ const original=globalThis.fetch,calls=[];
+ const id='pi-report-tester-2026-11-16';
+ globalThis.fetch=async(url,opts)=>{
+  calls.push({path:url.pathname,method:opts.method});
+  if(url.pathname==='/api/notes/index')return new Response(JSON.stringify([{id,day:'2026-11-16'}]));
+  if(url.pathname.endsWith('/'+id))return new Response(JSON.stringify({id,title:'tester',day:'2026-11-16',content:'PRIVATE BODY'}));
+  return new Response('',{status:404});
+ };
+ try{
+  const result=await checkReport('https://example.test','token','2026-11-16',undefined,'tester',['old-id',id]);
+  assert.equal(result.notes.length,3);assert.equal(result.notes[0].status,'visible');
+  assert.equal(result.notes[1].status,'missing');assert.equal(result.notes[2].id,'old-id');
+  assert.ok(calls.every(c=>c.method==='GET'));assert.equal(calls.length,4);
+  assert.ok(!JSON.stringify(result).includes('PRIVATE BODY'));assert.ok(!JSON.stringify(result).includes('token'));
+  assert.match(formatReportCheck(result),/Read-only/);
+ }finally{globalThis.fetch=original;}
+});
+test('report check identifies trashed, wrong-date, missing-index and empty notes',async()=>{
+ const original=globalThis.fetch,id='pi-report-tester-2026-11-16';
+ globalThis.fetch=async(url)=>{
+  if(url.pathname==='/api/notes/index')return new Response('[]');
+  if(url.pathname.endsWith('/'+id))return new Response(JSON.stringify({id,title:'hidden',deletedAt:1,day:'2026-11-15',content:''}));
+  return new Response('',{status:404});
+ };
+ try{const result=await checkReport('https://example.test','token','2026-11-16',undefined,'tester');assert.equal(result.notes[0].status,'trashed, wrong_date, not_indexed, empty');}
+ finally{globalThis.fetch=original;}
+});
+test('report check rejects invalid responses and authentication errors',async()=>{
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>new Response('{}');
+  await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/Invalid Hawk notes index/);
+  globalThis.fetch=async()=>new Response('',{status:401});
+  await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/HTTP 401/);
+ }finally{globalThis.fetch=original;}
 });
 test('API failures reject rather than report success',async()=>{
  const original=globalThis.fetch;globalThis.fetch=async()=>new Response('',{status:401});

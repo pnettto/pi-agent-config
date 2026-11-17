@@ -6,13 +6,13 @@ import { readFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { claim, dayKey, readState, saveState, yesterday } from '../shared/report-state.mjs';
-import { publish, request } from './core.mjs';
-import {parseCommandArgs,parseRoute} from './posting.mjs';
+import { publish, request, checkReport, formatReportCheck } from './core.mjs';
+import {parseCommandArgs,parseRoute,resolveDate} from './posting.mjs';
 import {sendHawk} from './manual.mjs';
 
 const exec=promisify(execFile),stateDir=join(homedir(),'.pi','agent','hawk-reports'),base='https://hawk.pnetto.store';
-const labels={'Private note':'note','Journal note (dated)':'journal','Daily task(s)':'task','Upload file':'file','Daily notepad note':'notepad','Pi report':'report','Posting status':'status'};
-const help='/hawk note|journal|task|file|notepad|report|status [text/path] [--date YYYY-MM-DD] [--title "Title"] [--file path] [--time HH:MM]';
+const labels={'Private note':'note','Journal note (dated)':'journal','Daily task(s)':'task','Upload file':'file','Daily notepad note':'notepad','Pi report':'report','Check report on Hawk (read-only)':'check','Posting status':'status'};
+const help='/hawk note|journal|task|file|notepad|report|check|status [text/path] [--date YYYY-MM-DD] [--title "Title"] [--file path] [--time HH:MM]';
 
 export default function(pi:ExtensionAPI){
  let running=false,stopped=false,lastAttempt=0;
@@ -47,6 +47,14 @@ export default function(pi:ExtensionAPI){
   pending=fn(signal).finally(()=>{if(!stopped)ctx.ui.setStatus('hawk-report',undefined);running=false;pending=undefined;controller=undefined;});
   return pending;
  };
+ const check=(ctx:ExtensionContext,input:any,external?:AbortSignal)=>work(ctx,async signal=>{
+  const day=resolveDate(input.date||input.text||'today');
+  if(day>dayKey(new Date()))throw new Error('Cannot check a future report');
+  ctx.ui.setStatus('hawk-report',`Hawk: checking ${day}`);
+  const states=await Promise.all([readState(stateDir,day),readState(stateDir,day+'-snapshot')]);
+  const token=await login(signal);
+  return checkReport(base,token,day,signal,undefined,states.map(s=>s?.id).filter((id:any)=>typeof id==='string'));
+ },external);
  const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
  const announce=(ctx:ExtensionContext,result:any)=>ctx.ui.notify(`Hawk: ${result.status}${result.action?' · '+result.action:''}${result.date?' · '+result.date:''}`,result.status==='busy'?'warning':'info');
  const automatic=(ctx:ExtensionContext)=>{
@@ -59,19 +67,19 @@ export default function(pi:ExtensionAPI){
  pi.on('session_shutdown',async()=>{stopped=true;controller?.abort();try{await pending;}catch{}});
  pi.registerTool({
   name:'hawk',label:'Hawk',exposure:'model-only',
-  description:'Post a private note, journal entry, daily task(s), file upload, notepad note, or Pi report to Hawk; or check status. Uses the same approved flow as /hawk. Requires explicit UI confirmation before any manual upload; never bypass using shell scripts. Host paths resolve relative to the Pi working directory, outside Gondolin. Supply content or a path to a text file; action=file uploads raw bytes. Ask the user if the destination or required content/path is unclear.',
+  description:'Post a private note, journal entry, daily task(s), file upload, notepad note, or Pi report to Hawk; or check status. action=check reads remote report metadata (default today) without generating or uploading anything. Uses the same approved flow as /hawk. Requires explicit UI confirmation before any manual upload; never bypass using shell scripts. Host paths resolve relative to the Pi working directory, outside Gondolin. Supply content or a path to a text file; action=file uploads raw bytes. Ask the user if the destination or required content/path is unclear.',
   promptSnippet:'Post notes, tasks, files and reports to Hawk with approval',
   promptGuidelines:['Use the hawk tool for Hawk uploads and posting requests instead of terminal scripts, curl, or recreating authentication logic. Do not retry a failed manual write without checking with the user; a lost response may have saved successfully.'],
   annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},
   parameters:Type.Object({
-   action:Type.Union(['note','journal','task','file','notepad','report','status'].map(v=>Type.Literal(v))),
+   action:Type.Union(['note','journal','task','file','notepad','report','check','status'].map(v=>Type.Literal(v))),
    content:Type.Optional(Type.String({description:'Markdown/text, or tasks separated by newlines'})),
    path:Type.Optional(Type.String({description:'Host path: required for file uploads; optional text-file source for notes/tasks'})),
    title:Type.Optional(Type.String()),date:Type.Optional(Type.String({description:'today, yesterday, tomorrow or YYYY-MM-DD; reports cannot target future days'})),time:Type.Optional(Type.String({description:'Optional task time HH:MM'})),
   }),
   async execute(_id,params,signal,onUpdate,ctx){
    try{
-    const result=params.action==='status'?await status():await manual(ctx,params,signal,text=>onUpdate?.({content:[{type:'text',text}],details:{status:'running'}}));
+    const result=params.action==='status'?await status():params.action==='check'?await check(ctx,params,signal):await manual(ctx,params,signal,text=>onUpdate?.({content:[{type:'text',text}],details:{status:'running'}}));
     return {content:[{type:'text',text:JSON.stringify(result)}],details:result};
    }catch{
     return {isError:true,content:[{type:'text',text:'Hawk operation failed or was aborted. No automatic retry was made. Check approval, input, Keychain and network; do not assume an interrupted upload was unsaved.'}],details:{status:'failed'}};
@@ -86,6 +94,12 @@ export default function(pi:ExtensionAPI){
    const guided=!input.route;
    if(guided){const selected=await ctx.ui.select('What would you like to send to Hawk?',Object.keys(labels));if(!selected)return;input.route=labels[selected as keyof typeof labels];}
    if(input.route==='status'){announce(ctx,await status());return;}
+   if(input.route==='check'){
+    if(guided){input.date=await ctx.ui.select('Check report for which day?',['today','yesterday']);if(!input.date)return;}
+    try{const result=await check(ctx,input);if(result.status==='busy')announce(ctx,result);else pi.sendMessage({customType:'hawk-report-check',content:formatReportCheck(result),display:true});}
+    catch{ctx.ui.notify('Hawk report check failed; check date, Keychain or network. No report was uploaded.','warning');}
+    return;
+   }
    if(running){ctx.ui.notify('Hawk publisher is busy.','info');return;}
    if(input.route==='report'){
     input.date=input.date||input.text||await ctx.ui.select('Report for which day?',['yesterday','today']);if(!input.date)return;

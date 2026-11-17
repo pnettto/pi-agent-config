@@ -32,10 +32,10 @@ test('/hawk opens its guide and rejects malformed input without authentication o
  const {createJiti}=require('jiti');
  const jiti=createJiti(import.meta.url,{moduleCache:false,interopDefault:false,alias:{typebox:require.resolve('typebox')}});
  const {default:extension}=await jiti.import('./index.ts');
- const commands=new Map(),notices=[];let selections=0;
- const pi={on(){},registerTool(){},registerCommand:(name,command)=>commands.set(name,command)};
+ const commands=new Map(),notices=[],tools=new Map();let selections=0;
+ const pi={on(){},registerTool:tool=>tools.set(tool.name,tool),registerCommand:(name,command)=>commands.set(name,command)};
  extension(pi);
- const ctx={ui:{select:async()=>{selections++;return undefined;},notify:(...args)=>notices.push(args)}};
+ const ctx={ui:{setStatus(){},select:async()=>{selections++;return undefined;},notify:(...args)=>notices.push(args)}};
  const handler=commands.get('hawk').handler;
  await handler('',ctx);
  assert.equal(selections,1);assert.deepEqual(notices,[]);
@@ -46,9 +46,19 @@ test('/hawk opens its guide and rejects malformed input without authentication o
  await handler('help',ctx);
  assert.match(notices.at(-1)[0],/^\/hawk note/);
  assert.equal(selections,1);
+ // Validation and cancelled guided checks must never reach Keychain/network.
+ await handler('check not-a-date',ctx);
+ assert.match(notices.at(-1)[0],/check failed/);
+ const result=await tools.get('hawk').execute('test',{action:'check',date:'not-a-date'},undefined,undefined,ctx);
+ assert.equal(result.isError,true);
+ ctx.ui.select=async(title,options)=>title.includes('What would')?'Check report on Hawk (read-only)':undefined;
+ await handler('',ctx);
+ assert.equal(notices.length,4);
 });
 
 test('direct routes accept options, aliases and unclassified text invokes guide',()=>{
+ assert.equal(parseRoute(['check','today']).route,'check');
+ assert.equal(parseRoute(['check','--date','2026-11-16']).date,'2026-11-16');
  assert.equal(parseRoute(['tasks','Call bank','--date','2026-11-16']).route,'task');
  assert.equal(parseRoute(['note','Hello','--title','Greeting']).title,'Greeting');
  assert.equal(parseRoute(['some','unclassified','text']).route,null);

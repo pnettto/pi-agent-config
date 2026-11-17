@@ -29,7 +29,7 @@ export function parseCommandArgs(input) {
  return args;
 }
 
-export const routes=['note','journal','task','file','notepad','report','status'];
+export const routes=['note','journal','task','file','notepad','report','check','status'];
 export function parseRoute(args) {
  const [first,...rest]=args;
  const route=({notes:'note',tasks:'task',files:'file',notepads:'notepad'})[first]??first;
