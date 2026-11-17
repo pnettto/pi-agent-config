@@ -10,8 +10,13 @@
   remains in the manager.
 - `/tool-calls`: shared browser, chrome, search, focus and navigation. The extension
   supplies tool-call data, detail content, error filtering and Markdown export.
-- `/conf`, explorer, Git changes, BTW and questionnaire: not migrated yet.
-  Centered positioning is the target for future migrations, including explorer/Git.
+- `/conf`: shared chrome, search header, dimensions and positioning; retains native
+  setting/submenu adapters. Tab changes list/detail focus.
+- Explorer and Git changes: shared centered positioning, dimensions, accent chrome,
+  title/status/help rows and selection styling. Explorer keeps its attached preview;
+  Git's diff viewer also uses the shared chrome. Domain controls and existing
+  minimum terminal widths are preserved; these layouts do not yet add search.
+- BTW and questionnaire: not migrated yet.
 - The small clock overlay is not an interactive panel and is outside this kit.
 
 Changes to shared code affect adopters after `/reload` (or restart), with no edits

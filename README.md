@@ -32,8 +32,8 @@ sessions, reports, or live settings should be added to this repo.
 |---|---|
 | `conf.ts` | `/conf`: centered, two-pane `/extensions`-style settings panel (104 columns, up to 45 rows). All native `/settings` options/submenus plus prose width, automatic retry and extension preferences. Descriptions and values stay visible on the right; `/` searches, → focuses details, Space edits, Esc returns/closes. Saves globally; `/reload` to apply (project settings may override). Leaves `/settings` unchanged. Adapter targets Pi 1.5.2. |
 | `extensions-manager/` | `/extensions` (or `ctrl+shift+x`) shows only extensions and loading rules; `/tools` shows tools, parameter descriptions and visibility switches. Both use centered two-pane panels like `/conf`, with top-right search (a separate row on narrow panels), accent section dividers, status badges, compact label/value settings and direct Space-to-toggle loading status (applied on `/reload`, no confirmation). Tab changes pane focus, not sections. Global configuration lives in `/conf`; no global Settings tab remains. |
-| `file-explorer.ts` | Integrated file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 lines, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
-| `git-changes.ts` | Source-control side panel with stage/unstage and diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
+| `file-explorer.ts` | Centered shared-style file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 lines, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
+| `git-changes.ts` | Centered shared-style source-control panel with stage/unstage and shared-style diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
 | `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
 | `commit-gate.ts` | Asks before the agent runs `git commit` |
@@ -58,8 +58,9 @@ Extensions are intended to read tokens at runtime from the keychain / CLIs. This
 
 [`extensions/shared/panel.ts`](extensions/shared/panel.ts) provides centered panel
 chrome, dimensions, search headers, common key decoding and a reusable list/detail
-browser. `/extensions`, `/tools` and `/tool-calls` adopt it; other panels will
-migrate incrementally, with centered positioning as the standard. Framework changes
+browser. `/extensions`, `/tools`, `/tool-calls` and `/conf` adopt it; explorer,
+Git changes and its diff viewer share centered positioning, dimensions and chrome
+while retaining domain controls. BTW and questionnaire remain to migrate. Framework changes
 propagate to adopters after `/reload`, not to panels that still use their own UI.
 See [the panel design contract and authoring guide](extensions/shared/PANELS.md).
 The existing `extensions/shared` resource includes these helpers automatically.

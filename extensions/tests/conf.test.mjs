@@ -17,13 +17,14 @@ agent.initTheme('dark',false);
 const strip = path => stripTypeScriptTypes(readFileSync(path,'utf8')).replace(/^import .*;\n/gm,'').replace(/export default function /g,'function ').replace(/export (function|const) /g,'$1 ');
 const preferences = vm.runInNewContext(strip(new URL('../extensions-manager/settings.ts',import.meta.url))+'\n({globalSettings,extensionSettings,getSetting,setSetting});');
 const source = strip(new URL('../conf.ts',import.meta.url));
+const panelUI = vm.runInNewContext(strip(new URL('../shared/panel.ts',import.meta.url))+'\n({PANEL,panelChrome,panelOverlay});', {...tui});
 function setup(settings = {}, appearance = 'dark') {
  const home = mkdtempSync(join(tmpdir(),'pi-conf-test-'));
  const path = join(home,'settings.json');
  writeFileSync(path,JSON.stringify({unrelated:42,extensionPreferences:{notify:{permission:false}},...settings}));
  const errors = [], commands = new Map(); let closed = false;
  const exports = vm.runInNewContext(source+'\n({createConf,applyDelta,conf});',{
-  ...agent,...preferences,...tui,join,getAgentDir:()=>home,
+  ...agent,...preferences,...tui,...panelUI,join,getAgentDir:()=>home,
   patchJson:(path,update)=>writeFileSync(path,JSON.stringify(update(JSON.parse(readFileSync(path,'utf8'))))),
  });
  const pi = {getSettings:()=>JSON.parse(readFileSync(path,'utf8')),registerCommand:(name,command)=>commands.set(name,command)};
@@ -42,6 +43,13 @@ test('real Pi loader imports conf and manager before runtime initialization',asy
  assert.ok(loaded.extensions[0].commands.has('conf'));
  assert.ok(loaded.extensions[1].commands.has('extensions'));
  assert.ok(loaded.extensions[1].commands.has('tools'));
+});
+test('configuration shares top-right search and Tab/Escape focus behavior',()=>{
+ const h=setup();
+ assert.match(h.component.render(104)[1].replace(/\x1b\[[0-9;]*m/g,''),/Configuration\s+\/ Search/);
+ h.component.handleInput('\t'); assert.match(text(h),/● Details/);
+ h.component.handleInput('\x1b'); assert.equal(h.closed,false);
+ h.component.handleInput('\x1b'); assert.equal(h.closed,true);
 });
 test('native rows, submenus and extra settings are all available',()=>{
  const h=setup();

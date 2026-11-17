@@ -1,8 +1,9 @@
 import { type ExtensionAPI, type ExtensionContext, SettingsManager, SettingsSelectorComponent, getAgentDir } from '@earendil-works/pi-coding-agent';
-import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
+import { Input, matchesKey, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { join } from 'node:path';
 import { extensionSettings, globalSettings, getSetting, setSetting } from './extensions-manager/settings';
 import { patchJson } from './extensions-manager/index';
+import { PANEL, panelChrome, panelOverlay } from './shared/panel';
 
 // Apply only changed leaves to fresh global settings, preserving project-only values
 // and unrelated concurrent edits. Object keys (including model IDs) stay literal.
@@ -93,7 +94,7 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
  };
  // Extensions-style browser; retain the native submenu factories and callbacks.
  const search = new Input();
- let selected = 0, detailsFocused = false, searching = false, detailOffset = 0;
+ let selected = 0, detailsFocused = false, searching = false, detailOffset = 0, focused = true;
  let submenu: any, status = '', detailLength = 0, viewport = 20;
  const items = () => list.items.filter((item: any) => `${item.label} ${item.description ?? ''}`.toLowerCase().includes(search.getValue().toLowerCase()));
  const current = () => items()[selected];
@@ -113,20 +114,14 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
  };
  return {
   capturesViewportInput: true,
-  get focused() { return search.focused; },
-  set focused(value: boolean) { search.focused = value && searching; },
+  get focused() { return focused; },
+  set focused(value: boolean) { focused = value; search.focused = value && searching; },
   render(width: number) {
-   const w = Math.max(4,Math.min(104,width)), inner = w-4, narrow = w<68;
-   const height = Math.min(45,Math.max(8,terminal.rows-2));
-   viewport = Math.max(1,height-7);
-   const lw = Math.min(38,Math.max(24,Math.floor(inner*.4)));
+   const chrome = panelChrome(theme, width, terminal.rows);
+   const { inner, narrow, height, fit, paint, frame } = chrome;
+   viewport = Math.max(1,height-(narrow ? 7 : 6));
+   const lw = Math.min(PANEL.listWidth,Math.max(22,Math.floor(inner*.32)));
    const rw = Math.max(1,narrow ? inner : inner-lw-3);
-   const fit = (s: string,n: number) => {
-    const text = truncateToWidth(s,Math.max(0,n));
-    return text+' '.repeat(Math.max(0,n-visibleWidth(text)));
-   };
-   const paint = (s: string, role = 'text') => theme.fg(role as any,s);
-   const frame = (s: string) => paint('│ ','accent')+fit(s,inner)+paint(' │','accent');
    const filtered = items(); selected = Math.max(0,Math.min(selected,filtered.length-1));
    const item = current();
    const details: string[] = [];
@@ -145,7 +140,7 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
    detailLength = details.length;
    detailOffset = Math.min(detailOffset,Math.max(0,details.length-viewport));
    const start = Math.max(0,Math.min(selected-Math.floor(viewport/2),filtered.length-viewport));
-   const lines = [paint(`╭${'─'.repeat(w-2)}╮`,'accent'),frame(theme.bold('Configuration')),frame(searching ? search.render(inner)[0] : paint(search.getValue() ? `Filter: ${search.getValue()}` : '/ Search settings','muted')),frame(narrow ? paint(detailsFocused ? '● Details' : '● Settings','accent') : paint(fit(detailsFocused ? 'Settings' : '● Settings',lw),detailsFocused ? 'muted' : 'accent')+paint(' │ ','accent')+paint(detailsFocused ? '● Details' : 'Details','accent'))];
+   const lines = [chrome.border(true),frame(chrome.title('Configuration',search,searching)),...(narrow ? [chrome.searchRow(search,searching)] : []),frame(narrow ? paint(detailsFocused ? '● Details' : '● Settings','accent') : paint(fit(detailsFocused ? 'Settings' : '● Settings',lw),detailsFocused ? 'muted' : 'accent')+paint(' │ ','accent')+paint(detailsFocused ? '● Details' : 'Details','accent'))];
    for (let row=0;row<viewport;row++) {
     const index = start+row, entry = filtered[index];
     const leftWidth = narrow ? inner : lw;
@@ -154,8 +149,8 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
     const right = ' '+fit(details[row+detailOffset] ?? '',Math.max(0,rw-1));
     lines.push(frame(narrow ? (detailsFocused ? right : left) : left+paint(' │ ','accent')+right));
    }
-   lines.push(frame(paint(status || `${filtered.length ? selected+1 : 0} / ${filtered.length} · saved globally · reload to apply`,'muted')),frame(paint(submenu ? '↑↓ select · Enter change · Esc back' : detailsFocused ? '↑↓ read · Enter/Space edit · ← list · Esc back' : '↑↓ select · → details · Space edit · / search · Esc close','muted')),paint(`╰${'─'.repeat(w-2)}╯`,'accent'));
-   return lines.map(line=>truncateToWidth(line,Math.max(1,width)));
+   lines.push(frame(paint(status || `${filtered.length ? selected+1 : 0} / ${filtered.length} · saved globally · reload to apply`,'muted')),frame(paint(submenu ? '↑↓ select · Enter change · Esc back' : detailsFocused ? '↑↓ read · Enter/Space edit · ← list · Esc back' : '↑↓ select · → details · Space edit · Tab focus · / search · Esc close','muted')),chrome.border(false));
+   return chrome.finish(lines);
   },
   invalidate() { selector.invalidate(); search.invalidate(); submenu?.invalidate?.(); },
   handleInput(data: string) {
@@ -166,7 +161,8 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
    }
    if (submenu) { submenu.handleInput?.(data); return; }
    if (matchesKey(data,'escape')) { if (detailsFocused) detailsFocused=false; else done(); }
-   else if (data==='/') { searching=true; search.focused=true; }
+   else if (matchesKey(data,'tab') || matchesKey(data,'shift+tab')) detailsFocused=!detailsFocused;
+   else if (data==='/') { searching=true; search.focused=focused; }
    else if (matchesKey(data,'backspace')) { search.setValue(''); selected=0; detailOffset=0; }
    else if (matchesKey(data,'up') || data==='k') {
     if (detailsFocused) detailOffset=Math.max(0,detailOffset-1);
@@ -193,7 +189,7 @@ export default function conf(pi: ExtensionAPI) {
     const handleInput = component.handleInput;
     component.handleInput = data => { handleInput(data); tui.requestRender(); };
     return component;
-   }, { overlay: true, overlayOptions: { anchor: 'center', width: 104, maxHeight: '100%', margin: 1 } });
+   }, panelOverlay());
   },
  });
 }

@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { PANEL, panelChrome, panelOverlay } from "./shared/panel";
 
 // shared with file-explorer.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -26,7 +27,7 @@ function saveShowHidden(v: boolean) {
 }
 
 /**
- * VS Code–style "Source Control" panel docked on the right side of the TUI.
+ * Centered "Source Control" panel using shared panel chrome.
  * Same feel as file-explorer.ts (only one of the two panels is open at a time).
  *
  *   ctrl+g              toggle the panel (open + focus / close)
@@ -54,7 +55,6 @@ function saveShowHidden(v: boolean) {
 
 const PANEL_ID = "git-changes";
 const PANEL_EVENT = "side-panel:open"; // shared with file-explorer.ts
-const PANEL_WIDTH = 40;
 const MIN_TERM_WIDTH = 90;
 const REFRESH_MS = 4000;
 const MAX_DIFF_LINES = 20000;
@@ -387,20 +387,14 @@ export default function gitChanges(pi: ExtensionAPI) {
 				return {
 					render(width: number): string[] {
 						const th = theme;
-						const w = Math.max(20, width);
-						const inner = w - 2;
-						const H = Math.max(6, Math.floor((tui.terminal?.rows ?? 30) * 0.9));
-						viewH = H - 2;
+						const chrome = panelChrome(th, width, tui.terminal?.rows ?? 30);
+						const { inner } = chrome;
+						viewH = Math.max(1, chrome.height - 5);
 						top = Math.max(0, Math.min(top, Math.max(0, lines.length - viewH)));
 						const label =
 							current.group === "staged" ? "Staged" : current.group === "merge" ? "Merge conflict" : current.code === "U" ? "Untracked" : "Working tree";
 						const title = ` ${current.orig ? `${current.orig} → ` : ""}${current.path} · ${label} `;
-						const border = (s: string) => th.fg("borderAccent", s);
-						const out: string[] = [
-							border("╭") +
-								th.fg("accent", truncateToWidth(title, inner)) +
-								border("─".repeat(Math.max(0, inner - visibleWidth(truncateToWidth(title, inner)))) + "╮"),
-						];
+						const out: string[] = [chrome.border(true), chrome.frame(th.bold(title))];
 						const hasGutter = lines.some((l) => l.old !== undefined || l.nw !== undefined);
 						for (let i = 0; i < viewH; i++) {
 							const l = lines[top + i];
@@ -414,15 +408,14 @@ export default function gitChanges(pi: ExtensionAPI) {
 								else if (l.kind === "hunk") s = th.fg("accent", l.text);
 								else s = th.fg("dim", l.text);
 							}
-							out.push(border("│") + truncateToWidth(s, inner, "…", true) + border("│"));
+							out.push(chrome.frame(s));
 						}
 						const files = fileEntries();
 						const fi = files.findIndex((f) => keyOf(f) === keyOf(current));
 						const hint = " ↑↓ scroll · [ ] hunk · ←→ file · esc ";
 						const pos = ` file ${fi + 1}/${files.length} · ${Math.min(lines.length, top + 1)}-${Math.min(lines.length, top + viewH)}/${lines.length} `;
-						const fill = Math.max(0, inner - visibleWidth(hint) - visibleWidth(pos));
-						out.push(border("╰") + th.fg("dim", hint) + border("─".repeat(fill)) + th.fg("dim", pos) + border("╯"));
-						return out.map((x) => truncateToWidth(x, w));
+						out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
+						return chrome.finish(out);
 					},
 					handleInput(data: string) {
 						if (matchesKey(data, "escape") || data === "q") return done();
@@ -460,13 +453,13 @@ export default function gitChanges(pi: ExtensionAPI) {
 					},
 				};
 			},
-			{ overlay: true, overlayOptions: { anchor: "center", width: "92%", maxHeight: "90%" } },
+			panelOverlay(),
 		);
 	};
 
 	// ---------- panel lifecycle ----------
 
-	const panelHeight = () => Math.max(8, (tuiRef?.terminal?.rows ?? 30) - 8);
+	const panelHeight = () => Math.max(1, Math.min(PANEL.maxRows, (tuiRef?.terminal?.rows ?? 30) - 2) - 5);
 
 	const focusPanel = () => {
 		if (!handle) return;
@@ -510,7 +503,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (focus) focusPanel();
 			return;
 		}
-		if (!ctx.hasUI) return;
+		if (ctx.mode !== "tui") return;
 		cwd = ctx.cwd ?? process.cwd();
 		pi.events.emit(PANEL_EVENT, PANEL_ID); // close the file explorer if it's open
 
@@ -541,12 +534,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 				return panelComp;
 			},
 			{
-				overlay: true,
+				...panelOverlay(),
 				overlayOptions: () => ({
-					anchor: "top-right",
-					width: PANEL_WIDTH,
-					maxHeight: panelHeight() + 2,
-					margin: { top: 0, right: 0 },
+					...panelOverlay().overlayOptions,
+					maxHeight: panelHeight() + 5,
 					nonCapturing: true,
 					visible: (w: number) => w >= MIN_TERM_WIDTH,
 				}),
@@ -641,7 +632,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		}
 		if (ev.button !== "left") return { handled: true };
 		if (ev.type !== "click") return { handled: true, render: false };
-		const idx = ev.y >= 1 && ev.y <= h ? scroll + ev.y - 1 : -1;
+		const idx = ev.y >= 2 && ev.y < h + 2 ? scroll + ev.y - 2 : -1;
 		const row = rows()[idx];
 		if (!row) return { handled: true };
 		selected = idx;
@@ -655,8 +646,8 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const render = (width: number): string[] => {
 		const th = themeRef;
-		const w = Math.max(10, width);
-		const inner = w - 2;
+		const chrome = panelChrome(th, width, tuiRef?.terminal?.rows ?? 30);
+		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
 		const list = rows();
 		const refs = referenced();
@@ -668,12 +659,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 		}
 		if (scroll > Math.max(0, list.length - h)) scroll = Math.max(0, list.length - h);
 
-		const border = (s: string) => th.fg(focused ? "borderAccent" : "border", s);
 		const fit = (s: string) => truncateToWidth(s, inner, "…", true);
 
-		const title = ` SOURCE CONTROL${branch ? `: ${branch}` : ""} `;
-		const t = truncateToWidth(title, inner);
-		const out: string[] = [border("╭") + th.fg("accent", t) + border("─".repeat(Math.max(0, inner - visibleWidth(t))) + "╮")];
+		const title = `Source control${branch ? ` · ${branch}` : ""}`;
+		const out: string[] = [chrome.border(true), chrome.frame(th.bold(title))];
 
 		const body: string[] = [];
 		if (!loaded) body.push(fit(th.fg("dim", " Loading…")));
@@ -685,7 +674,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		} else if (!list.length) body.push(fit(th.fg("dim", " No changes — working tree clean")));
 
 		if (body.length) {
-			for (let i = 0; i < h; i++) out.push(border("│") + (body[i] ?? fit("")) + border("│"));
+			for (let i = 0; i < h; i++) out.push(chrome.frame(body[i] ?? ""));
 		} else {
 			for (let i = 0; i < h; i++) {
 				const r = list[scroll + i];
@@ -713,17 +702,16 @@ export default function gitChanges(pi: ExtensionAPI) {
 					const styledName = isSel && !focused ? th.underline(nameT) : nameT;
 					line = fit(` ${lead}${th.fg(color, styledName)}${th.fg("dim", dirT)}${pad} ${th.fg(color, e.code)} `);
 				}
-				if (isSel && focused && r) line = th.bg("selectedBg", line);
-				out.push(border("│") + line + border("│"));
+				if (isSel && focused && r) line = chrome.paint(line, "text", true);
+				out.push(chrome.frame(line));
 			}
 		}
 
 		const hint = focused ? " ⏎ diff · s/u stage · esc ^G " : " ^G close · /changes ";
 		const staged = entries.filter((e) => e.group === "staged").length;
 		const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
-		const fill = Math.max(0, inner - visibleWidth(hint) - visibleWidth(pos));
-		out.push(border("╰") + th.fg("dim", hint) + border("─".repeat(fill)) + th.fg("dim", pos) + border("╯"));
-		return out.map((l) => truncateToWidth(l, w));
+		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
+		return chrome.finish(out);
 	};
 
 	// ---------- registration ----------

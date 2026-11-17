@@ -4,6 +4,7 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { PANEL, panelChrome, panelOverlay } from "./shared/panel";
 
 // shared with git-changes.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -26,7 +27,7 @@ function saveShowHidden(v: boolean) {
 }
 
 /**
- * VS Code–style file explorer docked on the right side of the TUI.
+ * Centered file explorer and preview using shared panel chrome.
  *
  *   ctrl+f              toggle the panel (open + focus / close)
  *   (ctrl+f cursor-right is moved to the → key only in ~/.pi/agent/keybindings.json)
@@ -230,7 +231,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		refreshTimer.unref();
 	};
 
-	const panelHeight = () => Math.max(8, (tuiRef?.terminal?.rows ?? 30) - 8);
+	const panelHeight = () => Math.max(1, Math.min(PANEL.maxRows, (tuiRef?.terminal?.rows ?? 30) - 2) - 5);
 
 	const revealPath = (abs: string) => {
 		let dir = path.dirname(abs);
@@ -326,7 +327,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	// ---------- mouse ----------
 
 	const handleMouse = (ev: any) => {
-		// Row 0 is the top border, rows 1..h are tree rows, last row is the bottom border.
+		// Border and title occupy rows 0..1; tree content starts at row 2.
 		const h = panelHeight();
 		if ((ev.x ?? renderedPreviewWidth) < renderedPreviewWidth) {
 			if (ev.type === "wheel") { previewOffset += ev.wheelDelta ?? 0; clampPreview(); }
@@ -343,7 +344,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		if (ev.button !== "left") return { handled: true };
 		// Must handle "press" so the TUI follows up with a "click" (and skips text selection).
 		if (ev.type !== "click") return { handled: true, render: false };
-		const idx = ev.y >= 1 && ev.y <= h ? scroll + ev.y - 1 : -1;
+		const idx = ev.y >= 2 && ev.y < h + 2 ? scroll + ev.y - 2 : -1;
 		const row = rows()[idx];
 		if (!row) return { handled: true };
 		selected = idx;
@@ -386,7 +387,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			if (focus) focusPanel();
 			return;
 		}
-		if (!ctx.hasUI) return;
+		if (ctx.mode !== "tui") return;
 		root = ctx.cwd ?? process.cwd();
 		pi.events.emit("side-panel:open", "file-explorer"); // close the git changes panel if open
 
@@ -419,12 +420,10 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				return panelComp;
 			},
 			{
-				overlay: true,
+				...panelOverlay(),
 				overlayOptions: () => ({
-					anchor: "top-right",
-					width: "85%",
-					maxHeight: panelHeight() + 2,
-					margin: { top: 0, right: 0 },
+					...panelOverlay().overlayOptions,
+					maxHeight: panelHeight() + 5,
 					nonCapturing: true,
 					visible: (w: number) => w >= MIN_TERM_WIDTH,
 				}),
@@ -529,10 +528,11 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const render = (width: number): string[] => {
 		syncPreview();
 		const th = themeRef;
-		const totalWidth = Math.max(1, width);
+		const totalWidth = Math.max(1, Math.min(PANEL.width, width));
 		const w = Math.min(PANEL_WIDTH, totalWidth);
 		renderedPreviewWidth = Math.max(0, totalWidth - w);
-		const inner = Math.max(1, w - 2);
+		const chrome = panelChrome(th, w, tuiRef?.terminal?.rows ?? 30);
+		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
 		const list = rows();
 		const refs = referenced();
@@ -543,12 +543,10 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		}
 		if (scroll > Math.max(0, list.length - h)) scroll = Math.max(0, list.length - h);
 
-		const border = (s: string) => th.fg(focused ? "borderAccent" : "border", s);
 		const fit = (s: string) => truncateToWidth(s, inner, "…", true);
 
-		const title = ` EXPLORER: ${path.basename(root) || root} `;
-		const topFill = Math.max(0, inner - visibleWidth(title));
-		const out: string[] = [border("╭") + th.fg("accent", truncateToWidth(title, inner)) + border("─".repeat(topFill) + "╮")];
+		const title = `Explorer · ${path.basename(root) || root}`;
+		const out: string[] = [chrome.border(true), chrome.frame(th.bold(title))];
 
 		for (let i = 0; i < h; i++) {
 			const r = list[scroll + i];
@@ -574,38 +572,37 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				const isSel = scroll + i === selected;
 				const styledName = isSel && !focused ? th.underline(label) : label;
 				line = fit(` ${indent}${th.fg(isRef ? "accent" : "dim", icon)}${th.fg(color, styledName)}${pad}${mark ? " " + th.fg(color, mark) : ""}`);
-				if (isSel && focused) line = th.bg("selectedBg", line);
+				if (isSel && focused) line = chrome.paint(line, "text", true);
 			} else if (i === 0) {
 				line = fit(th.fg("dim", " (empty)"));
 			} else line = fit("");
-			out.push(border("│") + line + border("│"));
+			out.push(chrome.frame(line));
 		}
 
 		const hint = focused ? " ↑↓ browse · ← read · ⏎ @ " : " ^F close · /explorer ";
 		const pos = list.length ? ` ${selected + 1}/${list.length} ` : "";
-		const fill = Math.max(0, inner - visibleWidth(hint) - visibleWidth(pos));
-		out.push(border("╰") + th.fg("dim", hint) + border("─".repeat(fill)) + th.fg("dim", pos) + border("╯"));
-		if (renderedPreviewWidth < 4) return out.map((l) => truncateToWidth(l, totalWidth));
+		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
+		if (renderedPreviewWidth < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30).finish(out);
 		const pw = renderedPreviewWidth;
-		const contentWidth = Math.max(1, pw - 4);
+		const previewChrome = panelChrome(th, pw, tuiRef?.terminal?.rows ?? 30);
+		const contentWidth = Math.max(1, previewChrome.inner);
 		if (previewWidth !== contentWidth) {
 			previewLines = previewText.split("\n").flatMap(line => line ? wrapTextWithAnsi(line, contentWidth) : [""]);
 			previewWidth = contentWidth;
 		}
 		clampPreview();
-		const pb = (s: string) => th.fg(viewerFocused && handle?.isFocused() ? "borderAccent" : "border", s);
-		const frame = (s: string) => pb("│ ") + truncateToWidth(s, contentWidth, "…", true) + pb(" │");
+		const frame = previewChrome.frame;
 		const row = list[selected];
 		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
 		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · → browser" : "← focus preview";
 		const position = previewReadable ? ` · ${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
 		const preview = [
-			pb("╭") + th.fg("accent", previewTitle) + pb("─".repeat(Math.max(0, pw - 2 - visibleWidth(previewTitle))) + "╮"),
+			previewChrome.border(true), frame(th.bold(previewTitle)),
 			...Array.from({ length: h }, (_, i) => frame(previewLines[previewOffset + i] ?? "")),
-			pb("╰") + truncateToWidth(th.fg("dim", ` ${hintText}${position} `), pw - 2, "…", true) + pb("╯"),
+			frame(th.fg("muted", position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
 		];
-		return out.map((line, i) => truncateToWidth(preview[i]! + truncateToWidth(line, w, "…", true), totalWidth));
+		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30).finish(out.map((line, i) => preview[i]! + truncateToWidth(line, w, "…", true)));
 	};
 
 	// ---------- registration ----------

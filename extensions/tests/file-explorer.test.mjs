@@ -15,23 +15,26 @@ const gitSource = stripTypeScriptTypes(fs.readFileSync(new URL("../git-changes.t
 	.replace(/^import .*;\n/gm, "")
 	.replace("export default function gitChanges", "function gitChanges");
 
+const panelSource = stripTypeScriptTypes(fs.readFileSync(new URL('../shared/panel.ts', import.meta.url), 'utf8'))
+ .replace(/^import .*;\n/gm, '').replace(/export (const|function) /g, '$1 ');
 function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-explorer-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	fs.mkdirSync(path.join(root, "folder"));
 	fs.writeFileSync(path.join(root, "b.txt"), "b");
 	const handlers = new Map(), commands = new Map(), timers = new Set(), calls = [], reads = [];
-	let component, reader, hidden = false, focused = false, renders = 0, editorText = "", closed = 0, restoredTarget;
+	let component, reader, panelOptions, hidden = false, focused = false, renders = 0, editorText = "", closed = 0, restoredTarget;
 	const editor = {};
 	const notices = [];
 	const tui = { terminal: { rows: 30, columns: 120 }, requestRender: () => renders++, getFocusedComponent: () => editor };
-	const theme = { fg: (_c, s) => s, bg: (_c, s) => s, underline: (s) => `<selected>${s}</selected>` };
+	const theme = { fg: (_c, s) => s, bg: (_c, s) => s, bold: s => s, style: s => s, underline: (s) => `<selected>${s}</selected>` };
 	const ctx = { cwd: root, hasUI: true, mode: "tui", ui: {
 		custom(factory, options) {
 			if (!options.onHandle) {
 				reader = factory(tui, theme, {}, () => { reader?.dispose(); reader = undefined; });
 				return Promise.resolve();
 			}
+			panelOptions = options;
 			component = factory(tui, theme, {}, () => { closed++; component.dispose(); });
 			options.onHandle({ isHidden: () => hidden, setHidden: (v) => hidden = v,
 				isFocused: () => focused, focus: () => focused = true, unfocus: (options) => { focused = false; restoredTarget = options?.target; } });
@@ -47,7 +50,7 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 		registerCommand: (name, command) => commands.set(name, command),
 		registerShortcut() {}, events: { on() {}, emit() {} },
 	};
-	const factory = vm.runInNewContext(gitPanel ? gitSource + "\ngitChanges;" : source + "\nfileExplorer;", {
+	const factory = vm.runInNewContext(panelSource + '\n' + (gitPanel ? gitSource + "\ngitChanges;" : source + "\nfileExplorer;"), {
 		fs: { ...fs, readdirSync: (...args) => { reads.push(args[0]); return fs.readdirSync(...args); } },
 		os, path, process, AbortController,
 		matchesKey: (data, key) => data === key,
@@ -65,7 +68,7 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 		calls.at(-1).callback(null, root + "\n");
 		calls.at(-1).callback(null, out);
 	};
-	return { root, handlers, commands, timers, calls, reads, open, tick, finishGit, tui,
+	return { root, handlers, commands, timers, calls, reads, open, tick, finishGit, tui, get options() { return panelOptions; },
 		component: () => component, reader: () => reader, notices, editorText: () => editorText,
 		render: () => component.render(200).join("\n"),
 		hide: (v) => hidden = v, blur: () => focused = false, renders: () => renders,
@@ -77,6 +80,14 @@ for (const gitPanel of [false, true]) {
 		const h = setup(t, {}, {}, gitPanel);
 		await h.open();
 		assert.equal(h.timers.size, 1);
+		assert.equal(h.options.overlayOptions().anchor, 'center');
+		assert.equal(h.options.overlayOptions().width, 104);
+		for (const rows of [12,30,80]) {
+			h.tui.terminal.rows = rows;
+			const rendered = h.component().render(160);
+			assert.ok(rendered.length <= Math.min(45, rows - 2));
+			assert.ok(rendered.every(line => line.length <= 104));
+		}
 		h.component().handleInput("escape");
 		assert.equal(h.closed(), 1);
 		assert.equal(h.timers.size, 0);
@@ -157,26 +168,26 @@ test("attached preview follows selection; left scrolls and right restores browse
 	component.handleInput("left");
 	assert.match(h.render(), /READER/);
 	component.handleInput("down");
-	assert.match(h.render(), /2–23\/1000/);
+	assert.match(h.render(), /2–24\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /7–28\/1000/);
+	assert.match(h.render(), /7–29\/1000/);
 	component.handleInput("shift+up");
-	assert.match(h.render(), /2–23\/1000/);
+	assert.match(h.render(), /2–24\/1000/);
 	component.handleInput("pageDown");
-	assert.match(h.render(), /24–45\/1000/);
+	assert.match(h.render(), /25–47\/1000/);
 	component.handleInput("pageUp");
 	component.handleInput("end");
-	assert.match(h.render(), /979–1000\/1000/);
+	assert.match(h.render(), /978–1000\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /979–1000\/1000/);
+	assert.match(h.render(), /978–1000\/1000/);
 	component.handleInput("right");
 	assert.match(h.render(), /PREVIEW/);
-	assert.match(h.render(), /979–1000\/1000/); // focus change preserves offset
+	assert.match(h.render(), /978–1000\/1000/); // focus change preserves offset
 	component.handleInput("return");
 	assert.equal(h.editorText(), "@b.txt ");
 	component.handleInput("down");
 	assert.match(h.render(), /another preview/);
-	assert.doesNotMatch(h.render(), /line 979/);
+	assert.doesNotMatch(h.render(), /line 978/);
 	component.handleInput("left");
 	component.handleInput("escape");
 	assert.equal(h.closed(), 0);
@@ -218,15 +229,15 @@ test("mouse selects files without another overlay, preview wheel is independent,
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, (_, i) => `mouse line ${i + 1}`).join("\n"));
 	await h.open();
 	h.render();
-	h.component().handleMouse({type: "click", button: "left", x: 180, y: 2});
+	h.component().handleMouse({type: "click", button: "left", x: 90, y: 3});
 	assert.match(h.render(), /mouse line 1/);
 	assert.equal(h.reader(), undefined);
 	h.component().handleMouse({type: "wheel", x: 2, wheelDelta: 3});
-	assert.match(h.render(), /4–25\/100/);
+	assert.match(h.render(), /4–26\/100/);
 	h.component().handleInput("left");
 	h.component().handleInput("end");
 	h.tui.terminal.rows = 15;
-	assert.match(h.render(), /79–86\/100/);
+	assert.match(h.render(), /78–85\/100/);
 	h.component().handleInput("end");
 	assert.match(h.render(), /93–100\/100/);
 	await h.handlers.get("session_shutdown")();
