@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {bounds,yesterday,claim,readState,saveState} from '../shared/report-state.mjs';
 import {collect} from '../report/core.mjs';
-import {publish,checkReport,formatReportCheck} from './core.mjs';
+import {publish,checkReport,formatReportCheck,diagnosticStage,reportCheckFailure} from './core.mjs';
 
 test('yesterday respects local calendar/month boundaries',()=>{
  assert.equal(yesterday(new Date(2026,10,1,1)),'2026-10-31');
@@ -77,10 +77,46 @@ test('report check rejects invalid responses and authentication errors',async()=
  const original=globalThis.fetch;
  try{
   globalThis.fetch=async()=>new Response('{}');
-  await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/Invalid Hawk notes index/);
+  await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/notes index lookup: unexpected response format/);
   globalThis.fetch=async()=>new Response('',{status:401});
   await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/HTTP 401/);
  }finally{globalThis.fetch=original;}
+});
+test('diagnostic stages expose safe reasons but never raw error details',async()=>{
+ const sensitive='fake-sensitive-payload';
+ const cases=[
+  ['date validation',new Error(sensitive),'use today, yesterday'],
+  ['Keychain credential lookup',Object.assign(new Error(sensitive),{code:44,stdout:sensitive,stderr:sensitive}),'Keychain command exited with code 44'],
+  ['Hawk login',Object.assign(new Error(sensitive),{httpStatus:401}),'HTTP 401'],
+  ['notes index lookup',new TypeError(sensitive,{cause:{code:'ENOTFOUND',message:sensitive}}),'ENOTFOUND'],
+  ['report note lookup',Object.assign(new Error(sensitive),{name:'AbortError'}),'operation cancelled'],
+  ['Hawk login',Object.assign(new Error(sensitive),{name:'TimeoutError'}),'operation timed out'],
+  ['local publication state',new SyntaxError(sensitive),'not valid JSON'],
+  ['Keychain credential lookup',Object.assign(new Error(sensitive),{code:sensitive}),'details withheld'],
+ ];
+ for(const [stage,error,reason] of cases){
+  let failure;
+  try{await diagnosticStage(stage,async()=>{throw error;});assert.fail('expected diagnostic failure');}
+  catch(e){failure=reportCheckFailure(e);}
+  assert.equal(failure.stage,stage);assert.ok(failure.message.includes(reason));
+  assert.ok(!JSON.stringify(failure).includes(sensitive));assert.match(failure.message,/No report was uploaded/);
+ }
+ assert.equal(await diagnosticStage('Hawk login',async()=>42),42);
+ assert.ok(!JSON.stringify(reportCheckFailure(new Error(sensitive))).includes(sensitive));
+});
+test('note lookup errors retain the exact stage and never include response bodies',async()=>{
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async url=>url.pathname==='/api/notes/index'?new Response('[]'):new Response('private response',{status:403});
+  await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/report note lookup: HTTP 403/);
+  globalThis.fetch=async url=>url.pathname==='/api/notes/index'?new Response('[]'):new Response('private response');
+  await assert.rejects(checkReport('https://example.test','token','2026-11-16'),/report note lookup: response or local state was not valid JSON/);
+ }finally{globalThis.fetch=original;}
+});
+test('nested diagnostic stages retain the original failure stage',async()=>{
+ await assert.rejects(diagnosticStage('Hawk login',()=>diagnosticStage('Keychain credential lookup',async()=>{
+  throw Object.assign(new Error('private command output'),{code:44});
+ })),error=>reportCheckFailure(error).stage==='Keychain credential lookup');
 });
 test('API failures reject rather than report success',async()=>{
  const original=globalThis.fetch;globalThis.fetch=async()=>new Response('',{status:401});

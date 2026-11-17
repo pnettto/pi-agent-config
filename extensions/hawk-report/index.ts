@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { claim, dayKey, readState, saveState, yesterday } from '../shared/report-state.mjs';
-import { publish, request, checkReport, formatReportCheck } from './core.mjs';
+import { publish, request, checkReport, formatReportCheck, diagnosticStage, reportCheckFailure } from './core.mjs';
 import {parseCommandArgs,parseRoute,resolveDate} from './posting.mjs';
 import {sendHawk} from './manual.mjs';
 
@@ -17,10 +17,14 @@ const help='/hawk note|journal|task|file|notepad|report|check|status [text/path]
 export default function(pi:ExtensionAPI){
  let running=false,stopped=false,lastAttempt=0;
  let controller:AbortController|undefined,pending:Promise<any>|undefined;
- const login=async(signal:AbortSignal)=>{
-  const credential=await exec('/usr/bin/security',['find-generic-password','-a',userInfo().username,'-s','pi-hawk-password','-w'],{timeout:30000,signal});
-  const auth=await request(base,'/api/login',undefined,{password:credential.stdout.replace(/\n$/,'')},signal);
-  if(!auth?.token)throw new Error('No Hawk token');return auth.token;
+ const login=async(signal:AbortSignal,diagnostics=false)=>{
+  const step=diagnostics?diagnosticStage:async(_stage:string,fn:()=>Promise<any>)=>fn();
+  const credential=await step('Keychain credential lookup',()=>exec('/usr/bin/security',['find-generic-password','-a',userInfo().username,'-s','pi-hawk-password','-w'],{timeout:30000,signal}));
+  return step('Hawk login',async()=>{
+   const auth=await request(base,'/api/login',undefined,{password:credential.stdout.replace(/\n$/,'')},signal);
+   if(typeof auth?.token!=='string'||!auth.token)throw Object.assign(new Error('No Hawk token'),{code:'HAWK_INVALID_RESPONSE'});
+   return auth.token;
+  });
  };
  const postReport=async(ctx:ExtensionContext,day:string,signal:AbortSignal,force=false)=>{
   const snapshot=day===dayKey(new Date()),key=day+(snapshot?'-snapshot':'');
@@ -48,11 +52,14 @@ export default function(pi:ExtensionAPI){
   return pending;
  };
  const check=(ctx:ExtensionContext,input:any,external?:AbortSignal)=>work(ctx,async signal=>{
-  const day=resolveDate(input.date||input.text||'today');
-  if(day>dayKey(new Date()))throw new Error('Cannot check a future report');
+  const day=await diagnosticStage('date validation',async()=>{
+   const day=resolveDate(input.date||input.text||'today');
+   if(day>dayKey(new Date()))throw new Error('Cannot check a future report');
+   return day;
+  });
   ctx.ui.setStatus('hawk-report',`Hawk: checking ${day}`);
-  const states=await Promise.all([readState(stateDir,day),readState(stateDir,day+'-snapshot')]);
-  const token=await login(signal);
+  const states=await diagnosticStage('local publication state',()=>Promise.all([readState(stateDir,day),readState(stateDir,day+'-snapshot')]));
+  const token=await login(signal,true);
   return checkReport(base,token,day,signal,undefined,states.map(s=>s?.id).filter((id:any)=>typeof id==='string'));
  },external);
  const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
@@ -81,7 +88,11 @@ export default function(pi:ExtensionAPI){
    try{
     const result=params.action==='status'?await status():params.action==='check'?await check(ctx,params,signal):await manual(ctx,params,signal,text=>onUpdate?.({content:[{type:'text',text}],details:{status:'running'}}));
     return {content:[{type:'text',text:JSON.stringify(result)}],details:result};
-   }catch{
+   }catch(error){
+    if(params.action==='check'){
+     const failure=reportCheckFailure(error);
+     return {isError:true,content:[{type:'text',text:failure.message}],details:failure};
+    }
     return {isError:true,content:[{type:'text',text:'Hawk operation failed or was aborted. No automatic retry was made. Check approval, input, Keychain and network; do not assume an interrupted upload was unsaved.'}],details:{status:'failed'}};
    }
   },
@@ -97,7 +108,7 @@ export default function(pi:ExtensionAPI){
    if(input.route==='check'){
     if(guided){input.date=await ctx.ui.select('Check report for which day?',['today','yesterday']);if(!input.date)return;}
     try{const result=await check(ctx,input);if(result.status==='busy')announce(ctx,result);else pi.sendMessage({customType:'hawk-report-check',content:formatReportCheck(result),display:true});}
-    catch{ctx.ui.notify('Hawk report check failed; check date, Keychain or network. No report was uploaded.','warning');}
+    catch(error){ctx.ui.notify(reportCheckFailure(error).message,'warning');}
     return;
    }
    if(running){ctx.ui.notify('Hawk publisher is busy.','info');return;}

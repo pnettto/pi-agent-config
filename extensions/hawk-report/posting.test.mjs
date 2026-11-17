@@ -48,9 +48,12 @@ test('/hawk opens its guide and rejects malformed input without authentication o
  assert.equal(selections,1);
  // Validation and cancelled guided checks must never reach Keychain/network.
  await handler('check not-a-date',ctx);
- assert.match(notices.at(-1)[0],/check failed/);
+ assert.match(notices.at(-1)[0],/check failed at date validation/);
  const result=await tools.get('hawk').execute('test',{action:'check',date:'not-a-date'},undefined,undefined,ctx);
  assert.equal(result.isError,true);
+ assert.equal(result.details.stage,'date validation');
+ assert.match(result.content[0].text,/No report was uploaded/);
+ assert.ok(!result.content[0].text.includes('not-a-date'));
  ctx.ui.select=async(title,options)=>title.includes('What would')?'Check report on Hawk (read-only)':undefined;
  await handler('',ctx);
  assert.equal(notices.length,4);
