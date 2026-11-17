@@ -3,7 +3,7 @@ import { getAgentDir } from '@earendil-works/pi-coding-agent';
 import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { existsSync, readdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { globalSettings, extensionSettings, getSetting, setSetting, type Setting } from './settings';
+import { extensionSettings, getSetting, setSetting, type Setting } from './settings';
 
 type Prefs = { compact: boolean; rememberTools: boolean; disabledTools: string[] };
 type Item = { id: string; name: string; description: string; path?: string; tool?: ToolInfo; commands?: ReturnType<ExtensionAPI['getCommands']>; observed?: boolean; setting?: Setting };
@@ -72,17 +72,29 @@ export default function extensionsManager(pi: ExtensionAPI) {
  } catch { /* Missing or invalid preferences: use defaults. */ }
  let open = false;
  const save = () => patchJson(configPath, () => prefs);
+ const loadPreferences = () => {
+  const configured = pi.getSettings().extensionPreferences?.['extensions-manager'];
+  if (typeof configured?.compact === 'boolean') prefs.compact = configured.compact;
+  if (typeof configured?.rememberTools === 'boolean') prefs.rememberTools = configured.rememberTools;
+  return configured;
+ };
  const restore = () => {
   if (prefs.rememberTools) pi.setActiveTools(pi.getActiveTools().filter(name => !prefs.disabledTools.includes(name)));
  };
- pi.on('session_start', restore);
+ // Runtime APIs are unavailable during factory execution.
+ pi.on('session_start', (_event, ctx) => {
+  const configured = loadPreferences();
+  restore();
+  if (typeof configured?.expanded === 'boolean') ctx.ui.setToolsExpanded(configured.expanded);
+ });
  pi.on('before_agent_start', restore);
 
- async function show(ctx: ExtensionContext) {
+ async function show(ctx: ExtensionContext, tab: number = 0) {
   if (ctx.mode !== 'tui') { ctx.ui.notify('Extensions requires interactive mode.', 'info'); return; }
   if (open) return;
   open = true;
   try {
+   loadPreferences();
    const tools = pi.getAllTools();
    const commands = pi.getCommands().filter(c => c.source === 'extension');
    const paths = new Set(discover(join(agentDir, 'extensions')));
@@ -101,7 +113,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
    }).sort((a,b) => Number(a.path?.startsWith('builtin:')) - Number(b.path?.startsWith('builtin:')) || a.name.localeCompare(b.name));
    const exclusions = new Set<string>((pi.getSettings().extensions ?? []).filter((p: string) => p.startsWith('-')).map((p: string) => p.slice(1)));
    await ctx.ui.custom<void>((tui, theme, kb, done) => {
-    let tab = 0, selected = 0, detailOffset = 0, searching = false, detailsFocused = false, focused = true;
+    let selected = 0, detailOffset = 0, searching = false, detailsFocused = false, focused = true;
     let message = '', settingsFocused = false, selectedSetting = 0, technical = false;
     let detailCursor = 0, detailLength = 1, settingsEntry = -1;
     const effective: any = pi.getSettings();
@@ -114,18 +126,11 @@ export default function extensionsManager(pi: ExtensionAPI) {
      message = 'Saved · reload to apply';
     };
     const search = new Input();
-    const tabs = ['Extensions', 'Tools', 'Settings'];
-    const settings: Item[] = [
-     { id: 'compact', name: 'List density', description: 'Compact shows one row per item. Spacious adds a blank row. Saved globally.' },
-     { id: 'rememberTools', name: 'Remember tool switches', description: 'Keep tools switched off here disabled on future turns and restarts. Otherwise, switches affect only the current runtime. This controls model visibility, not security permissions.' },
-     { id: 'expanded', name: 'Tool output', description: 'Expand or collapse tool results in the current session.' },
-     ...globalSettings.map(setting => ({id:setting.key,name:setting.name,description:setting.description,setting})),
-    ];
-    const list = (): Item[] => (tab === 0 ? extensions : tab === 1 ? tools.map(tool => ({ id: tool.name, name: tool.name, description: tool.description, tool })) : settings)
+    const panelTitle = tab === 0 ? 'Extensions' : 'Tools';
+    const list = (): Item[] => (tab === 0 ? extensions : tools.map(tool => ({ id: tool.name, name: tool.name, description: tool.description, tool })))
      .filter(item => `${item.name} ${item.description}`.toLowerCase().includes(search.getValue().toLowerCase()));
     const refresh = () => tui.requestRender();
     const disabled = (item: Item) => item.path ? exclusions.has(item.path) : item.tool ? !pi.getActiveTools().includes(item.id) : false;
-    const value = (item: Item) => item.setting ? displayValue(currentSetting(item.setting)) : item.id === 'expanded' ? (ctx.ui.getToolsExpanded() ? 'expanded' : 'collapsed') : item.id === 'compact' ? (prefs.compact ? 'compact' : 'spacious') : prefs.rememberTools ? 'on' : 'off';
     const toggle = async () => {
      const item = list()[selected]; if (!item) return;
      if (tab === 0) {
@@ -144,20 +149,6 @@ export default function extensionsManager(pi: ExtensionAPI) {
       prefs.disabledTools = off ? [...new Set([...prefs.disabledTools, item.id])] : prefs.disabledTools.filter(n => n !== item.id);
       save();
       message = `${item.name}: ${off ? 'off' : 'on'}. ${prefs.rememberTools ? 'Saved for future sessions.' : 'Current runtime only.'}`;
-     } else {
-      if (item.setting) {
-       const s = item.setting;
-       const index = s.values.indexOf(currentSetting(s));
-       const next = s.values[(index+1)%s.values.length];
-       patchJson(settingsPath,data=>setSetting(data,s.key,next));
-       setSetting(effective,s.key,next);
-       message = 'Saved globally. Run /reload to apply. Project settings may override this value.';
-       return;
-      }
-      if (item.id === 'expanded') ctx.ui.setToolsExpanded(!ctx.ui.getToolsExpanded());
-      else if (item.id === 'compact') prefs.compact = !prefs.compact;
-      else prefs.rememberTools = !prefs.rememberTools;
-      save(); message = 'Settings saved.';
      }
     };
     let busy = false;
@@ -177,8 +168,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
       if (kb.matches(data, 'tui.select.cancel') && detailsFocused) { detailsFocused = false; refresh(); return; }
       if (kb.matches(data, 'tui.select.cancel') || matchesKey(data, 'ctrl+shift+x')) { done(); return; }
       if (matchesKey(data, 'tab') || matchesKey(data, 'shift+tab')) {
-       tab = (tab + (matchesKey(data, 'shift+tab') ? 2 : 1)) % 3;
-       selected = 0; detailOffset = 0; detailCursor = 0; detailsFocused = false; settingsFocused = false; selectedSetting = 0; message = '';
+       detailsFocused = !detailsFocused; settingsFocused = false;
       } else if (kb.matches(data, 'tui.select.up') || data === 'k') {
        if (settingsFocused) selectedSetting = Math.max(0,selectedSetting-1);
        else if (detailsFocused) detailCursor = Math.max(0, detailCursor - 1);
@@ -194,8 +184,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
        if (setting) { try { changeSetting(setting,matchesKey(data,'left') ? -1 : 1); } catch(error) { message = `Could not save: ${String(error)}`; } }
       } else if (matchesKey(data, 'left') && detailsFocused) detailsFocused = false;
       else if (kb.matches(data, 'tui.select.confirm') || matchesKey(data, 'right')) {
-       if (detailsFocused && tab === 2) { try { await toggle(); } catch(error) { message = `Could not save: ${String(error)}`; } }
-       else if (detailsFocused && detailCursor === settingsEntry && settingsEntry >= 0) { settingsFocused = true; selectedSetting = 0; }
+       if (detailsFocused && detailCursor === settingsEntry && settingsEntry >= 0) { settingsFocused = true; selectedSetting = 0; }
        detailsFocused = true;
       } else if (data === 'd') technical = !technical;
       else if (data === '/') { searching = true; detailsFocused = false; settingsFocused = false; search.focused = focused; }
@@ -263,11 +252,6 @@ export default function extensionsManager(pi: ExtensionAPI) {
          details.push('');
         }
         if (technical) { details.push(''); heading('Technical details'); add('Model visibility is not a security permission.'); add(item.tool!.sourceInfo.path); }
-       } else {
-        heading(`‹  ${item.setting ? displayValue(currentSetting(item.setting)) : value(item)}  ›`);
-        details.push(''); details.push(paint('Space changes this setting','muted'));
-        details.push(''); add(item.setting ? 'Saved globally. Reload to apply.' : 'Applies immediately.');
-        if (technical && item.setting) { details.push(''); add(item.setting.key); add('Project settings may override this value.'); }
        }
       } else add('No matches. Backspace clears the filter.');
       detailLength = Math.max(1,details.length);
@@ -285,14 +269,14 @@ export default function extensionsManager(pi: ExtensionAPI) {
       const navigation: {index?:number;heading?:string}[] = [];
       let previousGroup = '';
       items.forEach((entry,index) => {
-       const group = tab === 0 ? (entry.path?.startsWith('builtin:') ? 'Built-in' : 'Your extensions') : tab === 1 ? 'Available tools' : 'Preferences';
+       const group = tab === 0 ? (entry.path?.startsWith('builtin:') ? 'Built-in' : 'Custom') : tab === 1 ? 'Available tools' : 'Preferences';
        if (group !== previousGroup) { navigation.push({heading:group}); previousGroup=group; }
        navigation.push({index});
        if (!prefs.compact) navigation.push({});
       });
       const selectedRow = navigation.findIndex(row=>row.index===selected);
       const start = Math.max(0,Math.min(selectedRow-Math.floor(available/2),navigation.length-available));
-      const lines = [paint(`╭${'─'.repeat(Math.max(0,w-2))}╮`, 'accent'), frame(theme.bold('Extensions')), frame(tabs.map((name,i) => i === tab ? theme.bold(paint(narrow ? name.slice(0,3) : name,'accent')) : paint(narrow ? name.slice(0,3) : name,'muted')).join('    ')), frame(searching ? search.render(inner)[0] : paint(search.getValue() ? `Filter: ${search.getValue()}` : '/ Search', 'muted')), frame(narrow ? paint(settingsFocused ? 'Settings · editing' : detailsFocused ? 'Details · selected' : 'Extensions · selected','accent') : paint(fit(detailsFocused ? 'Items' : '● Items',lw),detailsFocused ? 'muted' : 'accent') + paint(' │ ',detailsFocused ? 'accent' : 'border') + paint(settingsFocused ? '● Settings · editing' : detailsFocused ? '● Details · selected' : 'Details',detailsFocused ? 'accent' : 'muted'))];
+      const lines = [paint(`╭${'─'.repeat(Math.max(0,w-2))}╮`, 'accent'), frame(theme.bold(panelTitle)), frame(paint(`${panelTitle} only · configuration: /conf`,'muted')), frame(searching ? search.render(inner)[0] : paint(search.getValue() ? `Filter: ${search.getValue()}` : '/ Search', 'muted')), frame(narrow ? paint(settingsFocused ? 'Settings · editing' : detailsFocused ? 'Details · selected' : 'Extensions · selected','accent') : paint(fit(detailsFocused ? 'Items' : '● Items',lw),detailsFocused ? 'muted' : 'accent') + paint(' │ ',detailsFocused ? 'accent' : 'border') + paint(settingsFocused ? '● Settings · editing' : detailsFocused ? '● Details · selected' : 'Details',detailsFocused ? 'accent' : 'muted'))];
       for (let row=0; row<available; row++) {
        const nav = navigation[start+row];
        const idx = nav?.index ?? -1, entry = items[idx];
@@ -312,13 +296,14 @@ export default function extensionsManager(pi: ExtensionAPI) {
        lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left,lw) + paint(' │ ',detailsFocused ? 'accent' : 'border') + right));
       }
       const position = detailsFocused ? `Details ${detailOffset+1}–${Math.min(details.length,detailOffset+available)} / ${details.length}` : `${items.length ? selected+1 : 0} / ${items.length}`;
-      lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 2 ? '↑↓ read    Enter change    ← list    Esc back' : detailCursor === settingsEntry && settingsEntry >= 0 ? 'Enter edit settings    ↑↓ navigate    ← list    Esc back' : '↑↓ navigate    ← list    Esc back') : narrow ? '↑↓ select · → details · Tab sections' : '↑↓ select    → details    Tab sections    Space switch    d technical    Esc close','muted')), paint(`╰${'─'.repeat(Math.max(0,w-2))}╯`,'accent'));
+      lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (detailCursor === settingsEntry && settingsEntry >= 0 ? 'Enter edit settings    ↑↓ navigate    ← list    Esc back' : '↑↓ navigate    ← list    Esc back') : narrow ? '↑↓ select · → details · Tab focus' : '↑↓ select    → details    Tab focus    Space switch    d technical    Esc close','muted')), paint(`╰${'─'.repeat(Math.max(0,w-2))}╯`,'accent'));
       return lines.map(line => truncateToWidth(line,w));
      },
     };
    }, { overlay: true, overlayOptions: { anchor: 'center', width: 104, maxHeight: '100%', margin: 1 } });
   } finally { open = false; }
  }
- pi.registerCommand('extensions', { description: 'Manage extensions, tools, and settings', handler: async (_args,ctx) => show(ctx) });
- pi.registerShortcut('ctrl+shift+x', { description: 'Open Extensions', handler: show });
+ pi.registerCommand('extensions', { description: 'Manage extensions and loading rules', handler: async (_args,ctx) => show(ctx) });
+ pi.registerCommand('tools', { description: 'Inspect tools and switch model visibility', handler: async (_args,ctx) => show(ctx, 1) });
+ pi.registerShortcut('ctrl+shift+x', { description: 'Open Extensions', handler: ctx => show(ctx) });
 }

@@ -21,8 +21,8 @@ const { default: extension, discover, patchJson } = await jiti.import('./index.t
 const strip = s => s.replace(/\x1b\[[0-9;]*m/g, '');
 const { getThemeByName } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
 const kb = { matches: (data,id) => tui.matchesKey(data, ({ 'tui.select.up':'up','tui.select.down':'down','tui.select.confirm':'enter','tui.select.cancel':'escape' })[id]) };
-function harness({ busy = false, appearance = 'dark', extensionPath = '/tmp/web.ts' } = {}) {
- let component, options, active = ['read', 'search'], toolCalls = 0, closed = false, editorChanges = 0;
+function harness({ busy = false, appearance = 'dark', extensionPath = '/tmp/web.ts', settings = {} } = {}) {
+ let component, options, active = ['read', 'search'], toolCalls = 0, closed = false, editorChanges = 0, expanded = false;
  const terminal = { rows: 32 };
  const handlers = {}, commands = new Map(), shortcuts = new Map();
  const tools = [
@@ -35,11 +35,11 @@ function harness({ busy = false, appearance = 'dark', extensionPath = '/tmp/web.
   registerShortcut:(key,opts) => shortcuts.set(key,opts),
   getAllTools:() => tools, getActiveTools:() => active,
   setActiveTools:names => { active = names; toolCalls++; },
-  getSettings:() => ({extensions:[]}),
+  getSettings:() => ({extensions:[],...settings}),
   getCommands:() => [{name:'web',description:'Browse the web',source:'extension',sourceInfo:{path:extensionPath,source:'user'}},{name:'mcp',description:'MCP',source:'extension',sourceInfo:{path:'builtin:mcp',source:'builtin'}}],
  };
- const ctx = { mode:'tui', cwd:home, isProjectTrusted:() => false, isIdle:() => !busy,
-  ui:{ notify:()=>{}, getToolsExpanded:()=>false, setToolsExpanded:()=>{}, setEditorText:()=>{editorChanges++;}, confirm:async()=>true,
+ const ctx = { mode:'tui', hasUI:true, cwd:home, isProjectTrusted:() => false, isIdle:() => !busy,
+  ui:{ notify:()=>{}, getToolsExpanded:()=>expanded, setToolsExpanded:value=>{expanded=value;}, setEditorText:()=>{editorChanges++;}, confirm:async()=>true,
    custom:async (factory,opts) => { options = opts; component = factory({terminal,requestRender(){}},getThemeByName(appearance),kb,()=>{closed=true;}); },
   },
  };
@@ -49,7 +49,8 @@ function harness({ busy = false, appearance = 'dark', extensionPath = '/tmp/web.
 test('built-ins sort after local extensions', async () => {
  const h = harness(); await h.commands.get('extensions').handler('',h.ctx);
  const output = strip(h.component.render(100).join('\n'));
- assert.ok(output.indexOf('Your extensions') < output.indexOf('Built-in'));
+ assert.ok(output.includes('Custom'));
+ assert.ok(output.indexOf('Custom') < output.indexOf('Built-in'));
  assert.ok(output.indexOf('› Web') < output.indexOf('MCP'));
 });
 test('extension settings save selected values without replacing unrelated fields', async () => {
@@ -79,18 +80,44 @@ test('file explorer exposes and saves the text reader toggle', async () => {
  assert.equal(saved.unrelated,42);
  assert.equal(saved.extensionPreferences.notify.permission,false);
 });
-test('global settings save real Pi values and label reload requirement', async () => {
- writeFileSync(join(home,'settings.json'),JSON.stringify({unrelated:42}));
- const h = harness(); await h.commands.get('extensions').handler('',h.ctx);
- await h.component.handleInput('\t'); await h.component.handleInput('\t');
- for(let i=0;i<3;i++) await h.component.handleInput('\x1b[B');
- await h.component.handleInput(' ');
- const saved = JSON.parse(readFileSync(join(home,'settings.json'),'utf8'));
- assert.equal(saved.hideThinkingBlock,true); assert.equal(saved.unrelated,42);
- assert.ok(strip(h.component.render(100).join('\n')).includes('/reload'));
+test('prose width settings cycle 80, 100, 120 and off while preserving other preferences', async () => {
+ writeFileSync(join(home,'settings.json'),JSON.stringify({unrelated:42,extensionPreferences:{notify:{permission:false}}}));
+ const h = harness({extensionPath:'/tmp/prose-width.ts'});
+ await open(h); await focusSettings(h);
+ assert.ok(text(h).includes('Prose width'));
+ for (const columns of [100,120,'off',80]) {
+  await h.component.handleInput('\x1b[C');
+  const saved = JSON.parse(readFileSync(join(home,'settings.json'),'utf8'));
+  assert.equal(saved.extensionPreferences['prose-width'].columns,columns);
+  assert.equal(saved.unrelated,42);
+  assert.equal(saved.extensionPreferences.notify.permission,false);
+ }
+ assert.ok(text(h).includes('reload to apply'));
+});
+test('extensions panel has no Tools or global Settings section', async () => {
+ const h = harness(); await open(h);
+ for(let i=0;i<6;i++) {
+  const output=text(h);
+  assert.ok(output.includes('Extensions only'));
+  assert.ok(!output.includes('Available tools'));
+  assert.ok(!output.includes('List Density'));
+  await h.component.handleInput('\t');
+ }
+});
+test('tools command opens a centered dedicated tool panel with descriptions', async () => {
+ const h=harness(); await open(h,'tools');
+ assert.equal(h.options.overlay,true);
+ assert.equal(h.options.overlayOptions.anchor,'center');
+ assert.ok(text(h).includes('Tools only'));
+ assert.ok(text(h).includes('Available tools'));
+ assert.ok(text(h).includes('Read files'));
+ assert.ok(!text(h).includes('Custom'));
+ await h.component.handleInput('\x1b[C');
+ for(let i=0;i<100 && !text(h).includes('Parameters');i++) await h.component.handleInput('\x1b[B');
+ assert.ok(text(h).includes('Parameters'));
 });
 const text = h => strip(h.component.render(100).join('\n'));
-async function open(h) { await h.commands.get('extensions').handler('',h.ctx); }
+async function open(h,command='extensions') { await h.commands.get(command).handler('',h.ctx); }
 async function focusSettings(h) {
  text(h);
  await h.component.handleInput('\x1b[C');
@@ -116,8 +143,8 @@ test('discovers entrypoints, not helper directories', () => {
  writeFileSync(join(dir,'one.ts'),''); writeFileSync(join(dir,'nested/index.ts'),''); writeFileSync(join(dir,'shared/helper.ts'),'');
  assert.equal(discover(dir).length,2);
 });
-test('only registers /extensions and preserves the copy shortcut', () => {
- const h = harness(); assert.deepEqual([...h.commands.keys()],['extensions']);
+test('registers /extensions and /tools and preserves the copy shortcut', () => {
+ const h = harness(); assert.deepEqual([...h.commands.keys()],['extensions','tools']);
  assert.ok(h.shortcuts.has('ctrl+shift+x')); assert.ok(!h.shortcuts.has('ctrl+x'));
 });
 test('width is capped at 104 and height increases from 30 to 45 rows', async () => {
@@ -133,7 +160,7 @@ test('width is capped at 104 and height increases from 30 to 45 rows', async () 
  assert.ok(!text(h).includes('builtin:read'));
 });
 test('Enter focuses details; arrows scroll without changing selection; Escape returns', async () => {
- const h = harness(); await open(h); await h.component.handleInput('\t');
+ const h = harness(); await open(h,'tools');
  const before = text(h); assert.ok(before.includes('● Items'));
  await h.component.handleInput('\r'); const focused = text(h); assert.ok(focused.includes('● Details · selected'));
  await h.component.handleInput('\x1b[B');
@@ -151,10 +178,10 @@ test('Enter on an extension never launches or prepares a command', async () => {
  assert.ok(text(h).includes('/web'));
 });
 test('Space switches tools, but not while the agent is busy', async () => {
- const h = harness(); await open(h); await h.component.handleInput('\t'); await h.component.handleInput(' ');
+ const h = harness(); await open(h,'tools'); await h.component.handleInput(' ');
  assert.deepEqual(h.active,['search']);
- const running = harness({busy:true}); await open(running);
- await running.component.handleInput('\t'); await running.component.handleInput(' ');
+ const running = harness({busy:true}); await open(running,'tools');
+ await running.component.handleInput(' ');
  assert.equal(running.toolCalls,0); assert.ok(text(running).includes('finish'));
 });
 test('search and clear work', async () => {
@@ -181,7 +208,7 @@ test('light and dark themes work without a custom palette or promotional text', 
   await h.component.handleInput('\t'); await h.component.handleInput('\t');
   const output = text(h);
   assert.ok(!/atelier|clay|sage|Palette|make space|\bwarm\b/i.test(output));
-  assert.ok(output.includes('List Density'));
+  assert.ok(output.includes('Extensions only'));
  }
 });
 test('inline editor stays open and Escape returns through settings and details', async () => {
@@ -212,10 +239,24 @@ test('right focuses the pane, Settings is reached with arrows, left returns to l
  await h.component.handleInput('\x1b[D'); assert.ok(text(h).includes('● Items'));
  assert.equal(h.closed,false);
 });
-test('Enter changes global settings from the right pane', async () => {
- const h = harness(); await open(h); await h.component.handleInput('\t'); await h.component.handleInput('\t');
- await h.component.handleInput('\x1b[C'); const before=text(h);
- await h.component.handleInput('\r'); assert.notEqual(text(h),before);
+test('conf panel preferences control tool persistence and initial output expansion', async () => {
+ const settings={extensionPreferences:{'extensions-manager':{compact:true,rememberTools:true,expanded:true}}};
+ const h=harness({settings}); await open(h,'tools');
+ await h.component.handleInput(' ');
+ assert.deepEqual(h.active,['search']);
+ const next=harness({settings});
+ next.handlers.session_start({},next.ctx);
+ assert.deepEqual(next.active,['search']);
+ assert.equal(next.ctx.ui.getToolsExpanded(),true);
+});
+test('Tab changes focus within tools, never switches to extensions or settings', async () => {
+ const h = harness(); await open(h,'tools');
+ for(let i=0;i<6;i++) {
+  await h.component.handleInput('\t');
+  assert.ok(text(h).includes('Tools only'));
+  assert.ok(!text(h).includes('Custom'));
+ }
+ assert.equal(h.toolCalls,0);
 });
 if (process.env.EXTENSIONS_PREVIEW) {
  const h = harness({extensionPath:'/tmp/notify.ts'}); await open(h); h.terminal.rows=42;

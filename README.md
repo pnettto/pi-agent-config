@@ -30,7 +30,8 @@ sessions, reports, or live settings should be added to this repo.
 
 | Extension | What it does |
 |---|---|
-| `extensions-manager/` | `/extensions` or `ctrl+shift+x`: extension loading rules, tool switches, searchable details, and display settings; Enter focuses details and arrows scroll |
+| `conf.ts` | `/conf`: centered, two-pane `/extensions`-style settings panel (104 columns, up to 45 rows). All native `/settings` options/submenus plus prose width, automatic retry and extension preferences. Descriptions and values stay visible on the right; `/` searches, → focuses details, Space edits, Esc returns/closes. Saves globally; `/reload` to apply (project settings may override). Leaves `/settings` unchanged. Adapter targets Pi 1.5.2. |
+| `extensions-manager/` | `/extensions` (or `ctrl+shift+x`) shows only extensions and loading rules; `/tools` shows tools, parameter descriptions and visibility switches. Both use centered two-pane panels like `/conf`. Tab changes pane focus, not sections. Global configuration lives in `/conf`; no global Settings tab remains. |
 | `file-explorer.ts` | Integrated file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 lines, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
 | `git-changes.ts` | Source-control side panel with stage/unstage and diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
@@ -38,6 +39,7 @@ sessions, reports, or live settings should be added to this repo.
 | `commit-gate.ts` | Asks before the agent runs `git commit` |
 | `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
+| `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, restored on shutdown/reload; `/reload` to activate. |
 | `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors |
@@ -51,6 +53,24 @@ sessions, reports, or live settings should be added to this repo.
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval (`npm install` + `build-image.sh`) |
 
 Extensions are intended to read tokens at runtime from the keychain / CLIs. This is not a guarantee or a completed audit: publication checks and manual diff review are required; see [SHARING.md](SHARING.md).
+
+## Configuration panel
+
+Run `/reload`, then `/conf` to open a centered settings browser in the same
+style as `/extensions`. Keep `extensions/extensions-manager/index.ts` installed:
+`/conf` imports its safe JSON writer. Extension factories only register handlers;
+runtime settings and tool preferences are read after startup, not during loading. Select settings on the left; their description,
+current value and available choices appear on the right. On narrow terminals,
+press → or Enter to show details. ↑/↓ scrolls focused details; ← returns to
+the list. Space edits a value or opens its native submenu. Enter edits while
+focused on details. `/` searches labels/descriptions; Backspace clears the
+filter. Escape returns from submenus/details, then closes the panel.
+
+All native `/settings` options are retained, including theme, model-thinking
+and warning submenus. Prose width and extension preferences use the same
+saved values as `/extensions`. Changes save globally and require `/reload`;
+unlike native `/settings`, this panel does not apply changes or theme previews
+live. Project settings can override global values. `/settings` stays unchanged.
 
 ## File viewer keys in Apple Terminal
 

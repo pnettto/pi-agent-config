@@ -27,6 +27,7 @@
 !/extensions/btw.ts
 !/extensions/clear-on-quit.ts
 !/extensions/commit-gate.ts
+!/extensions/conf.ts
 !/extensions/deepseek-web.ts
 !/extensions/extensions-manager/README.md
 !/extensions/extensions-manager/extensions.test.mjs
@@ -55,6 +56,7 @@
 !/extensions/notify.ts
 !/extensions/permission-gate.ts
 !/extensions/protected-paths.ts
+!/extensions/prose-width.ts
 !/extensions/questionnaire.ts
 !/extensions/report/README.md
 !/extensions/report/core.mjs
@@ -65,9 +67,11 @@
 !/extensions/status-footer.ts
 !/extensions/tool-calls.ts
 !/extensions/tests/attachments.test.mjs
+!/extensions/tests/conf.test.mjs
 !/extensions/tests/deletion-gate.test.mjs
 !/extensions/tests/file-explorer.test.mjs
 !/extensions/tests/permission-gate.test.mjs
+!/extensions/tests/prose-width.test.mjs
 !/extensions/yolo.ts
 !/prompts/report.md
 !/public-files.json

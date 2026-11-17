@@ -1,5 +1,6 @@
 export type Setting = { key: string; name: string; description: string; values: (string|number|boolean)[]; fallback: string|number|boolean };
 const bool = (key: string, name: string, description: string, fallback = true): Setting => ({key,name,description,values:[true,false],fallback});
+const proseWidth: Setting = {key:'extensionPreferences.prose-width.columns',name:'Prose width',description:'Maximum displayed columns for assistant prose and thinking: 80, 100, 120, or off (terminal width). Top-level code blocks and tables keep terminal width. Requires the Prose Width extension and /reload.',values:[80,100,120,'off'],fallback:80};
 export const globalSettings: Setting[] = [
  bool('hideThinkingBlock','Hide thinking','Hide thinking blocks in the transcript.',false),
  {key:'quietStartup',name:'Startup display',description:'false shows startup information; header hides resource lists; true hides both.',values:[false,'header',true],fallback:false},
@@ -7,6 +8,7 @@ export const globalSettings: Setting[] = [
  bool('showCacheMissNotices','Cache notices','Show cache misses, compaction, and recovery notices.',false),
  {key:'editorPaddingX',name:'Editor padding',description:'Horizontal editor padding in cells.',values:[0,1,2,3],fallback:0},
  {key:'outputPad',name:'Transcript padding',description:'Horizontal padding around messages and tool output.',values:[0,1],fallback:1},
+ proseWidth,
  {key:'autocompleteMaxVisible',name:'Autocomplete rows',description:'Maximum visible autocomplete entries.',values:[3,5,8,12,20],fallback:5},
  bool('showHardwareCursor','Hardware cursor','Use the terminal cursor instead of the drawn cursor.',false),
  bool('terminal.showImages','Inline images','Display images in supported terminals.'),
@@ -19,6 +21,8 @@ export const globalSettings: Setting[] = [
 ];
 const pref = (extension: string, setting: Setting): Setting => ({...setting,key:`extensionPreferences.${extension}.${setting.key}`});
 export const extensionSettings: Record<string, Setting[]> = {
+ 'extensions': [bool('compact','Compact lists','Use compact rows in /extensions and /tools.',false),bool('rememberTools','Remember tool switches','Persist disabled tool visibility across reloads. This is not a security permission.',false),bool('expanded','Expanded tool output','Expand tool results after reload.',false)].map(s=>pref('extensions-manager',s)),
+ 'prose-width': [proseWidth],
  'file-explorer': [bool('textReader','Text reader in Pi','Automatically preview UTF-8 text up to 2 MiB beside the file tree. Left focuses the preview; Right/Esc/q returns to the browser. Up/Down scroll, Shift+Up/Down jumps 5 lines. Press o explicitly for unsupported files to open externally.')].map(s=>pref('file-explorer',s)),
  notify: [bool('completion','Completion sound','Play a sound when a response finishes.'),bool('permission','Permission sound','Play a sound when the agent requests input.'),{key:'volume',name:'Volume',description:'macOS playback volume.',values:[0.03,0.06,0.102,0.2,0.4],fallback:0.102}].map(s=>pref('notify',s)),
  'clear-on-quit': [bool('screen','Clear screen','Clear the terminal screen when Pi exits.'),bool('scrollback','Clear scrollback','Clear terminal scrollback when Pi exits.')].map(s=>pref('clear-on-quit',s)),
