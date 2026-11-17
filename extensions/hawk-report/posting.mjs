@@ -2,6 +2,33 @@ import {randomUUID} from 'node:crypto';
 import {request} from './core.mjs';
 import {bounds,dayKey} from '../shared/report-state.mjs';
 
+// Tokenize command text locally: Pi does not export an argument parser.
+// This only splits words; it never expands variables, substitutions or shell code.
+export function parseCommandArgs(input) {
+ const args=[];let word='',quote=null,started=false;
+ for(let i=0;i<input.length;i++){
+  const ch=input[i];
+  if(quote==="'"){
+   if(ch==="'")quote=null;else word+=ch;
+  }else if(ch==='\\'){
+   const next=input[i+1];
+   if(next===undefined)throw new Error('Trailing backslash in /hawk arguments');
+   if(quote==='"'&&!/["\\\s]/.test(next))word+=ch;
+   else {word+=next;i++;}
+   started=true;
+  }else if(quote==='"'){
+   if(ch==='"')quote=null;else word+=ch;
+  }else if(ch==='"'||ch==="'"){
+   quote=ch;started=true;
+  }else if(/\s/.test(ch)){
+   if(started){args.push(word);word='';started=false;}
+  }else {word+=ch;started=true;}
+ }
+ if(quote)throw new Error('Unclosed quote in /hawk arguments');
+ if(started)args.push(word);
+ return args;
+}
+
 export const routes=['note','journal','task','file','notepad','report','status'];
 export function parseRoute(args) {
  const [first,...rest]=args;

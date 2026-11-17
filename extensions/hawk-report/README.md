@@ -33,6 +33,8 @@ The automatic daily report path retains the user's standing authorization and do
 /hawk help
 ```
 
+Arguments are parsed locally (compatible with Pi 1.5.2; no Pi argument-parser export required). Single/double quotes group text or paths containing spaces; backslashes escape characters outside single quotes. Empty quoted arguments are preserved. Unclosed quotes or a trailing escape show a warning before any posting flow. Parsing does not execute shell commands or expand variables. Use `--` before literal text beginning with `--`.
+
 Dates accept `today`, `yesterday`, `tomorrow`, or `YYYY-MM-DD`. Future dates are valid for tasks and dated notes, but not generated reports.
 
 Routes:

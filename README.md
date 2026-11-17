@@ -39,6 +39,7 @@ sessions, reports, or live settings should be added to this repo.
 | `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
+| `hawk-report/` | `/hawk` guided menu and approved note/task/file/report posting; local argument parsing supports quoted text and paths without depending on Pi parser exports |
 | `btw.ts` | `/btw <question>` — ask a side question about the session (even mid-run); answer streams in a tinted overlay where you can type follow-ups; never added to context |
 | `questionnaire.ts` | Tool for asking the user multiple-choice questions |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |

@@ -1,5 +1,4 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { parseCommandArgs } from '@earendil-works/pi-coding-agent';
 import {Type} from 'typebox';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -8,7 +7,7 @@ import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { claim, dayKey, readState, saveState, yesterday } from '../shared/report-state.mjs';
 import { publish, request } from './core.mjs';
-import {parseRoute} from './posting.mjs';
+import {parseCommandArgs,parseRoute} from './posting.mjs';
 import {sendHawk} from './manual.mjs';
 
 const exec=promisify(execFile),stateDir=join(homedir(),'.pi','agent','hawk-reports'),base='https://hawk.pnetto.store';
