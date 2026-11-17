@@ -5,6 +5,8 @@ This extension reads local Pi sessions, requests a report from the selected mode
 - `/report`, `/report week`, `/report yesterday`: the existing independent prompt template, generating a report in chat.
 - `/report-generate [today|yesterday|YYYY-MM-DD]`: background-generate a daily report, cache it locally and display it in chat. Default: today. No uploads.
 
+Both `/report` and the generator use `prompts/report.md` for writing style: short, plain-language sections with 1–3 work bullets each, usually 15–25 words per bullet. Summaries explain the feature or project and its result without assuming the reader remembers the session; routine implementation details are omitted. Daily reports aim for 5–8 work bullets overall, weekly reports 8–12, with no padding. Existing cached or published reports are not rewritten by a template change.
+
 The report generator exports `generateReport()` for optional integrations. Hawk's separate extension can call it when explicitly posting a report or running its daily automation. The Hawk extension must be enabled for uploads, and the report extension must be enabled for this integration. Either extension can load alone.
 
 Cache files are private JSON with report content and metadata. Only completed days are cached (including empty days); today's snapshot is regenerated on every request so it reflects the day so far.

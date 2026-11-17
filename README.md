@@ -31,7 +31,7 @@ sessions, reports, or live settings should be added to this repo.
 | Extension | What it does |
 |---|---|
 | `extensions-manager/` | `/extensions` or `ctrl+shift+x`: extension loading rules, tool switches, searchable details, and display settings; Enter focuses details and arrows scroll |
-| `file-explorer.ts` | Integrated file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 pages, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
+| `file-explorer.ts` | Integrated file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 lines, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
 | `git-changes.ts` | Source-control side panel with stage/unstage and diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
 | `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
@@ -39,6 +39,7 @@ sessions, reports, or live settings should be added to this repo.
 | `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
+| `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` guided menu and approved note/task/file/report posting; local argument parsing supports quoted text and paths without depending on Pi parser exports |
 | `btw.ts` | `/btw <question>` — ask a side question about the session (even mid-run); answer streams in a tinted overlay where you can type follow-ups; never added to context |
 | `questionnaire.ts` | Tool for asking the user multiple-choice questions |
@@ -50,6 +51,19 @@ sessions, reports, or live settings should be added to this repo.
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; credentials stay on the host and are injected on approval (`npm install` + `build-image.sh`) |
 
 Extensions are intended to read tokens at runtime from the keychain / CLIs. This is not a guarantee or a completed audit: publication checks and manual diff review are required; see [SHARING.md](SHARING.md).
+
+## File viewer keys in Apple Terminal
+
+In the file viewer, ↑/↓ moves one displayed line, Shift+↑/↓ moves five displayed
+lines, and PgUp/PgDn moves one page. Press ← from the file browser to focus it.
+
+If Terminal.app swallows Shift+arrows or sends ordinary arrows, configure the
+active profile under **Terminal → Settings → Profiles → Keyboard**. Add
+**Shift + Up Arrow** and **Shift + Down Arrow**, with action **Send Text**.
+For Up, press Escape followed by `[1;2A`; for Down, Escape followed by `[1;2B`.
+The fields should display `\033[1;2A` and `\033[1;2B` (an actual Escape character,
+not the literal backslash digits). This lets Pi distinguish modified arrows;
+no terminal preferences are changed automatically by this extension.
 
 ## Shell deletion approval
 

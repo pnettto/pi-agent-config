@@ -1,5 +1,5 @@
 ---
-description: Summarize Pi sessions for a day (default) or week, with decisions and an activity chart
+description: Short, plain-language Pi work summary for a day (default) or week, with an activity chart
 argument-hint: "[day|week|yesterday|YYYY-MM-DD]"
 ---
 Create my Pi report for ${@:-day}, using the following preferences. Output the report in chat; do not create a report file or modify projects.
@@ -19,16 +19,20 @@ Create my Pi report for ${@:-day}, using the following preferences. Output the r
 - If the logs are unavailable (for example inside a VM without access to the host session directory), explain the limitation briefly. Do not invent a report or claim access to missing sessions.
 
 ## Report style
-- Concise, punchy bullet points grouped by meaningful categories such as Pi setup & safety, project planning, API documentation, Pi usability, and Other. Use only categories supported by the selected period's work; do not copy example categories blindly.
+- Write for me returning later with no memory of the sessions. Use everyday language, short sentences, and familiar names for projects or features. Explain what changed and why it matters, not how the code works.
+- Group related results under short, descriptive headings such as File browsing, Safer commands, or Project planning. Use only headings supported by the work; avoid vague headings such as Other or technical labels that need explanation.
+- Keep each section to 1–3 work bullets, usually 2. Combine steps toward the same result instead of listing each request, fix, test, or attempt separately. Aim for 5–8 work bullets for a day and 8–12 for a week, fewer when little happened. These are targets, not quotas: preserve distinct important results and blockers without padding.
 - Start with `## Pi report — <date or date range>` and a short italic note naming the local timezone and explaining that rounded durations are elapsed session spans, including gaps, not measured active work.
 - Daily work bullet: `- **HH:MM · ~N min** — Short description of the result.`
 - Weekly work bullet: `- **Mon DD/MM HH:MM · ~N min** — Short description of the result.` Group by category, not by seven repeated daily reports. When related work spans several days, use the relevant day/date range, omit a single start clock, and report a duration only if it can be calculated from non-overlapping work bursts without counting overnight gaps.
 - Round start times to the nearest five minutes. Round elapsed durations to roughly five minutes; use `<5 min` for brief tasks and `~1 hour` or similar for longer spans.
 - Calculate durations from the relevant first and last message timestamps. Group related work sensibly, but do not bridge large idle gaps or unrelated sessions just to produce one duration. Split separated bursts when appropriate; do not sum overlapping time as if it were exclusive work. Never substitute file-write runtime for task duration.
-- Keep each point to one short sentence. Favor outcomes over implementation details, test counts, commit hashes, or routine command history. Around 8–12 work bullets is a useful target, not a quota.
-- Add a short `- **Decision:** ...` (or `Decisions`) under a category only when there was a meaningful explicit choice. Capture what was chosen and, if useful, a few words explaining why. Do not invent decisions or repeat every work bullet.
+- Each work bullet is one sentence, usually 15–25 words excluding the time label. Name the feature or project and its concrete result; add a few words of purpose only when needed. Do not pack several clauses, parenthetical explanations, or long lists into one bullet.
+- Make every bullet understandable on its own. Avoid references such as "fixed the issue", "finished the earlier change", or unexplained acronyms. Prefer "The file browser now previews files as you select them" to "Integrated the reader into the explorer overlay". This is a wording example, not evidence of work in the reporting period.
+- Omit filenames, function names, internal event names, commit hashes, test counts, and routine command history unless essential to understanding the outcome. Translate necessary technical terms into a brief plain-language explanation. Mention testing only when the result or a limitation matters.
+- Add at most one short `- **Decision:** ...` per section, only for a meaningful explicit choice not already clear from the work bullets. State the choice simply; do not invent decisions or repeat the summary.
 - Add helpful clickable links inline where available, but ONLY public or organizational HTTP(S) website links, such as a PR or repository. No session links, local paths as links, file:// URLs, or localhost links. Do not manufacture URLs or publish/upload logs to create links.
-- Distinguish delivered changes, proposals, drafts and unresolved work accurately. Do not add a separate long follow-up section unless requested.
+- Distinguish delivered changes, proposals, drafts and unresolved work accurately, using clear words such as Added, Planned, Drafted, or Still blocked. Do not turn discussion into completed work. Include important unfinished work briefly in its relevant section; do not add a separate long follow-up section unless requested.
 
 ## Activity chart
 End with a text-based VERTICAL COLUMN chart in a fenced code block.
