@@ -39,7 +39,7 @@ function saveShowHidden(v: boolean) {
  *   .         toggle hidden files (tree and Git status auto-refresh every 3s while open)
  *   c         clear change markers
  *   o         open text in Pi's reader (configurable in /extensions); other files/folders externally
- * Reader: ↑/↓ scroll, Shift+↑/↓ page, Esc/q close. Enter still adds @path.
+ * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 pages, PgUp/PgDn page, Esc/q close. Enter still adds @path.
  *   esc       back to editor (panel stays)   q   close panel
  *
  * Mouse (pi fullscreen mode, the default):
@@ -314,14 +314,16 @@ export default function fileExplorer(pi: ExtensionAPI) {
 						theme.fg("borderAccent", "╭" + "─".repeat(Math.max(0, width - 2)) + "╮"),
 						frame(theme.fg("accent", `READER · ${label}`)),
 						...Array.from({ length: height() }, (_, i) => frame(lines[offset + i] ?? "")),
-						frame(theme.fg("dim", `↑↓ scroll · Shift+↑↓ faster · Esc/q close · ${offset + 1}–${Math.min(lines.length, offset + height())}/${lines.length}`)),
+						frame(theme.fg("dim", `↑↓ scroll · Shift+↑↓ 5 pages · Esc/q close · ${offset + 1}–${Math.min(lines.length, offset + height())}/${lines.length}`)),
 						theme.fg("borderAccent", "╰" + "─".repeat(Math.max(0, width - 2)) + "╯"),
 					].map(line => truncateToWidth(line, width));
 				},
 				handleInput(data: string) {
 					if (matchesKey(data, "escape") || data === "q") return done();
-					if (matchesKey(data, "shift+up") || matchesKey(data, "pageUp")) offset -= height();
-					else if (matchesKey(data, "shift+down") || matchesKey(data, "pageDown")) offset += height();
+					if (matchesKey(data, "shift+up")) offset -= height() * 5;
+					else if (matchesKey(data, "shift+down")) offset += height() * 5;
+					else if (matchesKey(data, "pageUp")) offset -= height();
+					else if (matchesKey(data, "pageDown")) offset += height();
 					else if (matchesKey(data, "up") || data === "k") offset--;
 					else if (matchesKey(data, "down") || data === "j") offset++;
 					else if (matchesKey(data, "home")) offset = 0;

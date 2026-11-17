@@ -19,7 +19,7 @@ export const globalSettings: Setting[] = [
 ];
 const pref = (extension: string, setting: Setting): Setting => ({...setting,key:`extensionPreferences.${extension}.${setting.key}`});
 export const extensionSettings: Record<string, Setting[]> = {
- 'file-explorer': [bool('textReader','Text reader in Pi','Open UTF-8 text files up to 2 MiB inside Pi. Other files open externally. Use ↑↓ to scroll, Shift+↑↓ to page, Esc/q to close.')].map(s=>pref('file-explorer',s)),
+ 'file-explorer': [bool('textReader','Text reader in Pi','Open UTF-8 text files up to 2 MiB inside Pi. Other files open externally. Use ↑↓ to scroll, Shift+↑↓ to jump 5 pages, Esc/q to close.')].map(s=>pref('file-explorer',s)),
  notify: [bool('completion','Completion sound','Play a sound when a response finishes.'),bool('permission','Permission sound','Play a sound when the agent requests input.'),{key:'volume',name:'Volume',description:'macOS playback volume.',values:[0.03,0.06,0.102,0.2,0.4],fallback:0.102}].map(s=>pref('notify',s)),
  'clear-on-quit': [bool('screen','Clear screen','Clear the terminal screen when Pi exits.'),bool('scrollback','Clear scrollback','Clear terminal scrollback when Pi exits.')].map(s=>pref('clear-on-quit',s)),
  'git-checkpoint': [bool('enabled','Create checkpoints','Create Git stash checkpoints at turn start.'),bool('restorePrompt','Offer restore on fork','Ask whether to restore a checkpoint when forking. Never restores without approval.')].map(s=>pref('git-checkpoint',s)),
