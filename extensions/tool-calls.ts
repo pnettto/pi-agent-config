@@ -70,8 +70,8 @@ function toMarkdown(calls: Call[]): string {
 		out.push(
 			`## ${i + 1}. ${c.name} — ${status}`,
 			`turn ${c.turn}${c.ts ? " · " + new Date(c.ts).toLocaleTimeString() : ""} · \`${c.id}\`\n`,
-			`### Call summary\n\n${summary(c)}\n`,
 			`### Tool description (current registry)\n\n${c.description ?? "Description unavailable (tool is not currently registered)."}\n`,
+			`### Call summary\n\n${summary(c)}\n`,
 			"### Arguments\n\n````json\n" + JSON.stringify(c.args, null, 2) + "\n````\n",
 			"### Result\n\n````\n" + (c.result ?? "(no result yet)") + "\n````\n",
 		);
@@ -162,9 +162,9 @@ export default function (pi: ExtensionAPI) {
 							const detail: string[] = [];
 							if (c) {
 								const head = `${c.name} · turn ${c.turn}${c.ts ? " · " + new Date(c.ts).toLocaleTimeString() : ""} · ${c.isError ? "error" : c.result === undefined ? "pending" : "ok"}`;
-								detail.push(theme.bold(paint(head, c.isError ? "error" : "accent")), paint(c.id, "muted"), "", paint("Call summary", "accent"));
-								detail.push(...wrapTextWithAnsi(summary(c), rw), "", paint("Tool description (current)", "accent"));
-								detail.push(...wrapTextWithAnsi(c.description ?? "Description unavailable (tool is not currently registered).", rw), "", paint("Arguments", "accent"));
+								detail.push(theme.bold(paint(head, c.isError ? "error" : "accent")), paint(c.id, "muted"), "", paint("Tool description (current)", "accent"));
+								detail.push(...wrapTextWithAnsi(c.description ?? "Description unavailable (tool is not currently registered).", rw), "", paint("Call summary", "accent"));
+								detail.push(...wrapTextWithAnsi(summary(c), rw), "", paint("Arguments", "accent"));
 								for (const l of JSON.stringify(c.args, null, 2).split("\n")) detail.push(...wrapTextWithAnsi(l, rw));
 								detail.push("", paint("Result", "accent"));
 								for (const l of (c.result ?? "(no result yet)").split("\n")) detail.push(...wrapTextWithAnsi(paint(l, c.isError ? "error" : "text"), rw));
