@@ -159,7 +159,7 @@ test("attached preview follows selection; left scrolls and right restores browse
 	component.handleInput("down");
 	assert.match(h.render(), /2–23\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /112–133\/1000/);
+	assert.match(h.render(), /7–28\/1000/);
 	component.handleInput("shift+up");
 	assert.match(h.render(), /2–23\/1000/);
 	component.handleInput("pageDown");
@@ -201,7 +201,11 @@ test("real terminal utilities render Unicode within bounds and recognize modifie
 	}
 	const before = reader.render(110).join('\n');
 	reader.handleInput('\x1b[1;2B'); // Shift+Down
-	assert.notEqual(reader.render(110).join('\n'), before);
+	const shifted = reader.render(110).join('\n');
+	assert.notEqual(shifted, before);
+	reader.handleInput('\x1b[H'); // Home
+	for (let i = 0; i < 5; i++) reader.handleInput('\x1b[B');
+	assert.equal(reader.render(110).join('\n'), shifted); // exactly five ordinary arrow presses
 	reader.handleInput('\x1b[1;2A');
 	assert.equal(reader.render(110).join('\n'), before);
 	reader.handleInput('\x1b[C');

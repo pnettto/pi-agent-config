@@ -41,7 +41,7 @@ function saveShowHidden(v: boolean) {
  *   c         clear change markers
  *   Selecting files automatically previews text to the left of the tree, in this same overlay.
  *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
- * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 pages, PgUp/PgDn page, →/Esc/q return to tree.
+ * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, →/Esc/q return to tree.
  *   esc / q   close panel and return to editor
  *
  * Mouse (pi fullscreen mode, the default):
@@ -456,8 +456,8 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		syncPreview();
 		if (viewerFocused && !matchesKey(data, "ctrl+f")) {
 			if (matchesKey(data, "right") || data === "l" || matchesKey(data, "escape") || data === "q") viewerFocused = false;
-			else if (matchesKey(data, "shift+up")) previewOffset -= panelHeight() * 5;
-			else if (matchesKey(data, "shift+down")) previewOffset += panelHeight() * 5;
+			else if (matchesKey(data, "shift+up")) previewOffset -= 5;
+			else if (matchesKey(data, "shift+down")) previewOffset += 5;
 			else if (matchesKey(data, "pageUp")) previewOffset -= panelHeight();
 			else if (matchesKey(data, "pageDown")) previewOffset += panelHeight();
 			else if (matchesKey(data, "up") || data === "k") previewOffset--;
@@ -598,7 +598,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const row = list[selected];
 		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
-		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 pages · → browser" : "← focus preview";
+		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · → browser" : "← focus preview";
 		const position = previewReadable ? ` · ${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
 		const preview = [
 			pb("╭") + th.fg("accent", previewTitle) + pb("─".repeat(Math.max(0, pw - 2 - visibleWidth(previewTitle))) + "╮"),
