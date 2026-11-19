@@ -2,7 +2,6 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -38,26 +37,6 @@ class PublicTests(unittest.TestCase):
                 if (ROOT/name).is_file():
                     self.assertIn(name, approved)
 
-    def run_setup(self, directory, *args):
-        # Do not change the real checkout's hooks during tests.
-        with patch.object(sys, 'argv', ['setup.py', '--agent-dir', str(directory), *args]), patch.object(setup.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='')):
-            setup.main()
-
-    def test_setup_preview_and_apply_and_idempotence(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            agent = Path(tmp)/'agent'
-            agent.mkdir()
-            settings = {'hideThinkingBlock': False, 'privateValue': 'local-only'}
-            (agent/'settings.json').write_text(json.dumps(settings))
-            self.run_setup(agent)
-            self.assertFalse((agent/'prompts').exists())
-            self.run_setup(agent, '--apply')
-            self.assertTrue((agent/'prompts/report.md').is_symlink())
-            current = json.loads((agent/'settings.json').read_text())
-            self.assertFalse(current['hideThinkingBlock'])
-            self.assertEqual(current['privateValue'], 'local-only')
-            self.run_setup(agent, '--apply')
-
     def test_private_and_unknown_paths_are_ignored(self):
         paths = ['auth.json', 'settings.json', 'sessions/private.jsonl',
                  'hawk-reports/state.json', 'models-store.json', 'install/file',
@@ -74,29 +53,102 @@ class PublicTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertEqual(result.stdout, '')
 
-    def test_checkout_root_supported(self):
-        # Preview only: no changes to this machine's private configuration.
-        self.run_setup(ROOT)
 
-    def test_conflict_does_not_overwrite(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            agent = Path(tmp)
-            (agent/'prompts').mkdir()
-            prompt = agent/'prompts/report.md'
-            prompt.write_text('private prompt')
-            with self.assertRaises(SystemExit):
-                self.run_setup(agent, '--apply')
-            self.assertEqual(prompt.read_text(), 'private prompt')
+class DeploymentTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root, self.agent = Path(tmp.name)/'repo', Path(tmp.name)/'agent'
+        (self.root/'extensions/example').mkdir(parents=True)
+        (self.root/'AGENTS.md').write_text('instructions')
+        self.source = self.root/'extensions/example/index.ts'
+        self.source.write_text('old')
+        self.target = self.agent/'extensions/example/index.ts'
+        (self.root/'extensions/example/private.txt').write_text('never deploy')
+        (self.root/'resources.json').write_text('{"extensions": ["extensions/example"]}')
+        (self.root/'public-files.json').write_text('["AGENTS.md", "extensions/example/index.ts"]')
 
-    def test_adopt_identical_backed_up(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            agent = Path(tmp)
-            (agent/'prompts').mkdir()
-            prompt = agent/'prompts/report.md'
-            prompt.write_bytes((ROOT/'prompts/report.md').read_bytes())
-            self.run_setup(agent, '--apply', '--adopt-identical')
-            self.assertTrue(prompt.is_symlink())
-            self.assertEqual(len(list((agent/'setup-backups').rglob('report.md'))), 1)
+    def deploy(self, **kwargs):
+        setup.deploy(self.root, self.agent, **kwargs)
+
+    def test_preview_copy_and_repeat(self):
+        self.deploy()
+        self.assertFalse(self.agent.exists())
+        self.agent.mkdir()
+        settings = self.agent/'settings.json'
+        settings.write_bytes(b'{ "privateValue": "local-only" }\n')
+        self.deploy(apply=True)
+        self.assertEqual(self.target.read_text(), 'old')
+        self.assertFalse(self.target.is_symlink())
+        self.assertFalse(self.target.with_name('private.txt').exists())
+        self.assertEqual(settings.read_bytes(), b'{ "privateValue": "local-only" }\n')
+        with patch.object(setup, 'atomic_write', side_effect=AssertionError('unexpected write')):
+            self.deploy(apply=True)
+        self.root.rename(self.root.with_name('moved'))
+        self.assertEqual(self.target.read_text(), 'old')
+
+    def test_adopt_upgrade_and_prune_preserving_local_file(self):
+        self.target.parent.mkdir(parents=True)
+        self.target.write_text('old')
+        local = self.target.with_name('local.txt')
+        local.write_text('keep')
+        with self.assertRaisesRegex(ValueError, 'unmanaged'):
+            self.deploy(apply=True)
+        self.assertFalse((self.agent/'AGENTS.md').exists())
+        self.deploy(apply=True, adopt=True)
+        self.source.write_text('new')
+        self.deploy(apply=True)
+        self.assertEqual(self.target.read_text(), 'new')
+        (self.root/'resources.json').write_text('{}')
+        self.deploy(apply=True)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(local.read_text(), 'keep')
+
+    def test_local_edit_blocks_all_changes(self):
+        self.deploy(apply=True)
+        self.target.write_text('local edit')
+        (self.root/'AGENTS.md').write_text('new instructions')
+        (self.root/'resources.json').write_text('{}')
+        with self.assertRaisesRegex(ValueError, 'edited locally'):
+            self.deploy(apply=True)
+        self.assertEqual(self.target.read_text(), 'local edit')
+        self.assertEqual((self.agent/'AGENTS.md').read_text(), 'instructions')
+
+    def test_symlinked_file_and_parent_refused(self):
+        self.target.parent.mkdir(parents=True)
+        self.target.symlink_to(self.source)
+        with self.assertRaisesRegex(ValueError, 'symlinks'):
+            self.deploy(apply=True, adopt=True)
+        self.target.unlink()
+        self.target.parent.rmdir()
+        self.target.parent.symlink_to(self.source.parent, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, 'symlinks'):
+            self.deploy(apply=True)
+        self.assertFalse((self.agent/setup.STATE).exists())
+
+    def test_interrupted_apply_resumes_only_same_payload(self):
+        write = setup.atomic_write
+
+        def interrupt(path, *args):
+            if path == self.target.resolve():
+                raise OSError('interrupted')
+            return write(path, *args)
+
+        with patch.object(setup, 'atomic_write', side_effect=interrupt):
+            with self.assertRaisesRegex(OSError, 'interrupted'):
+                self.deploy(apply=True)
+        self.assertTrue((self.agent/'AGENTS.md').exists())
+        self.source.write_text('changed since interruption')
+        with self.assertRaisesRegex(ValueError, 'same source'):
+            self.deploy(apply=True)
+        self.source.write_text('old')
+        self.deploy(apply=True)
+        self.assertEqual(self.target.read_text(), 'old')
+        self.assertIsNone(setup.load_state(self.agent)[1])
+
+    def test_in_place_deploy_refused(self):
+        with self.assertRaisesRegex(ValueError, 'must be separate'):
+            setup.deploy(self.root, self.root, apply=True)
 
 if __name__ == '__main__':
     unittest.main()

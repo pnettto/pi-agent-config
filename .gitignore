@@ -68,6 +68,7 @@
 !/extensions/shared/panel.ts
 !/extensions/shared/PANELS.md
 !/extensions/shared/yolo-allow.ts
+!/extensions/start-guard.ts
 !/extensions/status-footer.ts
 !/extensions/tool-calls.ts
 !/extensions/tests/attachments.test.mjs
@@ -86,6 +87,7 @@
 !/scripts/manage-pi-launcher.py
 !/scripts/test_pi_launcher.py
 !/scripts/setup.py
+!/setup.sh
 !/scripts/test_public.py
 !/themes/pnetto-dark.json
 !/themes/pnetto-light.json

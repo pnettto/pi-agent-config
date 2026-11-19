@@ -1,7 +1,7 @@
 # pi-agent-config
 
 My extensions, prompts, and reusable configuration for the [pi coding agent](https://github.com/earendil-works/pi).
-The checkout lives at `~/.pi/agent`; Git ignores everything except explicitly approved source files.
+The source checkout lives outside Pi's live `~/.pi/agent` directory (locally, `~/Development/pi-agent-config`). Git ignores everything except explicitly approved source files.
 
 New computer? See **[SETUP.md](SETUP.md)**. See **[SHARING.md](SHARING.md)** for development and publication safety.
 
@@ -13,20 +13,21 @@ themes/        pnetto-dark / pnetto-light themes
 sounds/        Kalimba.mp3 notification chime (self-made)
 AGENTS.md      Agent instructions for maintaining this repo
 SETUP.md       How to set up another computer
-scripts/       Setup, guarded Pi launcher, launcher tests, and publication checks
+setup.sh       Preview/apply shared config as ordinary copies
+scripts/       Deployment, guarded Pi launcher, tests, and publication checks
 ```
 
 Live settings, credentials, sessions, reports, installed dependencies, and local UI state are **not tracked**.
 The extension names below are relative to `extensions/`.
 
 ```sh
-python3 scripts/setup.py                         # preview
-python3 scripts/setup.py --apply --adopt-identical # connect + enable publication hooks
+./setup.sh preview
+./setup.sh apply
 ```
 
-The setup links approved resources and adds missing safe defaults without replacing personal settings.
-Install Gitleaks before committing (`brew install gitleaks` on macOS). No credentials,
-sessions, reports, or live settings should be added to this repo.
+Edit the checkout, apply, then reload or restart Pi. Deployment copies approved
+files, refuses conflicts, and does not change local settings, launchers, or Git.
+See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 
 | Extension | What it does |
 |---|---|
@@ -38,6 +39,7 @@ sessions, reports, or live settings should be added to this repo.
 | `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
 | `commit-gate.ts` | Asks before the agent runs `git commit` |
 | `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
+| `start-guard.ts` | Refuses to start Pi unless the real cwd is `~/folder/project` or deeper in your account home (symlinks resolved, `$HOME` ignored); only `--no-vm` bypasses. Applies after deployment + restart; the optional launcher below is a stricter pre-load layer. |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, restored on shutdown/reload; `/reload` to activate. |
 | `deepseek-web.ts` | `web_search_deepseek` / `web_fetch` tools via the DeepSeek API |
@@ -69,8 +71,6 @@ python3 scripts/manage-pi-launcher.py             # preview
 python3 scripts/manage-pi-launcher.py --apply     # install/repair; back up old launcher
 python3 scripts/manage-pi-launcher.py --check     # read-only launcher + PATH health check
 python3 scripts/test_pi_launcher.py              # isolated tests, no live update/VM
-# Alternatively, include installation in normal setup:
-python3 scripts/setup.py --apply --install-launcher
 ```
 
 The local `bin/pi` links to the tracked launcher declared in `resources.json`.

@@ -20,6 +20,7 @@
     "extensions/report",
     "extensions/shared",
     "extensions/session-time-limit.ts",
+    "extensions/start-guard.ts",
     "extensions/status-footer.ts",
     "extensions/tool-calls.ts",
     "extensions/yolo.ts"

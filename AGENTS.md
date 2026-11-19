@@ -24,13 +24,17 @@ Before acting, figure out whether the user wants to **talk** or wants you to **d
 
 ## pi-agent-config repo
 
-`~/.pi/agent/` is a git checkout of github.com/pnettto/pi-agent-config (branch `main`).
-The root `.gitignore` denies everything by default; only approved files are tracked.
+The source checkout of github.com/pnettto/pi-agent-config (branch `main`) lives at
+`~/Development/pi-agent-config` on this machine. `~/.pi/agent/` is the live Pi
+directory, not the source checkout. Make shared changes in the checkout, then
+preview and apply them with `./setup.sh`. If the checkout is missing, ask where it
+lives rather than editing the deployed copies. Its root `.gitignore` denies
+everything by default; only approved files are tracked.
 
-Whenever you add, change, rename, or remove an extension, prompt, theme, sound, default, or script there:
+Whenever you add, change, rename, or remove an extension, prompt, theme, sound, default, or script in the checkout:
 
 1. Approve new/renamed files in BOTH `.gitignore` (`!/path`, plus `!/dir/` for new directories) and `public-files.json`; remove entries for deleted files.
-2. If it should be linked into the agent dir, update `resources.json`.
+2. If it should be deployed and is not already covered by a resource directory, update `resources.json`.
 3. Update the extensions table / layout in `README.md` (and `SHARING.md` if the layout or privacy rules change).
 4. Run `python3 scripts/check-public.py` after the whole feature or fix is finished and working, not after every intermediate edit. Report any validation blockers; never bypass hooks (`--no-verify`).
 5. Leave changes local and summarize the work and validation results. Commit only when explicitly requested, using a descriptive message and passing the Gitleaks hooks. Push to `origin main` only when separately authorized; a request to commit alone is not permission to push.

@@ -1,9 +1,8 @@
 # Sharing Pi configuration safely
 
-This repository is `pnettto/pi-agent-config`. Its working tree can live directly at
-`~/.pi/agent`. It starts with a fresh history; the original `pi-extensions` GitHub
-repository is archived and points here. The previous local Git metadata is backed up outside
-the agent directory under `~/.pi/pi-extensions-backup-*`.
+This repository is `pnettto/pi-agent-config`. Keep its working tree outside the
+live `~/.pi/agent` directory. The original `pi-extensions` GitHub repository is
+archived and points here.
 
 ## Layout and privacy
 
@@ -13,75 +12,47 @@ the agent directory under `~/.pi/pi-extensions-backup-*`.
   auto-loaded extension entrypoints.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
-- `defaults/keybindings.json`: shared shortcuts; local `keybindings.json` links here.
-- `defaults/models.json`: DeepSeek provider template; copied only when `models.json` is missing.
+- `defaults/keybindings.json`: shared shortcuts; deployed as `keybindings.json`.
+- `defaults/models.json`: optional DeepSeek provider template; not deployed.
 - `themes/`: `pnetto-dark` / `pnetto-light` themes.
 - `sounds/Kalimba.mp3`: self-made notification chime used by `notify.ts`.
-- `AGENTS.md`: agent instructions for maintaining this repo.
+- `AGENTS.md`: agent instructions for maintaining this repo; also deployed to Pi.
+- `setup.sh` / `scripts/setup.py`: preview and copy-based deployment. A local
+  `.pi-agent-config-state.json` tracks ownership; it is not publishable.
 - `scripts/pi-launcher.py`: tracked, pre-start home/depth guard for managed Pi.
 - `scripts/manage-pi-launcher.py`: explicit launcher install/repair and read-only PATH check;
   replaced launchers are backed up privately in `setup-backups/`. `bin/` stays untracked.
 - `scripts/test_pi_launcher.py`: isolated policy, release-switch, and repair tests.
-- `resources.json`: explicit resources connected by setup; `launchers` are installed
-  only with `--install-launcher` or the explicit launcher manager, never ordinary setup.
+- `resources.json`: explicit resource entries. Directory entries deploy only files
+  also listed in `public-files.json`; `launchers` is used only by the launcher manager.
 - `public-files.json`: exact files permitted in the Git index.
 
 The root `.gitignore` denies everything by default and allows exact source paths.
 New shared files must be added deliberately to BOTH `.gitignore` and
 `public-files.json`. Never approve credentials, live settings, session transcripts,
-reports, logs, caches, installed dependencies, or VM images. The only approved
+reports, logs, caches, installer state, installed dependencies, or VM images. The only approved
 audio is the self-made `sounds/Kalimba.mp3`.
 Ignoring is not a security guarantee: tracked content still needs manual review.
 
 ## This computer
 
-Edit shared files directly, then run `/reload` in Pi. Run
-`python3 scripts/setup.py` for a preview and add `--apply` to connect resources and
-install publication hooks. Setup supports a checkout at the agent directory or
-an external source checkout. It never replaces conflicting files. With
-`--adopt-identical`, identical existing files are backed up to ignored local
-`setup-backups/` before linking.
-
-For the optional startup guard, run `python3 scripts/manage-pi-launcher.py --apply`
-(or setup with `--apply --install-launcher`). Run the manager with `--check` after
-updates/reinstalls; repair with `--apply` if necessary. Normal Pi 1.5.2 managed
-updates preserve this entry point; arbitrary future installers are not guaranteed.
-See README for the location policy, `--no-vm` bypass, dependencies and limitations.
-
-Live settings stay local: setup only fills missing defaults recursively. It never
-copies local settings into defaults. Later changes to defaults do not override
-existing values; apply those deliberately on each device.
+Edit shared files in the checkout, run `./setup.sh preview` and `./setup.sh apply`,
+then reload or restart Pi. See [SETUP.md](SETUP.md) for conflict handling and the
+one-time migration from an in-place checkout. Deployment does not read or write
+live settings or update the launcher. Manage both separately if needed.
 
 ## Another computer
 
-See **[SETUP.md](SETUP.md)** for a copy-paste prompt that has pi do this for you.
-
-Install Pi, Python 3, Git, and Gitleaks (`brew install gitleaks` on macOS).
-If `~/.pi/agent` does not exist yet, clone directly:
-
-```sh
-git clone https://github.com/pnettto/pi-agent-config.git ~/.pi/agent
-python3 ~/.pi/agent/scripts/setup.py
-python3 ~/.pi/agent/scripts/setup.py --apply
-```
-
-If Pi has already created that directory, do NOT overwrite it. Clone into
-`~/.pi/pi-agent-config` instead, then preview and apply setup there. Setup links
-only approved resources into the existing agent directory and leaves private
-files and unlisted extensions alone. Resolve any reported conflicts manually.
-
-Authenticate to Pi and configure private integrations locally. Gondolin needs its
-own dependencies, VM image, and supported host. macOS Keychain integrations are
-not portable as-is. The notification chime `sounds/Kalimba.mp3` is self-made and
-shipped with the repo. If `models.json` is missing, setup copies
-`defaults/models.json` (DeepSeek; key read from `$DEEPSEEK_API_KEY`).
-
-To sync: commit/push here, pull elsewhere, rerun setup, then `/reload`. Setup does
-not automatically commit, push, or upload anything.
+See **[SETUP.md](SETUP.md)**. Clone outside the live directory, preview, and
+apply. Authenticate and configure private integrations separately. Update the
+checkout yourself and reapply. Nothing from the deployed directory is copied back.
 
 ## Before publishing
 
-Setup installs pre-commit and pre-push hooks. Both fail closed when Gitleaks is
+Install Gitleaks (`brew install gitleaks` on macOS). In the source checkout, review
+`git config --local --get core.hooksPath` and any existing hooks, then explicitly
+set `git config --local core.hooksPath .githooks` if not already configured.
+Deployment does not configure hooks. Both hooks fail closed when Gitleaks is
 missing or reports a finding. They validate exact approved paths, reject
 symlinks/submodules, scan staged blobs rather than working files, and scan Git
 history. Pre-push additionally checks historical paths. CI repeats checks after

@@ -1,61 +1,60 @@
-# Setting up another computer
+# Deploying Pi configuration
 
-Goal: `~/.pi/agent` itself becomes a checkout of `pnettto/pi-agent-config`, so
-`AGENTS.md` is loaded and changes can be pushed/pulled between machines.
-
-## Easiest: ask pi to do it
-
-Install pi, start it anywhere, and paste:
-
-```text
-Set up this machine to use my shared pi config from github.com/pnettto/pi-agent-config
-(branch main), with ~/.pi/agent itself becoming the git checkout. Follow its SETUP.md
-and SHARING.md.
-
-1. Prereqs: make sure git, python3 and gitleaks are installed (brew install gitleaks on macOS).
-2. Back up first: create ~/.pi/pi-agent-config-backup-<timestamp>/ and MOVE (don't delete)
-   into it: any existing ~/.pi/agent/.git, ~/.pi/agent/extensions/.git (old pi-extensions
-   checkout), and any extension/prompt/theme files that differ from the repo versions.
-   Never touch auth.json, settings.json, models.json, mcp.json, sessions/, reports/.
-3. Convert in place: in ~/.pi/agent run git init -b main, add origin
-   https://github.com/pnettto/pi-agent-config.git, fetch, `git reset origin/main`, show me
-   `git status`, then `git checkout -- .` to restore repo files. Report any modified
-   tracked files before overwriting them.
-4. Run `python3 scripts/setup.py` (preview), show me conflicts, then
-   `python3 scripts/setup.py --apply --adopt-identical`. For conflicting files (e.g.
-   keybindings.json) show me the diff and ask which version wins.
-5. Verify: `python3 scripts/check-public.py`, `node --test extensions/tests/*.test.mjs
-   extensions/*/*.test.mjs`, and `git status` must be clean (private files ignored).
-6. Tell me what's still manual: DEEPSEEK_API_KEY env var, pi login, macOS-Keychain-based
-   integrations (Hawk), and Gondolin (cd extensions/gondolin && npm install && ./build-image.sh).
-Don't commit or push anything during setup.
-```
-
-Then run `/reload` in pi.
-
-## Manually
-
-Fresh machine (no `~/.pi/agent` yet):
+Keep the source checkout separate from Pi’s live directory. Deployment needs
+Python 3.8+ on macOS or Linux and does not call Git.
 
 ```sh
-git clone https://github.com/pnettto/pi-agent-config.git ~/.pi/agent
-python3 ~/.pi/agent/scripts/setup.py            # preview
-python3 ~/.pi/agent/scripts/setup.py --apply
+git clone https://github.com/pnettto/pi-agent-config.git ~/Development/pi-agent-config
+cd ~/Development/pi-agent-config
+./setup.sh preview
+./setup.sh apply
 ```
 
-Existing `~/.pi/agent`: follow steps 2–5 of the prompt above yourself.
+Restart Pi (or `/reload` for updates that do not require a restart). To update,
+pull in the checkout yourself, preview, and apply again. The installed files are
+ordinary copies; the checkout need not stay in place for Pi to load them.
+`--agent-dir PATH` overrides `PI_CODING_AGENT_DIR` and `~/.pi/agent`, primarily
+for testing. Some extensions assume the default live directory at runtime.
 
-## Still manual on every machine
+## Existing installation
 
-- `pi` login and `DEEPSEEK_API_KEY` in your shell environment.
-- Keychain-based integrations (e.g. Hawk) are macOS-only and configured locally.
-- Gondolin: `cd ~/.pi/agent/extensions/gondolin && npm install && ./build-image.sh`.
-- Personal `mcp.json` (e.g. AbletonMCP) stays local; create it per machine.
+Preview first. An identical regular file is only taken into management with
+`--adopt-identical`. Back it up first if you might want it back. If a differing
+file or a symlink is reported, review it and move it aside only after making a
+backup. The installer never follows symlinked resource files or directories.
 
-## Day to day
+If `~/.pi/agent` is already the checkout, this is a separate, one-time migration:
 
-- **Share a change:** ask pi to make it; `AGENTS.md` makes it update the allowlists
-  and README, run the checks, commit, and push.
-- **Pick up changes:** `cd ~/.pi/agent && git pull && python3 scripts/setup.py --apply`, then `/reload`.
-- **Settings:** `settings.json` stays per machine. Setup only fills missing keys from
-  `defaults/settings.json`; put shared preferences there deliberately.
+1. Back up the old Git metadata, approved working files (including uncommitted
+   and approved untracked work), and the existing keybindings link and target.
+   Verify the backup and the separate checkout before changing anything live.
+2. Close Pi. Review conflicts against the backup. Move only the backed-up legacy
+   keybindings symlink and any reviewed, differing shared files (typically
+   `AGENTS.md`) aside. Leave unrelated local files and dependencies alone.
+3. From the new checkout, run `./setup.sh preview --adopt-identical`, then apply
+   with the same flag if the preview is as expected. Verify the deployed files
+   before moving the old `.git` outside `~/.pi/agent` for rollback. Keep the backup.
+4. Restart Pi. Verify keybindings, extensions, and access to existing sessions.
+   To roll back immediately, close Pi, restore the old Git metadata and reviewed
+   files/link from backup, and remove the new deployment state after checking that
+   no subsequent apply ran. Restore only affected files, not the directory.
+
+No part of this migration requires moving or replacing the live directory.
+Routine apply does not perform the migration or configure Git hooks.
+
+## Local state and recovery
+
+Authentication, live settings, live models, integrations and sessions are your
+own. If starting fresh, review `defaults/settings.json` and opt in to the settings
+you want. If you use DeepSeek and have no local `models.json`, review and copy
+`defaults/models.json` there and set `DEEPSEEK_API_KEY` locally. Configure Hawk
+credentials, MCP servers, and Gondolin dependencies/images separately. The optional
+managed launcher is a separate tool; see [README.md](README.md).
+
+`.pi-agent-config-state.json` in the live directory records ownership. Do not edit
+or delete it during normal use. Changed managed files block deployment rather than
+being overwritten. Removed resources are pruned only if unchanged. No `unapply`
+command is provided. If apply is interrupted, rerun it with the same source files
+and target; the pending record lets it finish without guessing which writes landed.
+If it reports a conflict, inspect the files before retrying. Do not deploy while Pi
+or another process is editing the targeted files.
