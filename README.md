@@ -13,7 +13,7 @@ themes/        pnetto-dark / pnetto-light themes
 sounds/        Kalimba.mp3 notification chime (self-made)
 AGENTS.md      Agent instructions for maintaining this repo
 SETUP.md       How to set up another computer
-scripts/       Setup and publication checks
+scripts/       Setup, guarded Pi launcher, launcher tests, and publication checks
 ```
 
 Live settings, credentials, sessions, reports, installed dependencies, and local UI state are **not tracked**.
@@ -40,7 +40,7 @@ sessions, reports, or live settings should be added to this repo.
 | `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, restored on shutdown/reload; `/reload` to activate. |
-| `deepseek-web.ts` | `web_search` / `web_fetch` tools via the DeepSeek API |
+| `deepseek-web.ts` | `web_search_deepseek` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors |
 | `btw.ts` | `/btw` opens the panel ready for your question; `/btw <question>` starts answering immediately. Ask about the session even mid-run; answer streams in a shared-style centered conversation panel where you can type follow-ups; never added to context |
@@ -52,6 +52,37 @@ sessions, reports, or live settings should be added to this repo.
 | `notify.ts` | Chime when pi is done or needs permission |
 | `clear-on-quit.ts` | Clears the terminal on exit |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; `--yolo-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
+
+### Guarded Pi startup
+
+The optional tracked `scripts/pi-launcher.py` starts managed Pi only from your
+account's real home at `~/folder/project` or deeper. Home, its immediate children,
+ancestors, and all locations outside home are blocked. Thus `~/.pi` is blocked
+but `~/.pi/agent` is allowed. Symlinks are resolved before checking; `$HOME` cannot
+change the account home used for this policy. Only an explicit `--no-vm` option
+skips the location check (not prompt text, an option value, or text after `--`).
+`--no-gondolin` and `PI_NO_GONDOLIN` do not bypass it. All normal invocations,
+including help/version/update commands, are checked.
+
+```sh
+python3 scripts/manage-pi-launcher.py             # preview
+python3 scripts/manage-pi-launcher.py --apply     # install/repair; back up old launcher
+python3 scripts/manage-pi-launcher.py --check     # read-only launcher + PATH health check
+python3 scripts/test_pi_launcher.py              # isolated tests, no live update/VM
+# Alternatively, include installation in normal setup:
+python3 scripts/setup.py --apply --install-launcher
+```
+
+The local `bin/pi` links to the tracked launcher declared in `resources.json`.
+Python 3 must remain installed and the source checkout must remain in place.
+The launcher preserves managed release selection, Node PATH setup, and the managed
+install environment. Pi 1.5.2's managed updater changes `install/current-version`,
+not this launcher, so normal updates retain the guard. After updates/reinstalls,
+run `--check`; if an installer replaced the entry point, rerun `--apply` and
+check again. Backups stay private in `setup-backups/`. Future updater changes
+cannot be guaranteed; direct executable/SDK invocation and shell aliases bypass
+this entry-point policy. It is not a filesystem sandbox or access restriction
+after startup. Health checks inspect PATH executables, not shell functions/aliases.
 
 ### Gondolin startup allowances
 

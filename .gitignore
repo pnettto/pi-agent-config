@@ -82,6 +82,9 @@
 !/public-files.json
 !/resources.json
 !/scripts/check-public.py
+!/scripts/pi-launcher.py
+!/scripts/manage-pi-launcher.py
+!/scripts/test_pi_launcher.py
 !/scripts/setup.py
 !/scripts/test_public.py
 !/themes/pnetto-dark.json

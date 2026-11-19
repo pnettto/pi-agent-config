@@ -24,6 +24,9 @@
     "extensions/tool-calls.ts",
     "extensions/yolo.ts"
   ],
+  "launchers": [
+    "scripts/pi-launcher.py"
+  ],
   "prompts": [
     "prompts/report.md"
   ],

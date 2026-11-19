@@ -18,7 +18,12 @@ the agent directory under `~/.pi/pi-extensions-backup-*`.
 - `themes/`: `pnetto-dark` / `pnetto-light` themes.
 - `sounds/Kalimba.mp3`: self-made notification chime used by `notify.ts`.
 - `AGENTS.md`: agent instructions for maintaining this repo.
-- `resources.json`: explicit resources connected by setup.
+- `scripts/pi-launcher.py`: tracked, pre-start home/depth guard for managed Pi.
+- `scripts/manage-pi-launcher.py`: explicit launcher install/repair and read-only PATH check;
+  replaced launchers are backed up privately in `setup-backups/`. `bin/` stays untracked.
+- `scripts/test_pi_launcher.py`: isolated policy, release-switch, and repair tests.
+- `resources.json`: explicit resources connected by setup; `launchers` are installed
+  only with `--install-launcher` or the explicit launcher manager, never ordinary setup.
 - `public-files.json`: exact files permitted in the Git index.
 
 The root `.gitignore` denies everything by default and allows exact source paths.
@@ -36,6 +41,12 @@ install publication hooks. Setup supports a checkout at the agent directory or
 an external source checkout. It never replaces conflicting files. With
 `--adopt-identical`, identical existing files are backed up to ignored local
 `setup-backups/` before linking.
+
+For the optional startup guard, run `python3 scripts/manage-pi-launcher.py --apply`
+(or setup with `--apply --install-launcher`). Run the manager with `--check` after
+updates/reinstalls; repair with `--apply` if necessary. Normal Pi 1.5.2 managed
+updates preserve this entry point; arbitrary future installers are not guaranteed.
+See README for the location policy, `--no-vm` bypass, dependencies and limitations.
 
 Live settings stay local: setup only fills missing defaults recursively. It never
 copies local settings into defaults. Later changes to defaults do not override

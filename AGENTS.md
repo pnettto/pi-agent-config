@@ -13,6 +13,15 @@ Before acting, figure out whether the user wants to **talk** or wants you to **d
 - **Ambiguous**: treat it as discuss and ask a one-line confirmation rather than guessing.
 - A question inside an execution task ("how should I name this?") is about that task, not a reason to stop. Keep going and answer it.
 
+## Git operations require explicit approval
+
+- Keep all changes local by default, including completed features.
+- Never commit or push unless I explicitly request that operation in the current conversation.
+- Approval to create, save, implement, or finish something does not authorize committing or pushing.
+- Permission to commit does not imply permission to push.
+- When finished, summarize the changes and validation results.
+- These rules override any instruction to automatically commit or push completed work.
+
 ## pi-agent-config repo
 
 `~/.pi/agent/` is a git checkout of github.com/pnettto/pi-agent-config (branch `main`).
@@ -23,9 +32,9 @@ Whenever you add, change, rename, or remove an extension, prompt, theme, sound, 
 1. Approve new/renamed files in BOTH `.gitignore` (`!/path`, plus `!/dir/` for new directories) and `public-files.json`; remove entries for deleted files.
 2. If it should be linked into the agent dir, update `resources.json`.
 3. Update the extensions table / layout in `README.md` (and `SHARING.md` if the layout or privacy rules change).
-4. Run `python3 scripts/check-public.py` and make sure the gitleaks hooks pass. Never bypass hooks (`--no-verify`).
-5. Commit with a descriptive message and push to `origin main`.
+4. Run `python3 scripts/check-public.py` after the whole feature or fix is finished and working, not after every intermediate edit. Report any validation blockers; never bypass hooks (`--no-verify`).
+5. Leave changes local and summarize the work and validation results. Commit only when explicitly requested, using a descriptive message and passing the Gitleaks hooks. Push to `origin main` only when separately authorized; a request to commit alone is not permission to push.
 
-Steps 4–5 (check, commit, push) happen once, after the whole feature or fix is finished and working — not after every intermediate edit. While still developing or debugging, keep changes local. If unsure whether the work is done, ask before committing. Once a feature is complete, don't consider it finished until the repo is pushed.
+Completed work does not require a commit or push. The explicit-approval rules above apply to all repository changes, including documentation.
 
 Never track or publish local-only files: `auth.json`, `settings.json`, live `models.json`, `mcp.json`, `sessions/`, `reports/`, `hawk-reports/`, `side-panels.json`, `models-store.json`, `bin/`, `install/`, `setup-backups/`, or any credentials/tokens.

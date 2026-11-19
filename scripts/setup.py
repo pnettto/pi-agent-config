@@ -14,6 +14,7 @@ def main():
     p.add_argument('--agent-dir', type=Path, default=Path(os.environ.get('PI_CODING_AGENT_DIR', str(Path.home()/'.pi/agent'))))
     p.add_argument('--apply', action='store_true', help='apply changes (default: preview)')
     p.add_argument('--adopt-identical', action='store_true', help='back up identical existing files outside repo, then link them')
+    p.add_argument('--install-launcher', action='store_true', help='also install/repair the guarded managed Pi launcher (backs up the previous launcher)')
     args = p.parse_args()
     agent = args.agent_dir.expanduser().resolve()
     if ROOT in agent.parents:
@@ -23,6 +24,8 @@ def main():
     conflicts = []
     backups = []
     for kind, names in resources.items():
+        if kind == 'launchers':
+            continue  # Explicit opt-in; installation backs up rather than refusing the old launcher.
         for name in names:
             source = ROOT/name
             if not source.exists() or ROOT not in source.resolve().parents:
@@ -65,6 +68,11 @@ def main():
         existing = ROOT/'.git/hooks'/hook
         if not old_hooks and existing.exists():
             raise SystemExit(f'Refusing to bypass existing hook: {existing}')
+    if args.install_launcher:
+        command = ['python3', str(ROOT/'scripts/manage-pi-launcher.py'), '--agent-dir', str(agent)]
+        if args.apply:
+            command.append('--apply')
+        subprocess.run(command, check=True)
     if not args.apply:
         print('Preview only. Run again with --apply. Hooks will require Gitleaks to commit/push.')
         return
