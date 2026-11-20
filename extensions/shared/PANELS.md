@@ -21,6 +21,16 @@
   overlay with the file list on the left and the selected file/diff preview on the
   right, with independent scrolling. Right focuses the preview; Left returns to the list. Domain controls and existing
   minimum terminal widths are preserved; these layouts do not yet add search.
+  Explorer’s `z` toggles a full-screen Zen reader in the same overlay, hiding the
+  tree and conversation (including the input dock). This deliberate exception to
+  the shared panel dimensions fills every terminal cell while centering a document
+  capped at 100 content columns plus its gutter, with two blank rows above/below
+  the reader (reduced on short terminals). `z`/Esc/Left/`q` restores the
+  previous pane and reading position; Ctrl+F closes it. Zen retains the themed
+  preview renderer and scrolling, and remains visible on narrow terminals. Reader
+  panes claim only mouse-wheel events; presses/drags/releases pass through to Pi’s
+  native text selection/copy and OSC 8 Markdown link activation. Tree clicks
+  remain handled by the explorer.
   Git's `d` shortcut switches and saves inline/side-by-side diff layout; the same
   preference is exposed under Git Changes settings. Split diffs align old/new
   lines and share scrolling/hunk navigation, with inline fallback for narrow

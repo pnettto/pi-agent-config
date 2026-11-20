@@ -732,3 +732,178 @@ test('Git split renderer respects real Unicode column widths and layout save err
  for (const width of [8,24,60,90,104,180,200]) assert.ok(split.component().render(width).every(line => utils.visibleWidth(line) <= Math.min(180,width)));
  assert.match(split.render(), /Side by side/);
 });
+
+test('Explorer z fills the screen with a centered 100-column document and restores the previous pane', async t => {
+ const h = setup(t);
+ fs.writeFileSync(path.join(h.root, 'b.txt'), Array.from({length: 1000}, (_, i) => `line ${i + 1}`).join('\n'));
+ await h.open(); const c = h.component();
+ c.handleInput('down'); h.render();
+ c.handleInput('z');
+ assert.equal(h.options.overlayOptions().width, 120);
+ assert.equal(h.options.overlayOptions().maxHeight, 30);
+ assert.equal(h.options.overlayOptions().margin, 0);
+ const lines = h.render().split('\n');
+ assert.equal(lines.length, 30);
+ assert.ok(lines.every(line => line.length === 120));
+ assert.ok([...lines.slice(0, 2), ...lines.slice(-2)].every(line => line.trim() === ''));
+ assert.match(lines[2], /^ {6}ZEN · b.txt/); // 100 content columns + 7 gutter, centered
+ assert.match(lines[3], /^ {6}   1 │ line 1/);
+ assert.match(lines.at(-3), /1–24\/1000/);
+ assert.doesNotMatch(lines.join('\n'), /Explorer ·|PREVIEW|folder/);
+ assert.equal(h.reader(), undefined); // reuse the existing overlay
+ c.handleInput('shift+down'); assert.match(h.render(), /6–29\/1000/);
+ c.handleInput('pageDown'); assert.match(h.render(), /30–53\/1000/);
+ c.handleInput('pageUp'); assert.match(h.render(), /6–29\/1000/);
+ c.handleMouse({type: 'wheel', x: 0, wheelDelta: 3}); assert.match(h.render(), /9–32\/1000/);
+ c.handleMouse({type: 'click', button: 'left', x: 5, y: 1}); // must not select the tree hidden behind Zen
+ c.handleInput('z');
+ assert.equal(h.options.overlayOptions().width, 108);
+ assert.match(h.render(), /PREVIEW · b.txt/);
+ assert.match(h.render(), /9–22\/1000/);
+ c.handleInput('up'); assert.doesNotMatch(h.render(), /PREVIEW · b.txt/); // tree focus restored
+ c.handleInput('down'); c.handleInput('right'); h.render(); c.handleInput('z'); h.render();
+ c.handleInput('escape'); assert.match(h.render(), /READER · b.txt/); // reader focus restored
+ assert.equal(h.closed(), 0);
+ c.handleInput('escape'); assert.match(h.render(), /PREVIEW · b.txt/);
+ c.handleInput('escape'); assert.equal(h.closed(), 1);
+});
+
+test('Zen preserves source-line position across reflow, scrolls to EOF, and Ctrl+F closes and resets it', async t => {
+ const h = setup(t);
+ fs.writeFileSync(path.join(h.root, 'b.txt'), Array.from({length: 100}, (_, i) => `source ${i + 1}: ` + 'x'.repeat(220)).join('\n'));
+ await h.open(); const c = h.component(); c.handleInput('down'); c.handleInput('right'); h.render();
+ c.handleInput('shift+down'); c.handleInput('up'); const before = h.render();
+ const firstSource = before.split('\n')[2].slice(42).match(/(\d+) │/)[1];
+ c.handleInput('z');
+ let lines = h.render().split('\n');
+ assert.match(lines[3], new RegExp(`${firstSource} │ source ${firstSource}:`));
+ assert.equal(lines[3].trimEnd().split('│ ')[1].length, 100);
+ c.handleInput('z'); assert.match(h.render().split('\n')[2].slice(42), new RegExp(`${firstSource} │ source ${firstSource}:`));
+ c.handleInput('z'); h.render(); c.handleInput('end');
+ assert.match(h.render(), /source 100:/);
+ c.handleInput('home'); assert.match(h.render(), /1–24\//);
+ c.handleInput('ctrl+f'); assert.equal(h.closed(), 1); assert.ok(h.focusRestored());
+ await h.open(); assert.match(h.render(), /Explorer ·/); assert.equal(h.options.overlayOptions().width, 108);
+});
+
+test('Zen ignores folders/unreadable files and remains navigable if its file disappears', async t => {
+ for (const kind of ['folder', 'disabled', 'binary', 'large']) {
+  const h = setup(t, kind === 'disabled' ? {extensionPreferences: {'file-explorer': {textReader: false}}} : {});
+  if (kind === 'binary') fs.writeFileSync(path.join(h.root, 'b.txt'), Buffer.from([0,1,2]));
+  if (kind === 'large') fs.writeFileSync(path.join(h.root, 'b.txt'), 'x'.repeat(2 * 1024 * 1024 + 1));
+  await h.open(); if (kind !== 'folder') h.component().handleInput('down');
+  h.component().handleInput('z'); assert.doesNotMatch(h.render(), /ZEN ·/);
+  assert.equal(h.calls.length, 1); // never launch an external app
+ }
+ const h = setup(t); await h.open(); const c = h.component();
+ c.handleInput('down'); h.render(); c.handleInput('z'); h.render();
+ fs.unlinkSync(path.join(h.root, 'b.txt')); h.tick();
+ assert.match(h.render(), /Select a file to preview/);
+ c.handleInput('q'); assert.match(h.render(), /Explorer ·/); assert.equal(h.closed(), 0);
+});
+
+test('Zen handles real Unicode widths, tiny terminals, resize, Markdown styling and theme invalidation', async t => {
+ const utils = await markdownUtils();
+ let layouts = 0;
+ class CountingMarkdown extends utils.Markdown { render(width) { layouts++; assert.ok(width <= 100); return super.render(width); } }
+ const h = setup(t, {}, {...utils, Markdown: CountingMarkdown});
+ fs.writeFileSync(path.join(h.root, 'a.md'), markdownFixture + '\n' + '中文 🌿 **wrapped paragraph** '.repeat(200));
+ await h.open(); const c = h.component(); c.handleInput('down'); h.render(); c.handleInput('z');
+ let output = h.render();
+ assert.match(stripAnsi(output), /ZEN · a.md/);
+ assert.ok(output.includes(utils.getMarkdownTheme().bold('strong emphasis')));
+ assert.doesNotMatch(stripAnsi(output), /# A beautiful document/);
+ const initial = layouts; c.handleInput('down'); h.render(); h.render(); assert.equal(layouts, initial);
+ for (const columns of [240, 110, 80, 24, 8, 1]) for (const rows of [80, 30, 5, 2, 1]) {
+  h.tui.terminal.columns = columns; h.tui.terminal.rows = rows;
+  const options = h.options.overlayOptions();
+  assert.equal(options.width, columns); assert.equal(options.maxHeight, rows);
+  assert.equal(options.visible(columns), true); // Zen keeps working below the normal 90-column minimum
+  const lines = c.render(columns);
+  assert.equal(lines.length, rows);
+  assert.ok(lines.every(line => utils.visibleWidth(line) === columns));
+ }
+ h.tui.terminal.columns = 120; h.tui.terminal.rows = 30;
+ await markdownUtils('light'); c.invalidate(); c.handleInput('home'); output = h.render();
+ assert.ok(output.includes(utils.getMarkdownTheme().heading(utils.getMarkdownTheme().bold(utils.getMarkdownTheme().underline('A beautiful document')))));
+ c.handleInput('left'); assert.match(h.render(), /PREVIEW · a.md/);
+});
+
+test('real fullscreen compositor masks the conversation and dock in Zen, then restores the explorer bounds', async t => {
+ const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+ const h = setup(t, {}, {truncateToWidth: utils.truncateToWidth, visibleWidth: utils.visibleWidth, wrapTextWithAnsi: utils.wrapTextWithAnsi});
+ const terminal = Object.assign(h.tui.terminal, {kittyProtocolActive: false, start(){}, stop(){}, write(){}, hideCursor(){}, showCursor(){}, moveBy(){}, clearLine(){}, clearFromCursor(){}, clearScreen(){}});
+ const renderer = new utils.TuiAltScreen(terminal, false);
+ t.after(() => renderer.stop());
+ renderer.addChild(new utils.Text('PRIVATE_CONVERSATION\nPRIVATE_INPUT_DOCK', 0, 0));
+ fs.writeFileSync(path.join(h.root, 'b.txt'), 'DOCUMENT_CONTENT\n' + 'x'.repeat(220));
+ await h.open(); const c = h.component(); c.handleInput('down');
+ const overlay = renderer.showOverlay(c, h.options.overlayOptions());
+ renderer.start(); renderer.renderNow();
+ assert.ok(overlay.getBounds().width < terminal.columns);
+ c.handleInput('z');
+ for (const [columns, rows] of [[120,30], [240,80], [65,20]]) {
+  terminal.columns = columns; terminal.rows = rows;
+  renderer.renderNow();
+  const bounds = overlay.getBounds();
+  assert.equal(bounds.row, 0); assert.equal(bounds.col, 0);
+  assert.equal(bounds.width, columns); assert.equal(bounds.height, rows);
+  const screen = stripAnsi(renderer.getScreenLines().join('\n'));
+  assert.match(screen, /ZEN · b.txt/); assert.match(screen, /DOCUMENT_CONTENT/);
+  assert.doesNotMatch(screen, /PRIVATE_CONVERSATION|PRIVATE_INPUT_DOCK|Explorer ·/);
+ }
+ terminal.columns = 120; terminal.rows = 30;
+ c.handleInput('escape'); renderer.renderNow();
+ assert.equal(overlay.getBounds().width, 108);
+ assert.match(stripAnsi(renderer.getScreenLines().join('\n')), /Explorer ·/);
+ overlay.hide();
+});
+
+test('native fullscreen selection and Markdown link clicks work in both the preview and Zen reader', async t => {
+ const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+ const capabilities = utils.getCapabilities();
+ utils.setCapabilities({...capabilities, hyperlinks: true});
+ t.after(() => utils.setCapabilities(capabilities));
+ const markdown = await markdownUtils();
+ for (const kind of ['txt', 'md']) {
+  const h = setup(t, {}, markdown);
+  fs.writeFileSync(path.join(h.root, `a.${kind}`), 'SelectMe\n\n[Documentation](https://example.com/reader)');
+  const terminal = Object.assign(h.tui.terminal, {kittyProtocolActive: false, start(){}, stop(){}, write(){}, hideCursor(){}, showCursor(){}, moveBy(){}, clearLine(){}, clearFromCursor(){}, clearScreen(){}});
+  const copied = [], opened = [];
+  const renderer = new utils.TuiAltScreen(terminal, false, undefined, {copyOnSelect: false,
+   copySelection: async text => { copied.push(text); return true; }, openUrl: url => opened.push(url)});
+  t.after(() => renderer.stop());
+  renderer.addChild(new utils.Text('Conversation behind reader', 0, 0));
+  await h.open(); const c = h.component(); c.handleInput('down');
+  const overlay = renderer.showOverlay(c, h.options.overlayOptions()); renderer.start();
+  const point = text => {
+   const lines = renderer.getScreenLines();
+   const y = lines.findIndex(line => line.includes(text)); assert.ok(y >= 0, text);
+   return {x: utils.visibleWidth(lines[y].slice(0, lines[y].indexOf(text))), y};
+  };
+  const mouse = (button, p, release = false) => renderer.handleMouseEvent({button, ...p, release});
+  const select = async text => {
+   renderer.resetTextSelection();
+   const start = point(text), end = {...start, x: start.x + text.length - 1};
+   mouse(0, start); mouse(32, end); mouse(0, end, true);
+   assert.ok(renderer.hasActiveSelection());
+   assert.equal(await renderer.copyActiveSelectionToClipboard(), true);
+   assert.equal(copied.at(-1), text);
+  };
+  for (const zen of [false, true]) {
+   if (zen) c.handleInput('z');
+   renderer.renderNow(); await select('SelectMe');
+   if (kind === 'md') {
+    renderer.renderNow(); await select('Documentation'); // dragging a link selects instead of opening
+    assert.equal(opened.length, zen ? 1 : 0);
+    renderer.resetTextSelection(); renderer.renderNow();
+    const link = point('Documentation'); mouse(0, link); mouse(0, link, true);
+    assert.equal(opened.at(-1), 'https://example.com/reader');
+    assert.equal(opened.length, zen ? 2 : 1);
+   }
+   assert.equal(h.closed(), 0);
+   assert.equal(h.editorText(), ''); // no focus stealing or accidental file reference
+  }
+  overlay.hide();
+ }
+});

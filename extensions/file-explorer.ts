@@ -43,6 +43,7 @@ function saveShowHidden(v: boolean) {
  *   c         clear change markers
  *   Selecting files automatically previews text (rendered Markdown for .md/.markdown) to the right of the tree.
  *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
+ *   z         toggle full-screen Zen reader (100 content columns); z/Esc returns to prior pane.
  * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, ←/Esc/q return to tree.
  *   esc / q   close panel and return to editor
  *
@@ -57,6 +58,8 @@ function saveShowHidden(v: boolean) {
  * folders are auto-expanded; git status decorations are shown when in a repo.
  */
 
+const ZEN_CONTENT_WIDTH = 100;
+const ZEN_VERTICAL_PADDING = 2;
 const PANEL_WIDTH = 40;
 const MIN_TERM_WIDTH = 90;
 const MAX_DIR_ENTRIES = 500;
@@ -89,12 +92,15 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	let handle: any | undefined;
 	let closePanel: (() => void) | undefined;
 	let viewerFocused = false;
+	let zen = false;
+	let preZenViewerFocused = false;
 	let previewKey = "";
 	let previewPath: string | undefined;
 	let previewText = "";
 	let previewReadable = false;
 	let previewOffset = 0;
 	let previewWidth = -1;
+	let previewContentCap = Infinity;
 	let previewLines: string[] = [];
 	let previewNumbers: (number | undefined)[] = [];
 	let previewNumberWidth = 2;
@@ -222,7 +228,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const startPolling = () => {
 		if (refreshTimer) return;
 		refreshTimer = setInterval(() => {
-			if (!handle || handle.isHidden() || (tuiRef?.terminal?.columns ?? MIN_TERM_WIDTH) < MIN_TERM_WIDTH) return;
+			if (!handle || handle.isHidden() || (!zen && (tuiRef?.terminal?.columns ?? MIN_TERM_WIDTH) < MIN_TERM_WIDTH)) return;
 			// Only root and expanded directories are read by rows(). Keep selection on its path.
 			const selectedPath = rows()[selected]?.abs;
 			rowsCache = undefined;
@@ -235,7 +241,8 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		refreshTimer.unref();
 	};
 
-	const panelHeight = () => Math.max(1, panelViewport(tuiRef).height - 5);
+	const zenPadding = () => Math.max(0, Math.min(ZEN_VERTICAL_PADDING, Math.floor(((tuiRef?.terminal?.rows ?? 30) - 3) / 2)));
+	const panelHeight = () => Math.max(1, zen ? (tuiRef?.terminal?.rows ?? 30) - 2 - 2 * zenPadding() : panelViewport(tuiRef).height - 5);
 
 	const revealPath = (abs: string) => {
 		let dir = path.dirname(abs);
@@ -337,8 +344,12 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const handleMouse = (ev: any) => {
 		// Border and title occupy rows 0..1; tree content starts at row 2.
 		const h = panelHeight();
-		if ((ev.x ?? 0) >= renderedListWidth) {
-			if (ev.type === "wheel") { previewOffset += ev.wheelDelta ?? 0; clampPreview(); }
+		if (zen || (ev.x ?? 0) >= renderedListWidth) {
+			// Let Pi own presses/drags/releases: it selects displayed text and activates
+			// OSC 8 Markdown links. Claim only wheel events for independent reader scrolling.
+			if (ev.type !== "wheel") return { handled: false };
+			previewOffset += ev.wheelDelta ?? 0;
+			clampPreview();
 			tuiRef?.requestRender();
 			return { handled: true };
 		}
@@ -416,6 +427,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 						previewMarkdown?.invalidate();
 					},
 					dispose: () => {
+						zen = false;
 						viewerFocused = false;
 						previewKey = "";
 						previewMarkdown = undefined;
@@ -434,11 +446,12 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			{
 				...panelOverlay(() => tuiRef),
 				overlayOptions: () => ({
-					...panelOverlay(() => tuiRef).overlayOptions,
-					get maxHeight() { return panelViewport(tuiRef).height; },
-					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
+					get anchor() { return zen ? "top-left" as const : "center" as const; },
+					get width() { return zen ? tuiRef?.terminal?.columns ?? PANEL.width : panelViewport(tuiRef).width; },
+					get maxHeight() { return zen ? tuiRef?.terminal?.rows ?? 30 : panelViewport(tuiRef).height; },
+					get margin() { return zen ? 0 : panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
-					visible: (w: number) => w >= MIN_TERM_WIDTH,
+					visible: (w: number) => zen || w >= MIN_TERM_WIDTH,
 				}),
 				onHandle: (h) => {
 					handle = h;
@@ -450,6 +463,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	};
 
 	const close = () => {
+		zen = false;
 		viewerFocused = false;
 		stopPolling();
 		if (handle?.isFocused()) unfocusPanel(); // hand focus back before removing
@@ -466,7 +480,22 @@ export default function fileExplorer(pi: ExtensionAPI) {
 
 	const handleInput = (data: string) => {
 		syncPreview();
-		if (viewerFocused && !matchesKey(data, "ctrl+f")) {
+		if (zen && (data === "z" || data === "q" || data === "h" || matchesKey(data, "escape") || matchesKey(data, "left"))) {
+			zen = false;
+			viewerFocused = preZenViewerFocused;
+			tuiRef?.requestRender();
+			return;
+		}
+		if (data === "z") {
+			if (previewReadable) {
+				preZenViewerFocused = viewerFocused;
+				zen = true;
+				viewerFocused = true;
+				tuiRef?.requestRender();
+			}
+			return;
+		}
+		if ((zen || viewerFocused) && !matchesKey(data, "ctrl+f")) {
 			if (matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q") viewerFocused = false;
 			else if (matchesKey(data, "shift+up")) previewOffset -= 5;
 			else if (matchesKey(data, "shift+down")) previewOffset += 5;
@@ -537,8 +566,87 @@ export default function fileExplorer(pi: ExtensionAPI) {
 
 	// ---------- render ----------
 
+	const layoutPreview = (inner: number, contentCap = Infinity) => {
+		const gutterWidth = () => previewReadable && inner >= previewNumberWidth + 4 ? previewNumberWidth + 3 : 0;
+		if (previewWidth !== inner || previewContentCap !== contentCap) {
+			// Preserve the top source line when changing layouts; Markdown uses display rows.
+			let anchor = previewOffset;
+			while (anchor > 0 && previewNumbers[anchor] === undefined) anchor--;
+			const sourceLine = !previewMarkdown && previewWidth >= 0 ? previewNumbers[anchor] : undefined;
+			const continuation = previewOffset - anchor;
+			// Cache layout/highlighting across scrolls; reserve gutter space before wrapping.
+			const sourceLines = previewText.split("\n");
+			previewNumberWidth = Math.max(2, String(sourceLines.length).length);
+			for (;;) {
+				const contentWidth = Math.max(1, Math.min(contentCap, inner - gutterWidth()));
+				try {
+					previewLines = previewMarkdown ? previewMarkdown.render(contentWidth) : [];
+				} catch {
+					// Malformed Markdown must never break the explorer; keep the source readable.
+					previewMarkdown = undefined;
+				}
+				if (previewMarkdown) {
+					if (!previewLines.length) previewLines = [""];
+					// Rendered Markdown has no 1:1 source mapping: number its display rows.
+					previewNumbers = previewLines.map((_, i) => i + 1);
+				} else {
+					previewNumbers = [];
+					previewLines = sourceLines.flatMap((line, i) => {
+						const wrapped = line ? wrapTextWithAnsi(line, contentWidth) : [""];
+						for (let j = 0; j < wrapped.length; j++) previewNumbers.push(j === 0 ? i + 1 : undefined);
+						return wrapped;
+					});
+				}
+				const digits = String(previewMarkdown ? previewLines.length : sourceLines.length).length;
+				if (digits <= previewNumberWidth) break;
+				// Wrapping can increase Markdown's row count enough to need another digit.
+				previewNumberWidth = digits;
+			}
+			if (sourceLine !== undefined) {
+				const index = previewNumbers.indexOf(sourceLine);
+				if (index >= 0) {
+					let next = index + 1;
+					while (next < previewNumbers.length && previewNumbers[next] === undefined) next++;
+					previewOffset = index + Math.min(continuation, next - index - 1);
+				}
+			}
+			previewWidth = inner;
+			previewContentCap = contentCap;
+		}
+		return gutterWidth;
+	};
+
+	const previewLine = (index: number, gutter: number) => {
+		if (index >= previewLines.length) return "";
+		const number = previewNumbers[index];
+		return (gutter ? themeRef.fg("dim", `${(number === undefined ? "" : String(number)).padStart(previewNumberWidth)} │ `) : "") + previewLines[index];
+	};
+
+	const renderZen = (width: number): string[] => {
+		const w = Math.max(1, width), height = Math.max(1, tuiRef?.terminal?.rows ?? 30);
+		// Cap the document itself at 100 columns, in addition to its line-number gutter.
+		const gutter = layoutPreview(w, ZEN_CONTENT_WIDTH)();
+		clampPreview();
+		const columnWidth = Math.min(w, ZEN_CONTENT_WIDTH + gutter);
+		const left = " ".repeat(Math.max(0, Math.floor((w - columnWidth) / 2)));
+		const fit = (text: string) => {
+			const line = left + truncateToWidth(text, columnWidth);
+			return line + " ".repeat(Math.max(0, w - visibleWidth(line)));
+		};
+		const label = (previewPath ? path.relative(root, previewPath) : "File").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
+		const padding = zenPadding();
+		const blank = " ".repeat(w);
+		const out = Array<string>(padding).fill(blank);
+		out.push(fit(themeRef.fg("accent", themeRef.bold(`ZEN · ${label}`))));
+		for (let i = 0; i < Math.max(0, height - 2 - 2 * padding); i++) out.push(fit(previewLine(previewOffset + i, gutter)));
+		if (height > 1) out.push(fit(themeRef.fg("muted", `${previewMarkdown ? "rows " : ""}${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + panelHeight())}/${previewLines.length} · ↑↓ scroll · z/Esc back · ^F close`)));
+		out.push(...Array<string>(padding).fill(blank));
+		return out;
+	};
+
 	const render = (width: number): string[] => {
 		syncPreview();
+		if (zen) return renderZen(width);
 		const th = themeRef;
 		const totalWidth = Math.max(1, Math.min(PANEL.width, width));
 		const w = Math.min(PANEL_WIDTH, totalWidth);
@@ -592,58 +700,23 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			out.push(chrome.frame(line));
 		}
 
-		const hint = focused ? " ↑↓ browse · → read · ⏎ @ " : " ^F close · /explorer ";
+		const hint = focused ? " ↑↓ browse · → read · z zen · ⏎ @ " : " ^F close · /explorer ";
 		const pos = list.length ? ` ${selected + 1}/${list.length} ` : "";
 		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
 		if (pw < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out);
 		const previewChrome = panelChrome(th, pw, tuiRef?.terminal?.rows ?? 30, tuiRef);
-		const gutterWidth = () => previewReadable && previewChrome.inner >= previewNumberWidth + 4 ? previewNumberWidth + 3 : 0;
-		if (previewWidth !== previewChrome.inner) {
-			// Cache layout/highlighting across scrolls; reserve gutter space before wrapping.
-			const sourceLines = previewText.split("\n");
-			previewNumberWidth = Math.max(2, String(sourceLines.length).length);
-			for (;;) {
-				const contentWidth = Math.max(1, previewChrome.inner - gutterWidth());
-				try {
-					previewLines = previewMarkdown ? previewMarkdown.render(contentWidth) : [];
-				} catch {
-					// Malformed Markdown must never break the explorer; keep the source readable.
-					previewMarkdown = undefined;
-				}
-				if (previewMarkdown) {
-					if (!previewLines.length) previewLines = [""];
-					// Rendered Markdown has no 1:1 source mapping: number its display rows.
-					previewNumbers = previewLines.map((_, i) => i + 1);
-				} else {
-					previewNumbers = [];
-					previewLines = sourceLines.flatMap((line, i) => {
-						const wrapped = line ? wrapTextWithAnsi(line, contentWidth) : [""];
-						for (let j = 0; j < wrapped.length; j++) previewNumbers.push(j === 0 ? i + 1 : undefined);
-						return wrapped;
-					});
-				}
-				const digits = String(previewMarkdown ? previewLines.length : sourceLines.length).length;
-				if (digits <= previewNumberWidth) break;
-				// Wrapping can increase Markdown's row count enough to need another digit.
-				previewNumberWidth = digits;
-			}
-			previewWidth = previewChrome.inner;
-		}
+		const gutterWidth = layoutPreview(previewChrome.inner);
 		clampPreview();
 		const frame = previewChrome.frame;
 		const row = list[selected];
 		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
-		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · ← browser" : "→ focus preview";
+		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · z zen · ← browser" : "→ focus preview · z zen";
 		const position = previewReadable ? ` · ${previewMarkdown ? "rows " : ""}${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
 		const preview = [
 			previewChrome.border(true), frame(th.bold(previewTitle)),
 			...Array.from({ length: h }, (_, i) => {
-				const index = previewOffset + i;
-				if (index >= previewLines.length) return frame("");
-				const number = previewNumbers[index];
-				const gutter = gutterWidth() ? th.fg("dim", `${(number === undefined ? "" : String(number)).padStart(previewNumberWidth)} │ `) : "";
-				return frame(gutter + previewLines[index]);
+				return frame(previewLine(previewOffset + i, gutterWidth()));
 			}),
 			frame(th.fg("muted", position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
 		];
