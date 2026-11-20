@@ -1,5 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { getMarkdownTheme } from "@earendil-works/pi-coding-agent";
+import { Markdown, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -40,7 +41,7 @@ function saveShowHidden(v: boolean) {
  *   enter (file) add @path to the message (focus stays)
  *   .         toggle hidden files (tree and Git status auto-refresh every 3s while open)
  *   c         clear change markers
- *   Selecting files automatically previews text to the right of the tree, in this same overlay.
+ *   Selecting files automatically previews text (rendered Markdown for .md/.markdown) to the right of the tree.
  *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
  * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, ←/Esc/q return to tree.
  *   esc / q   close panel and return to editor
@@ -95,6 +96,9 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	let previewOffset = 0;
 	let previewWidth = -1;
 	let previewLines: string[] = [];
+	let previewNumbers: (number | undefined)[] = [];
+	let previewNumberWidth = 2;
+	let previewMarkdown: Markdown | undefined;
 	let renderedListWidth = PANEL_WIDTH;
 	let tuiRef: any | undefined;
 	let panelComp: any | undefined;
@@ -299,6 +303,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		previewPath = row?.abs;
 		previewKey = key;
 		previewReadable = false;
+		previewMarkdown = undefined;
 		previewWidth = -1;
 		if (!sameFile) previewOffset = 0;
 		previewText = !row || row.isDir ? "Select a file to preview." : !enabled ? "Text preview disabled · press o to open externally." : "Preview unavailable · press o to open externally.";
@@ -310,6 +315,9 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			if (/[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f\ufffd]/.test(text)) return;
 			previewText = text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").replace(/\f/g, " ");
 			previewReadable = true;
+			if (/\.(md|markdown)$/i.test(row.name)) {
+				previewMarkdown = new Markdown(previewText, 0, 0, getMarkdownTheme());
+			}
 		} catch { previewText = "Could not read file · press o to retry externally."; }
 	};
 
@@ -405,10 +413,14 @@ export default function fileExplorer(pi: ExtensionAPI) {
 					invalidate: () => {
 						rowsCache = undefined;
 						previewWidth = -1;
+						previewMarkdown?.invalidate();
 					},
 					dispose: () => {
 						viewerFocused = false;
 						previewKey = "";
+						previewMarkdown = undefined;
+						previewLines = [];
+						previewNumbers = [];
 						stopPolling();
 						unpatchOutsideClick?.();
 						handle = undefined;
@@ -585,10 +597,37 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
 		if (pw < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out);
 		const previewChrome = panelChrome(th, pw, tuiRef?.terminal?.rows ?? 30, tuiRef);
-		const contentWidth = Math.max(1, previewChrome.inner);
-		if (previewWidth !== contentWidth) {
-			previewLines = previewText.split("\n").flatMap(line => line ? wrapTextWithAnsi(line, contentWidth) : [""]);
-			previewWidth = contentWidth;
+		const gutterWidth = () => previewReadable && previewChrome.inner >= previewNumberWidth + 4 ? previewNumberWidth + 3 : 0;
+		if (previewWidth !== previewChrome.inner) {
+			// Cache layout/highlighting across scrolls; reserve gutter space before wrapping.
+			const sourceLines = previewText.split("\n");
+			previewNumberWidth = Math.max(2, String(sourceLines.length).length);
+			for (;;) {
+				const contentWidth = Math.max(1, previewChrome.inner - gutterWidth());
+				try {
+					previewLines = previewMarkdown ? previewMarkdown.render(contentWidth) : [];
+				} catch {
+					// Malformed Markdown must never break the explorer; keep the source readable.
+					previewMarkdown = undefined;
+				}
+				if (previewMarkdown) {
+					if (!previewLines.length) previewLines = [""];
+					// Rendered Markdown has no 1:1 source mapping: number its display rows.
+					previewNumbers = previewLines.map((_, i) => i + 1);
+				} else {
+					previewNumbers = [];
+					previewLines = sourceLines.flatMap((line, i) => {
+						const wrapped = line ? wrapTextWithAnsi(line, contentWidth) : [""];
+						for (let j = 0; j < wrapped.length; j++) previewNumbers.push(j === 0 ? i + 1 : undefined);
+						return wrapped;
+					});
+				}
+				const digits = String(previewMarkdown ? previewLines.length : sourceLines.length).length;
+				if (digits <= previewNumberWidth) break;
+				// Wrapping can increase Markdown's row count enough to need another digit.
+				previewNumberWidth = digits;
+			}
+			previewWidth = previewChrome.inner;
 		}
 		clampPreview();
 		const frame = previewChrome.frame;
@@ -596,10 +635,16 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
 		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · ← browser" : "→ focus preview";
-		const position = previewReadable ? ` · ${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
+		const position = previewReadable ? ` · ${previewMarkdown ? "rows " : ""}${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
 		const preview = [
 			previewChrome.border(true), frame(th.bold(previewTitle)),
-			...Array.from({ length: h }, (_, i) => frame(previewLines[previewOffset + i] ?? "")),
+			...Array.from({ length: h }, (_, i) => {
+				const index = previewOffset + i;
+				if (index >= previewLines.length) return frame("");
+				const number = previewNumbers[index];
+				const gutter = gutterWidth() ? th.fg("dim", `${(number === undefined ? "" : String(number)).padStart(previewNumberWidth)} │ `) : "";
+				return frame(gutter + previewLines[index]);
+			}),
 			frame(th.fg("muted", position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
 		];
 		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out.map((line, i) => chrome.fit(line, w) + preview[i]!));

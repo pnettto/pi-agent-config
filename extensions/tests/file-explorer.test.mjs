@@ -229,6 +229,180 @@ test("real terminal utilities render Unicode within bounds and recognize modifie
 	assert.equal(h.reader(), undefined);
 });
 
+async function markdownUtils(appearance = "dark") {
+	const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+	const theme = await import(`${bundledModules()}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
+	theme.initTheme(appearance, false);
+	return { Markdown: utils.Markdown, getMarkdownTheme: theme.getMarkdownTheme,
+		truncateToWidth: utils.truncateToWidth, visibleWidth: utils.visibleWidth, wrapTextWithAnsi: utils.wrapTextWithAnsi };
+}
+const stripAnsi = text => text.replace(/\x1b\[[0-9;]*m/g, "");
+const markdownFixture = `# A beautiful document
+
+A paragraph with **strong emphasis**, *gentle emphasis* and \`inline code\`.
+
+## A clear section
+
+- First item
+- Second item
+  - Nested item
+
+> A thoughtful quotation.
+
+| Feature | Status |
+| --- | --- |
+| Tables | Ready |
+
+\`\`\`javascript
+const greeting = "hello";
+console.log(greeting);
+\`\`\`
+
+[Documentation](https://example.com)
+`;
+
+test("Markdown selection automatically renders themed headings, emphasis, lists, quotes, tables and highlighted code", async t => {
+	for (const appearance of ["dark", "light"]) {
+		const utils = await markdownUtils(appearance);
+		for (const extension of ["md", "MARKDOWN"]) {
+			const h = setup(t, {}, utils);
+			fs.writeFileSync(path.join(h.root, `a.${extension}`), markdownFixture);
+			h.tui.terminal.rows = 80; h.tui.terminal.columns = 180;
+			await h.open();
+			h.component().handleInput("down"); // select, no read/open action
+			const output = h.render(), plain = stripAnsi(output);
+			assert.match(plain, /PREVIEW/);
+			assert.match(plain, /A beautiful document/);
+			assert.doesNotMatch(plain, /# A beautiful document|## A clear section|\*\*strong emphasis\*\*|\*gentle emphasis\*|`inline code`/);
+			assert.ok(output.includes(utils.getMarkdownTheme().heading(utils.getMarkdownTheme().bold(utils.getMarkdownTheme().underline("A beautiful document")))));
+			assert.ok(output.includes(utils.getMarkdownTheme().bold("strong emphasis")));
+			assert.ok(output.includes(utils.getMarkdownTheme().italic("gentle emphasis")));
+			assert.match(plain, /Nested item/);
+			assert.match(plain, /A thoughtful quotation/);
+			assert.match(plain, /│ Feature/); // actual table, not pipe-delimited source
+			assert.doesNotMatch(plain, /\| --- \|/);
+			assert.ok(output.includes(utils.getMarkdownTheme().highlightCode('const greeting = "hello";', "javascript")[0]));
+			assert.match(plain, /Documentation/);
+			assert.equal(h.reader(), undefined);
+			assert.equal(h.editorText(), "");
+			assert.equal(h.calls.filter(call => call.cmd !== "git").length, 0);
+		}
+	}
+});
+
+test("Markdown caches layout across scrolling, reflows on resize and refreshes on theme/content changes", async t => {
+	const utils = await markdownUtils();
+	let layouts = 0, invalidations = 0;
+	class CountingMarkdown extends utils.Markdown {
+		render(width) { layouts++; return super.render(width); }
+		invalidate() { invalidations++; super.invalidate(); }
+	}
+	const h = setup(t, {}, {...utils, Markdown: CountingMarkdown});
+	const file = path.join(h.root, "a.md");
+	fs.writeFileSync(file, markdownFixture + "\n" + "中文 🌿 **wrapped paragraph** ".repeat(200));
+	await h.open(); h.component().handleInput("down"); h.render();
+	const initialLayouts = layouts;
+	assert.ok(initialLayouts >= 1 && initialLayouts <= 3); // gutter may grow after Markdown layout
+	h.component().handleInput("right");
+	h.component().handleInput("shift+down"); h.render(); h.render();
+	assert.equal(layouts, initialLayouts);
+	assert.match(stripAnsi(h.render()), /rows 6–/);
+	for (const width of [45, 60, 90, 110, 180]) {
+		const before = layouts;
+		assert.ok(h.component().render(width).every(line => utils.visibleWidth(line) <= width));
+		assert.ok(layouts > before && layouts <= before + 3);
+	}
+	h.render();
+	await markdownUtils("light");
+	h.component().invalidate();
+	h.component().handleInput("home");
+	const light = h.render();
+	assert.equal(invalidations, 1);
+	assert.ok(light.includes(utils.getMarkdownTheme().heading(utils.getMarkdownTheme().bold(utils.getMarkdownTheme().underline("A beautiful document")))));
+	fs.writeFileSync(file, "# Updated heading\n\nFresh **content**");
+	h.tick();
+	assert.match(stripAnsi(h.render()), /Updated heading/);
+	assert.doesNotMatch(stripAnsi(h.render()), /A beautiful document|\*\*content\*\*/);
+	h.component().handleInput("left"); h.component().handleInput("down");
+	fs.writeFileSync(path.join(h.root, "b.txt"), "# Plain text, **not Markdown**");
+	assert.match(h.render(), /# Plain text, \*\*not Markdown\*\*/);
+	h.component().handleInput("home");
+	assert.match(h.render(), /Select a file to preview/);
+	assert.doesNotMatch(h.render(), /Updated heading/);
+});
+
+test("empty Markdown stays readable and render failures safely fall back to source", async t => {
+	const utils = await markdownUtils();
+	for (const fails of [false, true]) {
+		const h = setup(t, {}, {...utils, Markdown: fails ? class { render() { throw new Error("bad Markdown"); } } : utils.Markdown});
+		fs.writeFileSync(path.join(h.root, "a.md"), fails ? "# Safe **source**" : "");
+		await h.open(); h.component().handleInput("down");
+		const output = stripAnsi(h.render());
+		assert.match(output, /1–1\/1/);
+		if (fails) assert.match(output, /# Safe \*\*source\*\*/);
+	}
+});
+
+test("plain-file gutters use source lines, leave wrapped continuations blank and follow scrolling", async t => {
+	const h = setup(t);
+	fs.writeFileSync(path.join(h.root, "b.txt"), "x".repeat(90) + "\n\nlast");
+	await h.open(); h.component().handleInput("down");
+	const body = () => h.component().render(100).slice(2, 7).map(line => line.slice(42, 98));
+	const rows = body();
+	assert.equal(rows[0], " 1 │ " + "x".repeat(51));
+	assert.match(rows[1], /^   │ x{39} +$/); // continuation is not another source line
+	assert.match(rows[2], /^ 2 │ +$/); // empty source lines are numbered
+	assert.match(rows[3], /^ 3 │ last +$/);
+	assert.match(rows[4], /^ +$/); // no phantom numbers past EOF
+	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 10001}, (_, i) => `source ${i + 1}`).join("\n"));
+	h.component().render(100);
+	h.component().handleInput("right"); h.component().handleInput("end");
+	assert.match(h.component().render(100).join("\n"), /10001 │ source 10001/);
+	h.component().handleInput("home"); h.component().render(100);
+	h.component().handleMouse({type: "wheel", x: 60, wheelDelta: 3});
+	assert.match(body()[0], /^    4 │ source 4/);
+});
+
+test("rendered Markdown numbers preview rows without damaging styles; folders and unavailable files have no gutter", async t => {
+	const utils = await markdownUtils();
+	const h = setup(t, {}, utils);
+	fs.writeFileSync(path.join(h.root, "a.md"), "# Heading\n\nSome **bold** text.");
+	await h.open();
+	assert.doesNotMatch(stripAnsi(h.render()), /\d+ │ Select a file/);
+	h.component().handleInput("down");
+	let rows = h.component().render(108).slice(2, 6).map(line => stripAnsi(line).slice(42, 106));
+	assert.match(rows[0], /^ 1 │ Heading/);
+	assert.match(rows[1], /^ 2 │ +$/);
+	assert.match(rows[2], /^ 3 │ Some bold text\./);
+	assert.match(rows[3], /^ +$/);
+	assert.match(stripAnsi(h.render()), /rows 1–3\/3/);
+	assert.ok(h.render().includes(utils.getMarkdownTheme().bold("bold")));
+	fs.writeFileSync(path.join(h.root, "a.md"), Buffer.from([0, 1, 2]));
+	rows = h.component().render(108).slice(2, 6).map(line => stripAnsi(line).slice(42, 106));
+	assert.match(rows[0], /^Preview unavailable/);
+	assert.doesNotMatch(rows.join("\n"), /\d+ │/);
+});
+
+test("Git gutters preserve old/new source numbers in inline and split diffs, including five-digit coordinates", async t => {
+	const h = setup(t, {}, {}, true);
+	h.tui.terminal.columns = 180;
+	await h.open(); await gitStatus(h, ' M b.txt\0');
+	h.component().handleInput('down');
+	h.calls.at(-1).callback(null, '@@ -9999,3 +10000,3 @@\n before\n-removed\n+added\n after\n'); await settle();
+	let output = h.render();
+	assert.match(output, / 9999 10000 │ before/);
+	assert.match(output, /10000 {7}│-removed/);
+	assert.match(output, / {6}10001 │\+added/);
+	assert.match(output, /10001 10002 │ after/);
+	h.component().handleInput('d');
+	output = h.render();
+	assert.match(output, /10000 │-removed/);
+	assert.match(output, /10001 │\+added/);
+	const pair = output.split('\n').find(line => line.includes('-removed') && line.includes('+added'));
+	assert.ok(pair);
+	for (const width of [60, 90, 120, 180]) assert.ok(h.component().render(width).every(line => line.length <= width));
+});
+
 test("mouse selects files without another overlay, preview wheel is independent, resize clamps", async (t) => {
 	const h = setup(t);
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, (_, i) => `mouse line ${i + 1}`).join("\n"));

@@ -763,7 +763,9 @@ export default function gitChanges(pi: ExtensionAPI) {
 		const entry = row?.kind === "file" ? row.entry : undefined;
 		const label = entry ? `${entry.orig ? `${entry.orig} → ` : ""}${entry.path} · ${entry.group === "staged" ? "Staged" : entry.group === "merge" ? "Merge conflict" : entry.code === "U" ? "Untracked" : entry.group === "ignored" ? "Ignored" : "Working tree"}` : "Diff preview";
 		const hasGutter = previewLines.some(line => line.old !== undefined || line.nw !== undefined);
-		const num = (v?: number) => v === undefined ? "    " : String(v).padStart(4);
+		const numberWidth = previewLines.reduce((width, line) => Math.max(width,
+			String(line.old ?? "").length, String(line.nw ?? "").length), 4);
+		const num = (v?: number) => (v === undefined ? "" : String(v)).padStart(numberWidth);
 		const cellWidth = Math.max(1, Math.floor((pc.inner - 3) / 2));
 		const cell = (line: DiffLine | undefined, old: boolean, width: number) => {
 			if (!line) return pc.fit("", width);
