@@ -150,5 +150,60 @@ class DeploymentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'must be separate'):
             setup.deploy(self.root, self.root, apply=True)
 
+
+class DependencyTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.agent = Path(tmp.name)/'agent'
+
+    def make_extension(self, with_lock=False, with_modules=False):
+        directory = self.agent/'extensions/gondolin'
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory/'package.json').write_text('{"name": "x", "dependencies": {"@earendil-works/gondolin": "0.14.0"}}')
+        if with_lock:
+            (directory/'package-lock.json').write_text('{}')
+        if with_modules:
+            (directory/'node_modules').mkdir()
+            (directory/'node_modules/.stub').write_text('')
+        return directory
+
+    def test_missing_dependencies_detected_and_installed(self):
+        # No package.json at all: not a dependency extension.
+        self.assertEqual(setup.missing_dependencies(self.agent), [])
+        self.make_extension()
+        # package.json present but no lockfile/node_modules: missing.
+        self.assertEqual(setup.missing_dependencies(self.agent), ['extensions/gondolin'])
+        # A lockfile but still empty/missing node_modules: still missing.
+        self.make_extension(with_lock=True)
+        self.assertEqual(setup.missing_dependencies(self.agent), ['extensions/gondolin'])
+        # node_modules present and non-empty: satisfied.
+        self.make_extension(with_lock=True, with_modules=True)
+        self.assertEqual(setup.missing_dependencies(self.agent), [])
+
+    def test_missing_dependencies_install_fallback(self):
+        self.make_extension(with_lock=True)
+        # Simulate npm ci failing and npm install succeeding without the network.
+        def fake_run(cmd, **kwargs):
+            self.assertIn('--no-audit', cmd)
+            if cmd[1] == 'ci':
+                raise setup.subprocess.CalledProcessError(1, cmd)
+            # npm install path: pretend it materialized node_modules.
+            (Path(kwargs['cwd'])/'node_modules').mkdir(exist_ok=True)
+            (Path(kwargs['cwd'])/'node_modules/.installed').write_text('')
+            return None
+        with patch.object(setup.subprocess, 'run', side_effect=fake_run):
+            failures = setup.install_dependencies(self.agent)
+        self.assertEqual(failures, [])
+        self.assertEqual(setup.missing_dependencies(self.agent), [])
+
+    def test_missing_dependencies_no_npm(self):
+        self.make_extension(with_lock=True)
+        with patch.object(setup, 'find_npm', return_value=None):
+            failures = setup.install_dependencies(self.agent)
+        self.assertEqual([e for e, _ in failures], ['extensions/gondolin'])
+        self.assertTrue(all(m for _, m in failures))
+
+
 if __name__ == '__main__':
     unittest.main()

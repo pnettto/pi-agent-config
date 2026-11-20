@@ -8,13 +8,19 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = '.pi-agent-config-state.json'
 GROUPS = {'extensions', 'prompts', 'themes', 'sounds'}
 ROOT_FILES = {'AGENTS.md', 'keybindings.json'}
+# Extensions that carry a package.json and need node_modules installed in the
+# live agent directory before Pi can load them.
+DEPENDENCY_EXTENSIONS = ('extensions/gondolin',)
 
 
 def rel(name):
@@ -148,6 +154,80 @@ def deployment_lock(agent, apply):
         os.close(fd)
 
 
+def find_npm(agent):
+    """Pick an npm executable: Pi's bundled Node else PATH.
+
+    The managed Pi install keeps its own Node under XDG_DATA_HOME; prefer it so
+    native/optional dependencies match the runtime Pi actually uses.
+    """
+    data_home = Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))
+    bundled = data_home/'pi-node/current/bin/npm'
+    if bundled.is_file() and os.access(bundled, os.X_OK):
+        return str(bundled)
+    return shutil.which('npm')
+
+
+def dependency_dir(agent, extension):
+    return agent/extension
+
+
+def installed_dependency(agent, extension):
+    package = dependency_dir(agent, extension)/'package.json'
+    try:
+        data = json.loads(package.read_bytes())
+    except (OSError, ValueError):
+        return False
+    return ('name' in data and 'dependencies' in data)
+
+
+def missing_dependencies(agent):
+    """Report which dependency-carrying extensions lack a usable install."""
+    missing = []
+    for extension in DEPENDENCY_EXTENSIONS:
+        directory = dependency_dir(agent, extension)
+        if not installed_dependency(agent, extension):
+            continue
+        lock = directory/'package-lock.json'
+        node_modules = directory/'node_modules'
+        if not lock.is_file() or not node_modules.is_dir() or not any(node_modules.iterdir()):
+            missing.append(extension)
+    return missing
+
+
+def install_dependencies(agent):
+    """Run `npm install` for dependency-carrying extensions.
+
+    Prefers npm ci for reproducibility and falls back to npm install when the
+    lockfile is incomplete. Returns a list of failures as (extension, message)
+    tuples; it never raises, so the caller can report and continue.
+    """
+    npm = find_npm(agent)
+    if not npm:
+        return [(extension, 'npm not found; install Node.js or ensure the managed Pi install is present')
+                for extension in missing_dependencies(agent)]
+    failures = []
+    for extension in missing_dependencies(agent):
+        directory = dependency_dir(agent, extension)
+        try:
+            subprocess.run(
+                [npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'],
+                cwd=str(directory), check=True, capture_output=True, text=True,
+            )
+            continue
+        except subprocess.CalledProcessError:
+            # Lockfile is incomplete or install scripts are required; fall back
+            # to npm install which can resolve and run scripts.
+            pass
+        try:
+            subprocess.run(
+                [npm, 'install', '--no-audit', '--no-fund'],
+                cwd=str(directory), check=True, capture_output=True, text=True,
+            )
+        except subprocess.CalledProcessError as error:
+            failures.append((extension, error.stderr.strip() or error.stdout.strip() or str(error)))
+    return failures
+
+
 def deploy(root, agent, apply=False, adopt=False):
     if agent.is_symlink():
         raise ValueError('Agent directory must not be a symlink')
@@ -180,6 +260,21 @@ def deploy(root, agent, apply=False, adopt=False):
                     atomic_write(agent/name, *files[name])
         save_state(agent, desired)
         print('Shared resources applied. Reload or restart Pi.')
+        install_missing_dependencies(agent)
+
+
+def install_missing_dependencies(agent):
+    """Install any missing extension dependencies after a successful apply."""
+    missing = missing_dependencies(agent)
+    if not missing:
+        print('Extension dependencies already installed.')
+        return
+    failures = install_dependencies(agent)
+    for extension, message in failures:
+        print(f'Failed to install dependencies for {extension}: {message}', file=sys.stderr)
+    if failures:
+        raise ValueError('extension dependency installation failed')
+    print('Extension dependencies installed.')
 
 
 def plan(agent, desired, adopt):
@@ -225,12 +320,29 @@ def plan(agent, desired, adopt):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['preview', 'apply'], nargs='?', default='preview')
+    parser.add_argument('command', choices=['preview', 'apply', 'deps'], nargs='?', default='preview')
     parser.add_argument('--agent-dir', type=Path, default=os.environ.get('PI_CODING_AGENT_DIR') or Path.home()/'.pi/agent')
     parser.add_argument('--adopt-identical', action='store_true', help='take ownership of existing identical regular files')
     args = parser.parse_args()
+    agent = args.agent_dir.expanduser()
+    if args.command == 'deps':
+        if args.adopt_identical:
+            parser.error("`deps` takes no other flags")
+        try:
+            failures = install_dependencies(agent)
+        except (OSError, ValueError) as error:
+            parser.exit(1, f'Setup: {error}\n')
+        if failures:
+            for extension, message in failures:
+                print(f'Failed to install dependencies for {extension}: {message}', file=sys.stderr)
+            parser.exit(1)
+        missing = missing_dependencies(agent)
+        if missing:
+            parser.exit(1, f'Setup: dependencies missing after install: {", ".join(missing)}\n')
+        print('Extension dependencies installed.')
+        return
     try:
-        deploy(ROOT, args.agent_dir.expanduser(), args.command == 'apply', args.adopt_identical)
+        deploy(ROOT, agent, args.command == 'apply', args.adopt_identical)
     except (ValueError, OSError) as error:
         parser.exit(1, f'Setup: {error}\n')
 

@@ -48,8 +48,16 @@ Authentication, live settings, live models, integrations and sessions are your
 own. If starting fresh, review `defaults/settings.json` and opt in to the settings
 you want. If you use DeepSeek and have no local `models.json`, review and copy
 `defaults/models.json` there and set `DEEPSEEK_API_KEY` locally. Configure Hawk
-credentials, MCP servers, and Gondolin dependencies/images separately. The optional
+credentials, MCP servers, and the Gondolin VM image separately. The optional
 managed launcher is a separate tool; see [README.md](README.md).
+
+Some extensions need `node_modules` installed into the live directory before Pi
+can load them (currently `extensions/gondolin`). `setup.sh apply` detects when
+these are missing and installs them automatically, so no separate step is
+needed. Run `./setup.sh deps` to reinstall on demand. This uses `npm ci` for a
+reproducible install (falling back to `npm install` when scripts or an
+incomplete lockfile require it), preferring Pi's bundled Node when present and
+otherwise `npm` from `PATH`. These dependencies are never tracked or published.
 
 `.pi-agent-config-state.json` in the live directory records ownership. Do not edit
 or delete it during normal use. Changed managed files block deployment rather than

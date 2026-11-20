@@ -25,8 +25,9 @@ The extension names below are relative to `extensions/`.
 ./setup.sh apply
 ```
 
-Edit the checkout, apply, then reload or restart Pi. Deployment copies approved
-files, refuses conflicts, and does not change local settings, launchers, or Git.
+`./setup.sh apply` copies approved files, refuses conflicts, and installs any missing
+extension dependencies (`node_modules`) automatically. `./setup.sh deps` re-runs that
+install on demand. It does not change local settings, launchers, or Git.
 See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 
 | Extension | What it does |
