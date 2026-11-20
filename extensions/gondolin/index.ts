@@ -17,6 +17,10 @@
  * Requirements:
  *   - Node.js >= 23.6.0 for @earendil-works/gondolin
  *   - QEMU installed (for example, `brew install qemu` on macOS)
+ *
+ * Map (top to bottom): path translation -> per-tool “ops” (read/write/edit/ls/
+ * find/grep) -> sandbox image & package setup -> cache handling -> bash ops /
+ * credential brokering -> YOLO allowances -> extension wiring.
  */
 
 import { execFile, execFileSync } from "node:child_process";

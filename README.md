@@ -1,9 +1,15 @@
 # pi-agent-config
 
-My extensions, prompts, and reusable configuration for the [pi coding agent](https://github.com/earendil-works/pi).
-The source checkout lives outside Pi's live `~/.pi/agent` directory (locally, `~/Development/pi-agent-config`). Git ignores everything except explicitly approved source files.
+Personal extensions, prompts, and reusable configuration for the [pi coding agent](https://github.com/earendil-works/pi).
+The source checkout lives *outside* Pi's live `~/.pi/agent` directory (locally,
+`~/Development/pi-agent-config`). Git ignores everything except the explicitly
+approved source files listed below, and deployment copies approved files into the
+live directory as ordinary files.
 
-New computer? See **[SETUP.md](SETUP.md)**. See **[SHARING.md](SHARING.md)** for development and publication safety.
+- **Using this on a new computer?** See [SETUP.md](SETUP.md).
+- **Contributing or before pushing?** See [SHARING.md](SHARING.md).
+
+## Layout
 
 ```text
 extensions/    Extension source, helpers, and tests (shared panel UI in shared/panel.ts)
@@ -13,16 +19,19 @@ themes/        pnetto-dark / pnetto-light themes
 sounds/        Kalimba.mp3 notification chime (self-made)
 AGENTS.md      Agent instructions for maintaining this repo
 SETUP.md       How to set up another computer
+SHARING.md     Development and publication safety rules
 setup.sh       Preview/apply shared config as ordinary copies
 scripts/       Deployment, guarded Pi launcher, tests, and publication checks
 ```
 
-Live settings, credentials, sessions, reports, installed dependencies, and local UI state are **not tracked**.
-The extension names below are relative to `extensions/`.
+Live settings, credentials, sessions, reports, installed dependencies, and local UI
+state are **not tracked** in this repository.
+
+## Quick start
 
 ```sh
-./setup.sh preview
-./setup.sh apply
+./setup.sh preview    # show what would change
+./setup.sh apply      # copy approved files, refuse conflicts, install missing deps
 ```
 
 `./setup.sh apply` copies approved files, refuses conflicts, and installs any missing
@@ -30,30 +39,61 @@ extension dependencies (`node_modules`) automatically. `./setup.sh deps` re-runs
 install on demand. It does not change local settings, launchers, or Git.
 See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 
+## Contents
+
+- [Extensions](#extensions)
+- [Guarded Pi startup](#guarded-pi-startup)
+- [Gondolin startup allowances](#gondolin-startup-allowances)
+- [Shared panel UI](#shared-panel-ui)
+- [Configuration panel](#configuration-panel)
+- [File viewer keys in Apple Terminal](#file-viewer-keys-in-apple-terminal)
+- [Shell deletion approval](#shell-deletion-approval)
+
+## Extensions
+
+Extension names below are relative to `extensions/`, grouped by role.
+
+### Panels & interfaces
+
 | Extension | What it does |
 |---|---|
 | `conf.ts` | `/conf`: centered, two-pane `/extensions`-style settings panel (120 columns, up to 45 rows, above Pi's input dock). All native `/settings` options/submenus plus prose width, automatic retry and extension preferences. Descriptions and values stay visible on the right; `/` searches, → focuses details, Space edits, Esc returns/closes. Saves globally; `/reload` to apply (project settings may override). Leaves `/settings` unchanged. Adapter targets Pi 1.5.2. |
 | `extensions-manager/` | `/extensions` (or `ctrl+shift+x`) shows only extensions and loading rules; `/tools` shows tools, parameter descriptions and visibility switches. Both use centered two-pane panels like `/conf`, with top-right search (a separate row on narrow panels), accent section dividers, status badges, compact label/value settings and direct Space-to-toggle loading status (applied on `/reload`, no confirmation). Tab changes pane focus, not sections. Global configuration lives in `/conf`; no global Settings tab remains. |
 | `file-explorer.ts` | Centered shared-style file browser + attached preview (`ctrl+f`, `.` hidden files), auto-refreshing Git status. Selecting/clicking files automatically previews UTF-8 text up to 2 MiB on the left of the tree, in the same UI. **←** focuses the preview (↑↓ scroll, Shift+↑↓ 5 lines, PgUp/PgDn one page); **→**, Esc or `q` returns to the browser. Enter adds `@path` to chat. Toggle **Text reader in Pi** under `/extensions` → File Explorer → Settings. Unsupported files never auto-launch apps; explicit `o` opens them externally. Esc in the browser closes both panes. |
 | `git-changes.ts` | Centered shared-style source-control panel with stage/unstage and shared-style diff viewer (`ctrl+g`, `.` toggles ignored files); Esc closes the focused panel (inside a diff, Esc returns to the list) |
-| `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
-| `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
+| `btw.ts` | `/btw` opens the panel ready for your question; `/btw <question>` starts answering immediately. Ask about the session even mid-run; answer streams in a shared-style centered conversation panel where you can type follow-ups; never added to context |
+| `questionnaire.ts` | Shared-style centered question form, with tabs, highlighted options, free-text editing, progress/help and scrolling for long questions |
+| `models.ts` | `/m` shows all models available in the session, with a coding and DeepSeek shortlist at the top under **In Focus**. Press `f` on any model to move it into or out of that section; `/` searches both sections and Enter switches models. Model and thinking changes in interactive Pi save the active pair as global startup defaults. Session scope, pinned effort, and project or CLI overrides still apply. |
+| `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (120 columns/up to 45 rows, above Pi input, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
+
+### Gateway, safety & Git
+
+| Extension | What it does |
+|---|---|
 | `commit-gate.ts` | Asks before the agent runs `git commit` |
 | `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
-| `start-guard.ts` | Refuses to start Pi unless the real cwd is `~/folder/project` or deeper in your account home (symlinks resolved, `$HOME` ignored); only `--no-vm` bypasses. Applies after deployment + restart; the optional launcher below is a stricter pre-load layer. |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
+| `start-guard.ts` | Refuses to start Pi unless the real cwd is `~/folder/project` or deeper in your account home (symlinks resolved, `$HOME` ignored); only `--no-vm` bypasses. Applies after deployment + restart; the optional launcher below is a stricter pre-load layer. |
+| `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
+| `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
+
+### Productivity & display
+
+| Extension | What it does |
+|---|---|
 | `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, restored on shutdown/reload; `/reload` to activate. |
+| `status-footer.ts` | Richer status bar (git, context, cost, model) |
+| `session-time-limit.ts` | Per-prompt wall-clock time budget |
+| `notify.ts` | Chime when pi is done or needs permission |
+| `clear-on-quit.ts` | Clears the terminal on exit |
+
+### Integrations & sandboxing
+
+| Extension | What it does |
+|---|---|
 | `deepseek-web.ts` | `web_search_deepseek` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors |
-| `btw.ts` | `/btw` opens the panel ready for your question; `/btw <question>` starts answering immediately. Ask about the session even mid-run; answer streams in a shared-style centered conversation panel where you can type follow-ups; never added to context |
-| `questionnaire.ts` | Shared-style centered question form, with tabs, highlighted options, free-text editing, progress/help and scrolling for long questions |
-| `session-time-limit.ts` | Per-prompt wall-clock time budget |
-| `status-footer.ts` | Richer status bar (git, context, cost, model) |
-| `models.ts` | `/m` shows all models available in the session, with a coding and DeepSeek shortlist at the top under **In Focus**. Press `f` on any model to move it into or out of that section; `/` searches both sections and Enter switches models. Model and thinking changes in interactive Pi save the active pair as global startup defaults. Session scope, pinned effort, and project or CLI overrides still apply. |
-| `tool-calls.ts` | `/tool-calls` uses the shared centered `/extensions`-style browser (120 columns/up to 45 rows, above Pi input, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. Descriptions are looked up when opened, without model requests or execution hooks. |
-| `notify.ts` | Chime when pi is done or needs permission |
-| `clear-on-quit.ts` | Clears the terminal on exit |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; `--yolo-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
 
 ### Guarded Pi startup

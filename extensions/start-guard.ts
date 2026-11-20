@@ -11,6 +11,7 @@ import { userInfo } from "node:os";
 import { relative, isAbsolute, sep } from "node:path";
 
 // Pi options which consume the next token (that token may be "--no-vm").
+// NOTE: keep in sync with the identical list in scripts/pi-launcher.py.
 const VALUE_OPTIONS = new Set(
 	`--provider --model --api-key --system-prompt --append-system-prompt --name -n --session --session-id
 --fork --session-dir --models --tools -t --exclude-tools -xt --thinking --export --extension -e --skill

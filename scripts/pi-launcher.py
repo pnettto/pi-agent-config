@@ -7,6 +7,7 @@ import re
 import sys
 
 # Pi 1.5.2 options which consume the following token, even if it is --no-vm.
+# NOTE: keep in sync with the identical list in extensions/start-guard.ts.
 VALUE_OPTIONS = set('''--provider --model --api-key --system-prompt
 --append-system-prompt --name -n --session --session-id --fork --session-dir
 --models --tools -t --exclude-tools -xt --thinking --export --extension -e
