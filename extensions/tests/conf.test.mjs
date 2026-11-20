@@ -114,7 +114,7 @@ test('command opens a centered responsive overlay',async()=>{
  h.ctx.ui.custom=async(_factory,opts)=>{options=opts;};
  await h.commands.get('conf').handler('',h.ctx);
  assert.equal(options.overlay,true);
- assert.equal(options.overlayOptions.anchor,'center');
+ assert.equal(options.overlayOptions.anchor,'top-left');
  assert.equal(options.overlayOptions.width,180);
 });
 test('extensions-style frame fits narrow widths; Escape closes',()=>{
@@ -130,7 +130,7 @@ test('light/dark themes, descriptions and panel dimensions survive resizing',()=
    h.terminal.rows=rows;
    for(const width of [25,40,68,104,160]) {
     const lines=h.component.render(width);
-    assert.ok(lines.length<=Math.min(55,rows-2));
+    assert.ok(lines.length<=rows);
     for(const line of lines) assert.ok(visibleWidth(line)<=Math.min(180,width));
    }
   }

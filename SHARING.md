@@ -7,7 +7,7 @@ archived and points here.
 ## Layout and privacy
 
 - `extensions/`: reusable extension source, helpers, and tests.
-- `extensions/shared/panel.ts`: shared centered panel UI; `shared/PANELS.md` documents
+- `extensions/shared/panel.ts`: shared full-screen panel UI with centered content; `shared/PANELS.md` documents
   its design contract. These helpers use the existing shared resource, not separate
   auto-loaded extension entrypoints.
 - `prompts/`: shared prompt templates, never generated reports or personal context.

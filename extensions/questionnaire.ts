@@ -17,7 +17,7 @@ import {
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
-import { panelChrome, panelOverlay, panelPage } from "./shared/panel";
+import { panelChrome, panelScreen, panelOverlay, panelPage } from "./shared/panel";
 
 // Types
 interface QuestionOption {
@@ -282,8 +282,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 
 				function render(width: number): string[] {
 					const chrome = panelChrome(theme, width, tui.terminal.rows, tui);
-					// The input dock can grow without a terminal resize (multiline Pi input,
-					// pending messages or widgets). Its height is part of the render cache key.
+					// Include the body height in the cache key so terminal resizing reflows pinned rows.
 					if (cachedLines && cachedWidth === width && cachedRows === tui.terminal.rows && cachedHeight === chrome.height) return cachedLines;
 					cachedWidth = width; cachedRows = tui.terminal.rows; cachedHeight = chrome.height;
 					const lines: string[] = [];
@@ -408,7 +407,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 					return cachedLines;
 				}
 
-				return {
+				return panelScreen({
 					get focused() { return focused; },
 					set focused(value: boolean) { focused = value; editor.focused = value && inputMode; cachedLines = undefined; },
 					capturesViewportInput: true,
@@ -417,7 +416,7 @@ export default function questionnaire(pi: ExtensionAPI) {
 						cachedLines = undefined; editor.invalidate();
 					},
 					handleInput,
-				};
+				}, () => panelTui);
 			}, panelOverlay(() => panelTui));
 
 			if (result.cancelled) {

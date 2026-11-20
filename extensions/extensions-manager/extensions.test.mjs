@@ -105,10 +105,10 @@ test('extensions panel has no Tools or global Settings section', async () => {
   await h.component.handleInput('\t');
  }
 });
-test('tools command opens a centered dedicated tool panel with descriptions', async () => {
+test('tools command opens a full-screen dedicated tool panel with descriptions', async () => {
  const h=harness(); await open(h,'tools');
  assert.equal(h.options.overlay,true);
- assert.equal(h.options.overlayOptions.anchor,'center');
+ assert.equal(h.options.overlayOptions.anchor,'top-left');
  assert.ok(text(h).includes('Tools only'));
  assert.ok(text(h).includes('Available tools'));
  assert.ok(text(h).includes('Read files'));
@@ -145,13 +145,13 @@ test('registers /extensions and /tools and preserves the copy shortcut', () => {
 test('width and height use shared readability caps', async () => {
  const h = harness(); await open(h); assert.equal(h.options.overlayOptions.width,180);
  for (const width of [28,40,60,90,120,200]) {
-  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line) <= Math.min(180,width));
+  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line) <= width);
  }
  for (const rows of [10,16,20,24,40,60,100]) {
   h.terminal.rows = rows;
-  assert.ok(h.component.render(100).length <= Math.min(rows - 1,55), `height ${rows}`);
+  assert.ok(h.component.render(100).length === rows, `height ${rows}`);
  }
- assert.equal(h.component.render(100).length,55);
+ assert.equal(h.component.render(100).length,100);
  assert.ok(!text(h).includes('builtin:read'));
 });
 test('Enter focuses details; arrows scroll without changing selection; Escape returns', async () => {
@@ -184,22 +184,22 @@ test('search sits top-right beside the title, with a separate row on narrow pane
  for (const command of ['extensions','tools']) {
   const h=harness(); await open(h,command);
   const wide=strip(h.component.render(104).join('\n')).split('\n');
-  assert.match(wide[1],command==='extensions' ? /Extensions\s+\/ Search\s*│$/ : /Tools\s+\/ Search\s*│$/);
-  assert.ok(wide[1].indexOf('/ Search')>70);
+  assert.match(wide[3],command==='extensions' ? /Extensions\s+\/ Search\s*│$/ : /Tools\s+\/ Search\s*│$/);
+  assert.ok(wide[3].indexOf('/ Search')>70);
   const narrow=strip(h.component.render(40).join('\n')).split('\n');
-  assert.ok(!narrow[1].includes('/ Search'));
+  assert.ok(!narrow[3].includes('/ Search'));
   assert.ok(narrow.some((line,index)=>index>1 && line.includes('/ Search')));
   await h.component.handleInput('/');
   for(const char of 'search界'.repeat(12)) await h.component.handleInput(char);
   for(const width of [20,40,67,68,80,104,160]) {
    const lines=h.component.render(width);
-   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(width,180));
-   assert.ok(lines.length<=Math.min(h.terminal.rows-2,45));
+   for(const line of lines) assert.ok(tui.visibleWidth(line)<=width);
+   assert.ok(lines.length===h.terminal.rows);
   }
   await h.component.handleInput('\r');
-  assert.match(strip(h.component.render(104)[1]),/Filter:/);
+  assert.match(strip(h.component.render(104)[3]),/Filter:/);
   await h.component.handleInput('\x7f');
-  assert.match(strip(h.component.render(104)[1]),/\/ Search/);
+  assert.match(strip(h.component.render(104)[3]),/\/ Search/);
  }
 });
 test('search and clear work', async () => {

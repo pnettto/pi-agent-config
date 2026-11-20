@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth } from "@earendil-works/pi-tui";
-import { createBrowserPanel, panelOverlay } from "./shared/panel";
+import { createBrowserPanel, panelScreen, panelOverlay } from "./shared/panel";
 
 type Call = { id: string; name: string; args: any; description?: string; result?: string; isError?: boolean; turn: number; ts?: number };
 
@@ -98,7 +98,7 @@ export default function (pi: ExtensionAPI) {
 				(tui, theme, kb, done) => {
 					panelTui = tui;
 					let errorsOnly = false;
-					return createBrowserPanel(tui, theme, kb, done, {
+					return panelScreen(createBrowserPanel(tui, theme, kb, done, {
 						title: "Tool calls", group: "Calls",
 						items: () => all.filter(c => !errorsOnly || c.isError),
 						searchText: c => `${c.name} ${summary(c)} ${c.description ?? ""} ${JSON.stringify(c.args)}`,
@@ -123,7 +123,7 @@ export default function (pi: ExtensionAPI) {
 							} catch (err: any) { ctx.ui.notify(`Export failed: ${err?.message ?? err}`, "error"); }
 							return true;
 						},
-					});
+					}), () => panelTui);
 				},
 				panelOverlay(() => panelTui),
 			);

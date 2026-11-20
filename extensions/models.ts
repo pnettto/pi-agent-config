@@ -13,7 +13,7 @@ import { getAgentDir, type ExtensionAPI, type ExtensionContext } from '@earendil
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { patchJson } from './extensions-manager/index';
-import { createBrowserPanel, panelOverlay, type panelViewport } from './shared/panel';
+import { createBrowserPanel, panelScreen, panelOverlay, type panelViewport } from './shared/panel';
 
 type Choice = ExtensionContext['scopedModels'][number];
 const reference = (model: Choice['model']) => `${model.provider}/${model.id}`;
@@ -97,7 +97,7 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
 			let host: Parameters<typeof panelViewport>[0];
 			const choice = await ctx.ui.custom<Choice | undefined>((tui, theme, keys, done) => {
 				host = tui;
-				return createBrowserPanel<Choice>(tui, theme, keys, () => done(undefined), {
+				return panelScreen(createBrowserPanel<Choice>(tui, theme, keys, () => done(undefined), {
 					title: 'Models', group: 'Models', items: () => choices,
 					section: entry => inFocus(entry) ? 'In Focus' : 'Other models',
 					initialSelection: entry => isActive(entry) && (!focusedCount || inFocus(entry)),
@@ -141,7 +141,7 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
 						}
 						return true;
 					},
-				});
+				}), () => host);
 			}, panelOverlay(() => host));
 			if (!choice) return;
 

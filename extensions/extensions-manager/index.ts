@@ -20,7 +20,7 @@ import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } fr
 import { existsSync, readdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { extensionSettings, getSetting, setSetting, type Setting } from './settings';
-import { PANEL, panelChrome, panelKey, panelOverlay } from '../shared/panel';
+import { PANEL, panelChrome, panelKey, panelScreen, panelOverlay } from '../shared/panel';
 
 type Prefs = { compact: boolean; rememberTools: boolean; disabledTools: string[] };
 type Item = { id: string; name: string; description: string; path?: string; tool?: ToolInfo; commands?: ReturnType<ExtensionAPI['getCommands']>; observed?: boolean; setting?: Setting };
@@ -33,13 +33,13 @@ const descriptions: Record<string, string> = {
 	'clear-on-quit': 'Clears the terminal when Pi exits.',
 	'notify': 'Plays a sound when Pi finishes or needs attention.',
 	'gondolin': 'Runs tools in a micro-VM. Changes to host-backed workspace files still affect the host.',
-	'file-explorer': 'Shows a file tree and Git status beside the conversation.',
+	'file-explorer': 'Shows a full-screen file tree, preview and Git status.',
 	'git-changes': 'Shows diffs and supports staging and unstaging changes.',
 	'session-time-limit': 'Sets a per-prompt time limit.',
 	'status-footer': 'Shows Git status, context usage, cost, and model information in the footer.',
 	'deepseek-web': 'Searches the web and reads public pages through DeepSeek. Requests count toward a session budget.',
 	'questionnaire': 'Asks multiple-choice questions, including multi-question forms.',
-	'btw': 'Answers side questions in an overlay without adding them to the conversation context.',
+	'btw': 'Answers side questions in a full-screen panel without adding them to the conversation context.',
 	'models': 'Browses available models, pins favorites in In Focus, and saves model and effort choices as startup defaults.',
 	'commit-gate': 'Requests approval before the agent creates a Git commit.',
 };
@@ -174,7 +174,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
 					}
 				};
 				let busy = false;
-				return {
+				return panelScreen({
 					get focused() { return focused; },
 					set focused(value: boolean) { focused = value; search.focused = value && searching; },
 					capturesViewportInput: true,
@@ -338,7 +338,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
 						lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 0 && (extensionSettings[item?.name ?? ''] ?? []).length ? 'Enter edit settings · ↑↓ scroll · Space switch · Esc back' : '↑↓ scroll · Space switch · ← list · Esc back') : narrow ? '↑↓ select · → details · Tab focus' : '↑↓ select    → details    Tab focus    Space switch    d technical    Esc close','muted')), chrome.border(false));
 						return chrome.finish(lines);
 					},
-				};
+				}, () => panelTui);
 			}, panelOverlay(() => panelTui));
 		} finally { open = false; }
 	}

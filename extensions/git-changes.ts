@@ -5,7 +5,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { patchJson } from "./extensions-manager/index";
-import { PANEL, panelChrome, panelOverlay, panelViewport } from "./shared/panel";
+import { PANEL, panelChrome, panelScreen, panelOverlay, panelViewport } from "./shared/panel";
 
 // shared with file-explorer.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -534,13 +534,15 @@ export default function gitChanges(pi: ExtensionAPI) {
 						panelComp = undefined;
 					},
 				};
+				panelComp = panelScreen(panelComp, () => tuiRef);
 				return panelComp;
 			},
 			{
 				...panelOverlay(() => tuiRef),
 				overlayOptions: () => ({
 					...panelOverlay(() => tuiRef).overlayOptions,
-					get maxHeight() { return panelViewport(tuiRef).height; },
+					get width() { return tuiRef?.terminal?.columns ?? PANEL.width; },
+					get maxHeight() { return tuiRef?.terminal?.rows ?? 30; },
 					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
 					visible: (w: number) => w >= MIN_TERM_WIDTH,

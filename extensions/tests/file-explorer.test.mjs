@@ -88,13 +88,13 @@ for (const gitPanel of [false, true]) {
 		const h = setup(t, {}, {}, gitPanel);
 		await h.open();
 		assert.equal(h.timers.size, 1);
-		assert.equal(h.options.overlayOptions().anchor, 'center');
-		assert.equal(h.options.overlayOptions().width, 108);
+		assert.equal(h.options.overlayOptions().anchor, 'top-left');
+		assert.equal(h.options.overlayOptions().width, 120);
 		for (const rows of [12,30,80]) {
 			h.tui.terminal.rows = rows;
 			const rendered = h.component().render(160);
-			assert.ok(rendered.length <= Math.min(55, rows - 2));
-			assert.ok(rendered.every(line => line.length <= 180));
+			assert.ok(rendered.length === rows);
+			assert.ok(rendered.every(line => line.length <= 160));
 		}
 		h.component().handleInput("escape");
 		assert.equal(h.closed(), 1);
@@ -176,26 +176,26 @@ test("attached preview follows selection; right scrolls and left restores browse
 	component.handleInput("right");
 	assert.match(h.render(), /READER/);
 	component.handleInput("down");
-	assert.match(h.render(), /2–15\/1000/);
+	assert.match(h.render(), /2–22\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /7–20\/1000/);
+	assert.match(h.render(), /7–27\/1000/);
 	component.handleInput("shift+up");
-	assert.match(h.render(), /2–15\/1000/);
+	assert.match(h.render(), /2–22\/1000/);
 	component.handleInput("pageDown");
-	assert.match(h.render(), /16–29\/1000/);
+	assert.match(h.render(), /23–43\/1000/);
 	component.handleInput("pageUp");
 	component.handleInput("end");
-	assert.match(h.render(), /987–1000\/1000/);
+	assert.match(h.render(), /980–1000\/1000/);
 	component.handleInput("shift+down");
-	assert.match(h.render(), /987–1000\/1000/);
+	assert.match(h.render(), /980–1000\/1000/);
 	component.handleInput("left");
 	assert.match(h.render(), /PREVIEW/);
-	assert.match(h.render(), /987–1000\/1000/); // focus change preserves offset
+	assert.match(h.render(), /980–1000\/1000/); // focus change preserves offset
 	component.handleInput("return");
 	assert.equal(h.editorText(), "@b.txt ");
 	component.handleInput("down");
 	assert.match(h.render(), /another preview/);
-	assert.doesNotMatch(h.render(), /line 987/);
+	assert.doesNotMatch(h.render(), /line 980/);
 	component.handleInput("right");
 	component.handleInput("escape");
 	assert.equal(h.closed(), 0);
@@ -347,7 +347,7 @@ test("plain-file gutters use source lines, leave wrapped continuations blank and
 	const h = setup(t);
 	fs.writeFileSync(path.join(h.root, "b.txt"), "x".repeat(90) + "\n\nlast");
 	await h.open(); h.component().handleInput("down");
-	const body = () => h.component().render(100).slice(2, 7).map(line => line.slice(42, 98));
+	const body = () => h.component().render(100).slice(4, 9).map(line => line.slice(42, 98));
 	const rows = body();
 	assert.equal(rows[0], " 1 │ " + "x".repeat(51));
 	assert.match(rows[1], /^   │ x{39} +$/); // continuation is not another source line
@@ -370,7 +370,7 @@ test("rendered Markdown numbers preview rows without damaging styles; folders an
 	await h.open();
 	assert.doesNotMatch(stripAnsi(h.render()), /\d+ │ Select a file/);
 	h.component().handleInput("down");
-	let rows = h.component().render(108).slice(2, 6).map(line => stripAnsi(line).slice(42, 106));
+	let rows = h.component().render(108).slice(4, 8).map(line => stripAnsi(line).slice(42, 106));
 	assert.match(rows[0], /^ 1 │ Heading/);
 	assert.match(rows[1], /^ 2 │ +$/);
 	assert.match(rows[2], /^ 3 │ Some bold text\./);
@@ -378,7 +378,7 @@ test("rendered Markdown numbers preview rows without damaging styles; folders an
 	assert.match(stripAnsi(h.render()), /rows 1–3\/3/);
 	assert.ok(h.render().includes(utils.getMarkdownTheme().bold("bold")));
 	fs.writeFileSync(path.join(h.root, "a.md"), Buffer.from([0, 1, 2]));
-	rows = h.component().render(108).slice(2, 6).map(line => stripAnsi(line).slice(42, 106));
+	rows = h.component().render(108).slice(4, 8).map(line => stripAnsi(line).slice(42, 106));
 	assert.match(rows[0], /^Preview unavailable/);
 	assert.doesNotMatch(rows.join("\n"), /\d+ │/);
 });
@@ -408,22 +408,22 @@ test("mouse selects files without another overlay, preview wheel is independent,
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, (_, i) => `mouse line ${i + 1}`).join("\n"));
 	await h.open();
 	h.render();
-	h.component().handleMouse({type: "click", button: "left", x: 5, y: 3});
+	h.component().handleMouse({type: "click", button: "left", x: 5, y: 5});
 	assert.match(h.render(), /mouse line 1/);
 	const lines = h.render().split("\n");
-	assert.ok(lines[1].indexOf("Explorer") < 40);
-	assert.ok(lines[1].indexOf("PREVIEW") >= 40);
-	assert.ok(lines[3].indexOf("b.txt") < 40);
-	assert.ok(lines[2].indexOf("mouse line 1") >= 40);
+	assert.ok(lines[3].indexOf("Explorer") < 40);
+	assert.ok(lines[3].indexOf("PREVIEW") >= 40);
+	assert.ok(lines[5].indexOf("b.txt") < 40);
+	assert.ok(lines[4].indexOf("mouse line 1") >= 40);
 	assert.equal(h.reader(), undefined);
 	h.component().handleMouse({type: "wheel", x: 60, wheelDelta: 3});
-	assert.match(h.render(), /4–17\/100/);
+	assert.match(h.render(), /4–24\/100/);
 	h.component().handleInput("right");
 	h.component().handleInput("end");
 	h.tui.terminal.rows = 24;
-	assert.match(h.render(), /87–94\/100/);
+	assert.match(h.render(), /80–94\/100/);
 	h.component().handleInput("end");
-	assert.match(h.render(), /93–100\/100/);
+	assert.match(h.render(), /86–100\/100/);
 	await h.handlers.get("session_shutdown")();
 	assert.equal(h.timers.size, 0);
 });
@@ -496,15 +496,15 @@ test('Git attached preview follows keyboard selection and mouse clicks, files st
 	assert.ok(h.calls.at(-1).args.includes('b.txt'));
 	h.calls.at(-1).callback(null, patch('first diff')); await settle();
 	const lines = h.render().split('\n');
-	assert.ok(lines[1].indexOf('PREVIEW') >= 40);
-	assert.ok(lines[3].indexOf('b.txt') < 40);
+	assert.ok(lines[3].indexOf('PREVIEW') >= 40);
+	assert.ok(lines[5].indexOf('b.txt') < 40);
 	assert.match(h.render(), /first diff/);
 	assert.equal(h.reader(), undefined);
 	h.component().handleInput('down');
 	assert.doesNotMatch(h.render(), /first diff/);
 	h.calls.at(-1).callback(null, patch('second diff')); await settle();
 	assert.match(h.render(), /second diff/);
-	h.component().handleMouse({type: 'click', button: 'left', x: 5, y: 3});
+	h.component().handleMouse({type: 'click', button: 'left', x: 5, y: 5});
 	h.calls.at(-1).callback(null, patch('clicked diff')); await settle();
 	assert.match(h.render(), /clicked diff/);
 	assert.equal(h.reader(), undefined);
@@ -520,16 +520,16 @@ test('Git diff focus scrolls independently; Left/Esc return to list and Ctrl+G c
 	h.component().handleInput('right');
 	assert.match(h.render(), /DIFF · b.txt/);
 	h.component().handleInput('shift+down');
-	assert.match(h.render(), /6–19\/102/);
+	assert.match(h.render(), /6–26\/102/);
 	h.component().handleInput('pageDown');
-	assert.match(h.render(), /20–33\/102/);
+	assert.match(h.render(), /27–47\/102/);
 	h.component().handleInput('left');
 	assert.match(h.render(), /PREVIEW · b.txt/);
 	h.component().handleMouse({type: 'wheel', x: 60, wheelDelta: 3});
-	assert.match(h.render(), /23–36\/102/);
+	assert.match(h.render(), /30–50\/102/);
 	h.component().handleInput('return');
 	h.component().handleInput('end');
-	assert.match(h.render(), /89–102\/102/);
+	assert.match(h.render(), /82–102\/102/);
 	h.component().handleInput('escape');
 	assert.equal(h.closed(), 0);
 	h.component().handleInput('tab');
@@ -566,7 +566,7 @@ test('Git refresh updates the selected preview without resetting its scroll; sta
 	h.render(); h.component().handleMouse({type: 'wheel', x: 60, wheelDelta: 5});
 	h.tick(); await gitStatus(h, ' M b.txt\0');
 	h.calls.at(-1).callback(null, patch('after', 100)); await settle();
-	assert.match(h.render(), /after/); assert.match(h.render(), /6–19\/102/);
+	assert.match(h.render(), /after/); assert.match(h.render(), /6–26\/102/);
 	h.component().handleInput('s');
 	assert.deepEqual([...h.calls.at(-1).args].slice(-4), ['add', '-A', '--', 'b.txt']);
 	h.calls.at(-1).callback(null, ''); await settle();
@@ -596,7 +596,7 @@ test('Git untracked, ignored, binary and error previews are safe and use the cor
 	h.calls.at(-1).callback({code: 128, message: 'unavailable'}, '', 'unavailable'); await settle();
 	assert.match(h.render(), /Error: unavailable/);
 	for (const width of [8, 24, 60, 90, 120, 200]) {
-		assert.ok(h.component().render(width).every(line => line.length <= Math.min(180, width)));
+		assert.ok(h.component().render(width).every(line => line.length <= width));
 	}
 });
 
@@ -612,14 +612,14 @@ test('Git preview handles real Unicode widths, modified arrows, hunks and resize
 	}
 	h.component().handleInput('\x1b[C');
 	h.component().handleInput('\x1b[1;2B');
-	assert.match(h.render(), /6–19\/45/);
+	assert.match(h.render(), /6–26\/45/);
 	h.component().handleInput(']');
-	assert.match(h.render(), /32–45\/45/);
+	assert.match(h.render(), /25–45\/45/);
 	h.tui.terminal.rows = 45;
 	h.render();
-	assert.match(h.render(), /17–45\/45/);
+	assert.match(h.render(), /10–45\/45/);
 	h.component().handleInput('[');
-	assert.match(h.render(), /1–29\/45/);
+	assert.match(h.render(), /1–36\/45/);
 });
 
 
@@ -729,7 +729,7 @@ test('Git split renderer respects real Unicode column widths and layout save err
  split.tui.terminal.columns = 180;
  await split.open(); await gitStatus(split, ' M b.txt\0'); split.component().handleInput('\x1b[B');
  split.calls.at(-1).callback(null, patch('中文 🌿 ' + 'x'.repeat(100))); await settle();
- for (const width of [8,24,60,90,104,180,200]) assert.ok(split.component().render(width).every(line => utils.visibleWidth(line) <= Math.min(180,width)));
+ for (const width of [8,24,60,90,104,180,200]) assert.ok(split.component().render(width).every(line => utils.visibleWidth(line) <= width));
  assert.match(split.render(), /Side by side/);
 });
 
@@ -757,9 +757,9 @@ test('Explorer z fills the screen with a centered 100-column document and restor
  c.handleMouse({type: 'wheel', x: 0, wheelDelta: 3}); assert.match(h.render(), /9–32\/1000/);
  c.handleMouse({type: 'click', button: 'left', x: 5, y: 1}); // must not select the tree hidden behind Zen
  c.handleInput('z');
- assert.equal(h.options.overlayOptions().width, 108);
+ assert.equal(h.options.overlayOptions().width, 120);
  assert.match(h.render(), /PREVIEW · b.txt/);
- assert.match(h.render(), /9–22\/1000/);
+ assert.match(h.render(), /9–29\/1000/);
  c.handleInput('up'); assert.doesNotMatch(h.render(), /PREVIEW · b.txt/); // tree focus restored
  c.handleInput('down'); c.handleInput('right'); h.render(); c.handleInput('z'); h.render();
  c.handleInput('escape'); assert.match(h.render(), /READER · b.txt/); // reader focus restored
@@ -773,17 +773,17 @@ test('Zen preserves source-line position across reflow, scrolls to EOF, and Ctrl
  fs.writeFileSync(path.join(h.root, 'b.txt'), Array.from({length: 100}, (_, i) => `source ${i + 1}: ` + 'x'.repeat(220)).join('\n'));
  await h.open(); const c = h.component(); c.handleInput('down'); c.handleInput('right'); h.render();
  c.handleInput('shift+down'); c.handleInput('up'); const before = h.render();
- const firstSource = before.split('\n')[2].slice(42).match(/(\d+) │/)[1];
+ const firstSource = before.split('\n')[4].slice(42).match(/(\d+) │/)[1];
  c.handleInput('z');
  let lines = h.render().split('\n');
  assert.match(lines[3], new RegExp(`${firstSource} │ source ${firstSource}:`));
  assert.equal(lines[3].trimEnd().split('│ ')[1].length, 100);
- c.handleInput('z'); assert.match(h.render().split('\n')[2].slice(42), new RegExp(`${firstSource} │ source ${firstSource}:`));
+ c.handleInput('z'); assert.match(h.render().split('\n')[4].slice(42), new RegExp(`${firstSource} │ source ${firstSource}:`));
  c.handleInput('z'); h.render(); c.handleInput('end');
  assert.match(h.render(), /source 100:/);
  c.handleInput('home'); assert.match(h.render(), /1–24\//);
  c.handleInput('ctrl+f'); assert.equal(h.closed(), 1); assert.ok(h.focusRestored());
- await h.open(); assert.match(h.render(), /Explorer ·/); assert.equal(h.options.overlayOptions().width, 108);
+ await h.open(); assert.match(h.render(), /Explorer ·/); assert.equal(h.options.overlayOptions().width, 120);
 });
 
 test('Zen ignores folders/unreadable files and remains navigable if its file disappears', async t => {
@@ -840,7 +840,7 @@ test('real fullscreen compositor masks the conversation and dock in Zen, then re
  await h.open(); const c = h.component(); c.handleInput('down');
  const overlay = renderer.showOverlay(c, h.options.overlayOptions());
  renderer.start(); renderer.renderNow();
- assert.ok(overlay.getBounds().width < terminal.columns);
+ assert.equal(overlay.getBounds().width, terminal.columns);
  c.handleInput('z');
  for (const [columns, rows] of [[120,30], [240,80], [65,20]]) {
   terminal.columns = columns; terminal.rows = rows;
@@ -854,7 +854,7 @@ test('real fullscreen compositor masks the conversation and dock in Zen, then re
  }
  terminal.columns = 120; terminal.rows = 30;
  c.handleInput('escape'); renderer.renderNow();
- assert.equal(overlay.getBounds().width, 108);
+ assert.equal(overlay.getBounds().width, 120);
  assert.match(stripAnsi(renderer.getScreenLines().join('\n')), /Explorer ·/);
  overlay.hide();
 });

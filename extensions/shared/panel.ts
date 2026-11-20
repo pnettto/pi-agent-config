@@ -2,29 +2,52 @@ import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } fr
 import type { Theme } from '@earendil-works/pi-coding-agent';
 
 // One source of truth for centered panel chrome. Keep extension data/actions outside it.
-export const PANEL = { width: 180, maxRows: 55, widthRatio: .9, heightRatio: .9, narrowAt: 68, listWidth: 29, gap: 2 };
+export const PANEL = { width: 180, narrowAt: 68, listWidth: 29, gap: 2 };
 type PanelHost = { terminal: { rows: number; columns?: number }; children?: { render(width: number): string[] }[] };
-// Pi 1.5.2 mounts document, pending/status/widgets, editor, widgets and footer in
-// this order. Measure the input dock at terminal width, never the narrower panel.
+// A full-screen surface with a centered, width-capped body and vertical breathing room.
 export function panelViewport(host?: PanelHost, rows = host?.terminal.rows ?? 30) {
-	let dock = 7; // Conservative fallback for non-Pi hosts / unavailable component tree.
-	if (host?.children && host.children.length >= 7) {
-		try { dock = host.children.slice(1).reduce((sum, child) => sum + child.render(host.terminal.columns ?? PANEL.width).length, 0); }
-		catch { /* Keep fallback if a renderer cannot be measured. */ }
-	}
-	const top = PANEL.gap, bottom = dock + PANEL.gap;
-	const usableRows = Math.max(0, rows - dock);
-	const columns = host?.terminal.columns;
-	const width = Math.max(1, Math.min(PANEL.width, columns === undefined ? PANEL.width : Math.floor(columns * PANEL.widthRatio),
-		columns === undefined ? PANEL.width : columns - 2));
-	const height = Math.max(1, Math.min(PANEL.maxRows, Math.floor(usableRows * PANEL.heightRatio), rows - top - bottom));
+	const top = Math.max(0, Math.min(PANEL.gap, Math.floor((rows - 1) / 2)));
+	const bottom = top;
+	const columns = host?.terminal.columns ?? PANEL.width;
+	const width = Math.max(1, Math.min(PANEL.width, columns));
+	const height = Math.max(1, rows - top - bottom);
 	return { top, bottom, width, height };
 }
+// Pi resolves option factories only once; getters keep the screen responsive on resize.
 export const panelOverlay = (host?: () => PanelHost | undefined) => ({ overlay: true as const, overlayOptions: {
-	anchor: 'center' as const, get width() { return panelViewport(host?.()).width; },
-	get maxHeight() { return panelViewport(host?.()).height; },
-	get margin() { const v = panelViewport(host?.()); return { top: v.top, bottom: v.bottom, left: 1, right: 1 }; },
+	anchor: 'top-left' as const, get width() { return host?.()?.terminal.columns ?? PANEL.width; },
+	get maxHeight() { return host?.()?.terminal.rows ?? 30; }, margin: 0,
 } });
+
+/** Mask the whole conversation/dock, while keeping panel layout and mouse coordinates local. */
+export function panelScreen<T extends { render(width: number): string[]; handleMouse?(event: any): any }>(component: T,
+	host: () => PanelHost | undefined, enabled: () => boolean = () => true): T {
+	let left = 0, top = 0, bodyWidth = 0, bodyHeight = 0;
+	return new Proxy(component, {
+		get(target, key) {
+			if (key === 'render') return (width: number) => {
+				if (!enabled()) return target.render(width);
+				const screenWidth = Math.max(1, width), rows = Math.max(1, host()?.terminal.rows ?? 30);
+				const viewport = panelViewport(host(), rows);
+				bodyWidth = Math.min(screenWidth, viewport.width); bodyHeight = viewport.height;
+				left = Math.floor((screenWidth - bodyWidth) / 2); top = viewport.top;
+				const body = target.render(bodyWidth);
+				return Array.from({ length: rows }, (_, row) => {
+					const line = row >= top && row < top + bodyHeight ? body[row - top] ?? '' : '';
+					const padded = ' '.repeat(left) + truncateToWidth(line, bodyWidth);
+					return padded + ' '.repeat(Math.max(0, screenWidth - visibleWidth(padded)));
+				});
+			};
+			if (key === 'handleMouse') return (event: any) => {
+				if (!enabled()) return target.handleMouse?.(event);
+				if (event.x < left || event.x >= left + bodyWidth || event.y < top || event.y >= top + bodyHeight) return { handled: false };
+				return target.handleMouse?.({ ...event, x: event.x - left, y: event.y - top, width: bodyWidth, height: bodyHeight });
+			};
+			const value = Reflect.get(target, key, target);
+			return typeof value === 'function' ? value.bind(target) : value;
+		},
+	});
+}
 export function panelChrome(theme: Theme, width: number, terminalRows: number, host?: PanelHost) {
 	const w = Math.max(1, Math.min(PANEL.width, width)), inner = Math.max(0, w - 4);
 	const narrow = w < PANEL.narrowAt;

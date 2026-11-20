@@ -15,7 +15,7 @@ const jiti = createJiti(import.meta.url, { moduleCache: false, interopDefault: f
 } });
 const tui = await import(`${root}/@earendil-works/pi-tui/dist/index.js`);
 const { getThemeByName } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
-const { createBrowserPanel, PANEL, panelOverlay, panelViewport } = await jiti.import('../shared/panel.ts');
+const { createBrowserPanel, PANEL, panelScreen, panelOverlay, panelViewport } = await jiti.import('../shared/panel.ts');
 const { default: toolCalls } = await jiti.import('../tool-calls.ts');
 const { registerModelPicker } = await jiti.import('../models.ts');
 const { default: questionnaire } = await jiti.import('../questionnaire.ts');
@@ -42,12 +42,12 @@ test('shared browser respects dimensions and both themes, including focused narr
    for (const focus of [false,true]) {
     if (focus) h.panel.handleInput('\x1b[C'); else h.panel.handleInput('\x1b[D');
     const lines = h.panel.render(width);
-    assert.ok(lines.length <= Math.min(PANEL.maxRows, rows - 2));
+    assert.ok(lines.length <= rows);
     for (const line of lines) assert.ok(tui.visibleWidth(line) <= Math.min(PANEL.width, width));
    }
   }
  }
- assert.equal(panelOverlay().overlayOptions.anchor, 'center');
+ assert.equal(panelOverlay().overlayOptions.anchor, 'top-left');
 });
 test('shared browser search, clear, pane focus, scrolling and Escape contract', () => {
  const h = browser();
@@ -118,7 +118,7 @@ function modelPicker({ scoped = true, authorized = true, empty = false } = {}) {
 test('/m selects the active model initially and saves a scoped model with pinned thinking', async () => {
  const h = modelPicker();
  const result = h.open();
- assert.equal(h.options.overlayOptions.anchor, 'center');
+ assert.equal(h.options.overlayOptions.anchor, 'top-left');
  assert.match(text(h), /2 \/ 2 · 2 In Focus · Session scope/);
  assert.match(text(h), /Active · thinking: low/);
  assert.doesNotMatch(text(h), /deepseek/);
@@ -219,21 +219,17 @@ test('shared width change affects browser and overlay defaults without consumer 
  try { PANEL.width = 90; assert.equal(panelOverlay().overlayOptions.width,90); assert.equal(tui.visibleWidth(browser().panel.render(160)[0]),90); }
  finally { PANEL.width = original; }
 });
-test('panel geometry reserves the live Pi input dock, balanced gaps and updates after resize',()=>{
+test('panel geometry ignores dock growth and uses the entire terminal on resize',()=>{
  let editorRows=3;
  const child=n=>({render:()=>Array(n).fill('')});
  const host={terminal:{rows:40,columns:160},children:[child(100),child(0),child(1),child(1),{render:()=>Array(editorRows).fill('')},child(0),child(2)]};
  const opts=panelOverlay(()=>host).overlayOptions;
- assert.equal(opts.width,144);
- assert.equal(opts.margin.bottom,9); // seven dock rows + two-row gap
- assert.equal(opts.margin.top,2);
- assert.equal(opts.maxHeight,29);
- editorRows=8; assert.equal(opts.margin.bottom,14); assert.equal(opts.maxHeight,24);
- host.terminal.rows=60;assert.equal(opts.maxHeight,43);
- const v=panelViewport(host);
- const panelBottom=v.top+v.height;
- assert.ok(host.terminal.rows-12-panelBottom>=2);
+ assert.equal(opts.width,160);assert.equal(opts.margin,0);assert.equal(opts.maxHeight,40);
+ editorRows=8;assert.equal(opts.maxHeight,40);
+ host.terminal.rows=60;assert.equal(opts.maxHeight,60);
+ assert.equal(panelViewport(host).height,56);
 });
+
 function form(questions, appearance = 'dark') {
  let tool, panel, options;
  questionnaire({registerTool:t=>{tool=t;}});
@@ -246,7 +242,7 @@ function form(questions, appearance = 'dark') {
 }
 const question = (id='one') => ({id,prompt:'Choose an option 中文 🌿',options:[{value:'a',label:'Alpha'},{value:'b',label:'Beta'}]});
 test('questionnaire is centered, submits selection, and handles nested Escape and custom answers',async()=>{
- const h=form([question()]); assert.equal(h.options.overlayOptions.anchor,'center');
+ const h=form([question()]); assert.equal(h.options.overlayOptions.anchor,'top-left');
  h.panel.handleInput('\x1b[B'); h.panel.handleInput('\r');
  assert.equal((await h.result).details.answers[0].value,'b');
  const custom=form([question()]);
@@ -269,7 +265,7 @@ test('questionnaire multi-question completion, resize and long-option scrolling'
   for(const rows of [10,20,60]) for(const width of [1,24,40,104,160]) {
    long.terminal.rows=rows;
    const lines=long.panel.render(width);
-   assert.ok(lines.length<=Math.min(55,rows-2));
+   assert.ok(lines.length===rows);
    for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(PANEL.width,width));
   }
   assert.match(strip(long.panel.render(104).join('\n')),/Option 49/);
@@ -287,10 +283,10 @@ test('BTW shares chrome, follows streaming, supports follow-ups and aborts on cl
    stream.result=async()=>({role:'assistant',content:[{type:'text',text:'Answer'}],stopReason:'stop'});return stream;
   }},ui:{custom:async(factory,opts)=>{options=opts;panel=factory({terminal,requestRender(){}},getThemeByName('dark'),keys,()=>{});},notify(){}}};
  await command.handler('First question',ctx); await new Promise(resolve=>setImmediate(resolve));
- assert.equal(options.overlayOptions.width,93); assert.equal(panel.busy,false);
+ assert.equal(options.overlayOptions.width,104); assert.equal(panel.busy,false);
  for(const rows of [10,30,80]) for(const width of [1,24,40,104,160]) {
   terminal.rows=rows;const lines=panel.render(width);
-  assert.ok(lines.length<=Math.min(55,rows-2));
+  assert.ok(lines.length===rows);
   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(PANEL.width,width));
  }
  for(const c of 'Follow up') panel.handleInput(c);panel.handleInput('\r');
@@ -311,7 +307,7 @@ test('BTW shares chrome, follows streaming, supports follow-ups and aborts on cl
  assert.match(requests[0][0].content[0].text,/<side_question>\nFirst panel question\n<\/side_question>/);
  panel.handleInput('\x1b');assert.equal(signal.aborted,true);
 });
-test('real Pi fullscreen renderer keeps overlays clear of its live editor through input growth and resize',async t=>{
+test('real Pi fullscreen renderer masks conversation and editor through input growth and resize',async t=>{
  const {createChatViewport}=await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/chat-viewport.js`);
  const {createInteractiveTuiReference}=await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/tui-renderer.js`);
  const terminal={rows:40,columns:160,kittyProtocolActive:false,start(){},stop(){},write(){},hideCursor(){},showCursor(){},moveBy(){},clearLine(){},clearFromCursor(){},clearScreen(){}};
@@ -327,7 +323,7 @@ test('real Pi fullscreen renderer keeps overlays clear of its live editor throug
  for(const c of components)renderer.addChild(c);
  renderer.setLayoutRoot(createChatViewport({document,pendingMessages,status,widgetsAbove,editor:editorContainer,widgetsBelow,footer}).root);
  const panel=createBrowserPanel(host,theme,keys,()=>{},{title:'Placement test',group:'Items',items:()=>['One'],label:x=>x,searchText:x=>x,details:x=>[x]});
- let overlay=renderer.showOverlay(panel,panelOverlay(()=>host).overlayOptions);
+ let overlay=renderer.showOverlay(panelScreen(panel,()=>host),panelOverlay(()=>host).overlayOptions);
  renderer.start();
  const sizes=[[40,160,'PI_INPUT'],[40,160,'PI_INPUT\nsecond\nthird\nfourth'],[24,90,'PI_INPUT\nsecond'],[65,180,'PI_INPUT'],[30,120,'PI_INPUT '+'wrap '.repeat(60)]];
  const checkPlacement=()=>{
@@ -335,16 +331,9 @@ test('real Pi fullscreen renderer keeps overlays clear of its live editor throug
   renderer.renderNow();
   const bounds=overlay.getBounds();assert.ok(bounds);
   const screen=renderer.getScreenLines().map(strip);
-  const inputRow=screen.findIndex(line=>line.includes('PI_INPUT'));
-  assert.ok(inputRow>=0,'Pi input remains visible');
-  const dockHeight=components.slice(1).reduce((sum,c)=>sum+c.render(columns).length,0);
-  const dockTop=rows-dockHeight;
-  const topGap=bounds.row;
-  const bottomGap=dockTop-bounds.row-bounds.height;
-  assert.ok(bottomGap>=PANEL.gap,`gap before input dock: ${bottomGap}`);
-  assert.ok(Math.abs(topGap-bottomGap)<=1,`balanced gaps: ${topGap}/${bottomGap}`);
-  assert.equal(bounds.width,Math.min(PANEL.width,Math.floor(columns*.9),columns-2));
-  assert.equal(bounds.height,Math.max(1,Math.min(PANEL.maxRows,Math.floor((rows-dockHeight)*.9),rows-dockHeight-2*PANEL.gap)));
+  assert.ok(!screen.some(line=>line.includes('PI_INPUT')),'panel masks the input dock');
+  assert.equal(bounds.row,0); assert.equal(bounds.col,0);
+  assert.equal(bounds.width,columns); assert.equal(bounds.height,rows);
   return {bounds,screen};
  };
  for(const [rows,columns,text] of sizes){
@@ -366,25 +355,33 @@ test('real Pi fullscreen renderer keeps overlays clear of its live editor throug
 });
 
 
-test('all shared overlays allocate 90% width and height once, cap readability, and recompute live geometry', () => {
- let dock = 7;
- const child = render => ({render});
- const host = {terminal:{columns:100,rows:40},children:[child(()=>[]),child(()=>Array(dock).fill('')), ...Array.from({length:5},()=>child(()=>[]))]};
- const options = panelOverlay(()=>host).overlayOptions;
- assert.equal(options.width,90);
- assert.equal(options.maxHeight,29); // 90% of 33 usable rows, bounded by two-row gaps
- host.terminal.columns=180;host.terminal.rows=100;
- assert.equal(options.width,162);assert.equal(options.maxHeight,55);
- host.terminal.columns=120;host.terminal.rows=40;dock=17;
- assert.equal(options.width,108);assert.equal(options.maxHeight,19);
- assert.equal(options.margin.bottom,19);
- for(const columns of [1,8,40,90,120,180,300]) for(const rows of [1,8,20,40,100,200]) {
+test('all panel surfaces cover the screen while body geometry stays centered and width-capped', () => {
+ const host={terminal:{columns:100,rows:40}};
+ const options=panelOverlay(()=>host).overlayOptions;
+ for(const [columns,rows] of [[100,40],[240,80],[40,12],[1,1]]) {
   host.terminal.columns=columns;host.terminal.rows=rows;
-  const view=panelViewport(host);
-  assert.equal(view.width,Math.max(1,Math.min(180,Math.floor(columns*.9),columns-2)));
-  assert.equal(view.height,Math.max(1,Math.min(55,Math.floor(Math.max(0,rows-dock)*.9),rows-dock-4)));
+  assert.equal(options.width,columns);assert.equal(options.maxHeight,rows);assert.equal(options.margin,0);
+  const viewport=panelViewport(host);
+  assert.equal(viewport.width,Math.min(PANEL.width,columns));
+  assert.equal(viewport.height+viewport.top+viewport.bottom,rows);
  }
- const h=browser();h.terminal.columns=100;
- // A width already allocated by the overlay must not be reduced by another 10%.
- assert.equal(tui.visibleWidth(h.panel.render(panelOverlay(()=>({terminal:h.terminal})).overlayOptions.width)[0]),90);
+});
+
+test('screen wrapper centers capped bodies, translates mouse coordinates, and preserves focus and lifecycle', () => {
+ const host={terminal:{columns:240,rows:40}};
+ const events=[];let disposed=false;
+ const body={focused:false, render(width){assert.equal(width,180);return ['Body'];},
+  handleMouse(event){events.push(event);return {handled:true};},
+  handleInput(data){assert.equal(this,body);events.push(data);},
+  invalidate(){assert.equal(this,body);},dispose(){disposed=true;}};
+ const screen=panelScreen(body,()=>host);
+ const lines=screen.render(240);
+ assert.equal(lines.length,40);assert.ok(lines.every(line=>tui.visibleWidth(line)===240));
+ assert.match(lines[2],/^ {30}Body/);assert.ok(lines[0].trim()==='' && lines.at(-1).trim()==='');
+ screen.focused=true;assert.equal(body.focused,true);
+ screen.handleInput('down');screen.invalidate();
+ screen.handleMouse({type:'click',x:35,y:5});
+ assert.deepEqual(events.at(-1),{type:'click',x:5,y:3,width:180,height:36});
+ assert.deepEqual(screen.handleMouse({type:'press',x:0,y:0}),{handled:false});
+ screen.dispose();assert.equal(disposed,true);
 });

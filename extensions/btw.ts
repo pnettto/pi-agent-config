@@ -32,7 +32,7 @@ import {
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 
-import { panelChrome, panelOverlay, panelPage } from "./shared/panel";
+import { panelChrome, panelScreen, panelOverlay, panelPage } from "./shared/panel";
 const MAX_CONTEXT_CHARS = 300_000; // keep the most recent part of long sessions
 
 const SYSTEM_PROMPT = `You are answering a quick "by the way" side question from the user about an ongoing coding-agent session.
@@ -278,7 +278,7 @@ export default function (pi: ExtensionAPI) {
 						overlay.startTurn(question);
 						void ask();
 					}
-					return overlay;
+					return panelScreen(overlay, () => panelTui);
 				},
 				panelOverlay(() => panelTui),
 			);

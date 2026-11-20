@@ -1,11 +1,11 @@
 # Shared panel UI
 
-`panel.ts` is the shared source of truth for centered extension panels, based on
+`panel.ts` is the shared source of truth for full-screen extension panels, based on
 `/extensions`. Import it; do not copy it or maintain a private palette.
 
 ## Adoption
 
-- `/extensions` and `/tools`: shared chrome, dimensions, search header, overlay
+- `/extensions` and `/tools`: shared chrome, dimensions, search header, full-screen
   positioning and common key decoding; domain-specific settings/loading behavior
   remains in the manager.
 - `/tool-calls`: shared browser, chrome, search, focus and navigation. The extension
@@ -18,12 +18,12 @@
   setting/submenu adapters. Tab changes list/detail focus.
 - Explorer and Git changes: shared centered positioning, dimensions, accent chrome,
   title/status/help rows and selection styling. Both use attached previews in a single
-  overlay with the file list on the left and the selected file/diff preview on the
+  full-screen surface with the file list on the left and the selected file/diff preview on the
   right, with independent scrolling. Right focuses the preview; Left returns to the list. Domain controls and existing
   minimum terminal widths are preserved; these layouts do not yet add search.
-  Explorer’s `z` toggles a full-screen Zen reader in the same overlay, hiding the
-  tree and conversation (including the input dock). This deliberate exception to
-  the shared panel dimensions fills every terminal cell while centering a document
+  Explorer’s `z` toggles a document-only Zen reader, hiding the tree. All panels
+  hide the conversation and input dock; Zen further narrows the document to a
+  reading column
   capped at 100 content columns plus its gutter, with two blank rows above/below
   the reader (reduced on short terminals). `z`/Esc/Left/`q` restores the
   previous pane and reading position; Ctrl+F closes it. Zen retains the themed
@@ -53,14 +53,17 @@ kit, not a second renderer or a general-purpose application framework.
 
 ## Design contract
 
-- Centered overlay using up to 90% of terminal columns and 90% of the rows
-  remaining after Pi's live input dock, capped at 180 columns and 55 rows for
-  readability. Keep at least two-row gaps above/below the panel where space
-  permits; center vertically above the input dock, not in the full screen.
-  The percentage is applied once, when allocating the overlay, not to each pane.
-  The Pi 1.5.2 dock adapter measures mounted pending/status/widgets/editor/footer
-  at terminal width. A seven-row reserve is used if the host tree is unavailable.
-  Overlay option getters remeasure on resize and multiline input changes.
+- Full-screen surface: every terminal cell is covered, including the conversation,
+  input dock and side margins. Center the body horizontally, capped at 180 columns;
+  use the available height with two blank rows above/below (reduced on tiny screens).
+  There is no 55-row cap or input-dock reserve. Dock growth does not change panel
+  geometry. Keep pinned help/status/input rows inside the body.
+- Wrap each custom component in `panelScreen(component, () => host)` and pass
+  `panelOverlay(() => host)` to `ui.custom`. The latter retains Pi’s overlay API
+  internally for lifecycle/focus, but always allocates the entire screen, not a
+  floating box. Getters recompute width and height on resize. The wrapper pads all
+  blank cells, preserves focus/input/disposal, and translates mouse coordinates
+  into the centered body. Leave padding mouse gestures unhandled for selection.
 - Use the injected Pi theme: accent borders/headings, muted hints, text on
   user-message background for selection, semantic success/warning/error states.
 - Title at top-left; search at top-right, separate row below the title under
@@ -77,19 +80,19 @@ kit, not a second renderer or a general-purpose application framework.
 ## New browser panels
 
 ```ts
-import { createBrowserPanel, panelOverlay } from './shared/panel';
+import { createBrowserPanel, panelScreen, panelOverlay } from './shared/panel';
 
 let panelHost: Parameters<typeof createBrowserPanel>[0] | undefined;
 await ctx.ui.custom<void>((tui, theme, keys, done) => {
   panelHost = tui;
-  return createBrowserPanel(tui, theme, keys, done, {
+  return panelScreen(createBrowserPanel(tui, theme, keys, done, {
     title: 'Example',
     group: 'Items',
     items: () => records,
     label: item => item.name,
     searchText: item => `${item.name} ${item.description}`,
     details: item => [theme.bold(item.name), '', item.description],
-  });
+  }), () => panelHost);
 }, panelOverlay(() => panelHost));
 ```
 
@@ -100,15 +103,14 @@ Optional `status`, `help`, and `action(data, filteredItems)` customize domain
 feedback/actions. Return true from an action when the browser should reset its
 selection and detail scroll (for example after changing a filter).
 
-For specialized layouts, reuse `panelChrome`, `panelKey`, and `panelOverlay`.
+For specialized layouts, reuse `panelChrome`, `panelKey`, `panelScreen` and `panelOverlay`.
 `panelPage(chrome, title, bodyLines, {offset, focusLine, bottom})` provides a
 scrollable conversation/form body with pinned bottom rows; returns the rendered
 lines, clamped offset and viewport height. Body lines should already be wrapped.
 Forward focus to nested Input/Editor components, and invalidate cached output on
 width, height or theme changes. Pass the live host to
 `panelChrome(theme, width, tui.terminal.rows, tui)` and include the returned
-`chrome.height` in render cache keys: Pi's editor, pending messages or widgets
-can grow without a terminal resize.
+`chrome.height` in render cache keys so the body reflows on terminal resize.
 Prefer adding a shared capability over copying the browser. Do not force trees,
 conversations or forms into a list/detail layout; use the shared page surface
 for those layouts. Configuration forms retain their own nested states.
@@ -117,6 +119,6 @@ Run `node --test extensions/tests/panel.test.mjs
 extensions/extensions-manager/extensions.test.mjs extensions/tests/conf.test.mjs`
 from the repository root. Tests cover themes, resizing, search, focus, scroll,
 Escape, command naming, error filtering, export and existing manager behavior.
-A real Pi fullscreen-renderer integration test also checks input visibility,
-balanced gaps, live multiline/wrapped input, resizing, and questionnaire footer
-reflow when the available height changes.
+Real Pi fullscreen-renderer integration tests check that panels mask the live
+conversation/input dock through input growth and resize, retain centered padding,
+reflow questionnaire footers, and preserve native text selection and links.

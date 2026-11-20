@@ -17,7 +17,7 @@ import { Input, matchesKey, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { join } from 'node:path';
 import { extensionSettings, globalSettings, getSetting, setSetting } from './extensions-manager/settings';
 import { patchJson } from './extensions-manager/index';
-import { PANEL, panelChrome, panelOverlay } from './shared/panel';
+import { PANEL, panelChrome, panelScreen, panelOverlay } from './shared/panel';
 
 // Apply only changed leaves to fresh global settings, preserving project-only values
 // and unrelated concurrent edits. Object keys (including model IDs) stay literal.
@@ -213,7 +213,7 @@ export default function conf(pi: ExtensionAPI) {
 				const component = createConf(pi,ctx,done,tui.terminal,theme,tui);
 				const handleInput = component.handleInput;
 				component.handleInput = data => { handleInput(data); tui.requestRender(); };
-				return component;
+				return panelScreen(component, () => panelTui);
 			}, panelOverlay(() => panelTui));
 		},
 	});
