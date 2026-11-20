@@ -142,16 +142,16 @@ test('registers /extensions and /tools and preserves the copy shortcut', () => {
  const h = harness(); assert.deepEqual([...h.commands.keys()],['extensions','tools']);
  assert.ok(h.shortcuts.has('ctrl+shift+x')); assert.ok(!h.shortcuts.has('ctrl+x'));
 });
-test('width is capped at 104 and height increases from 30 to 45 rows', async () => {
- const h = harness(); await open(h); assert.equal(h.options.overlayOptions.width,120);
+test('width and height use shared readability caps', async () => {
+ const h = harness(); await open(h); assert.equal(h.options.overlayOptions.width,180);
  for (const width of [28,40,60,90,120,200]) {
-  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line) <= Math.min(120,width));
+  for (const line of h.component.render(width)) assert.ok(tui.visibleWidth(line) <= Math.min(180,width));
  }
  for (const rows of [10,16,20,24,40,60,100]) {
   h.terminal.rows = rows;
-  assert.ok(h.component.render(100).length <= Math.min(rows - 1,45), `height ${rows}`);
+  assert.ok(h.component.render(100).length <= Math.min(rows - 1,55), `height ${rows}`);
  }
- assert.equal(h.component.render(100).length,45);
+ assert.equal(h.component.render(100).length,55);
  assert.ok(!text(h).includes('builtin:read'));
 });
 test('Enter focuses details; arrows scroll without changing selection; Escape returns', async () => {
@@ -193,7 +193,7 @@ test('search sits top-right beside the title, with a separate row on narrow pane
   for(const char of 'search界'.repeat(12)) await h.component.handleInput(char);
   for(const width of [20,40,67,68,80,104,160]) {
    const lines=h.component.render(width);
-   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(width,120));
+   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(width,180));
    assert.ok(lines.length<=Math.min(h.terminal.rows-2,45));
   }
   await h.component.handleInput('\r');
@@ -333,6 +333,7 @@ test('readable sections pair settings with nearby values without losing content'
 });
 test('narrow details stack setting labels and values without clipping them', async () => {
  const h = harness({extensionPath:'/tmp/session-time-limit.ts'}); await open(h);
+ h.terminal.rows = 45;
  await h.component.handleInput('\x1b[C');
  const output = strip(h.component.render(40).join('\n'));
  assert.match(output,/Time limit enabled/);
@@ -347,3 +348,17 @@ if (process.env.EXTENSIONS_PREVIEW) {
  await focusSettings(h);
  writeFileSync('/tmp/extensions-preview.txt',strip(h.component.render(104).join('\n')));
 }
+
+test('Git Changes exposes a persistent inline/side-by-side layout setting', async () => {
+ writeFileSync(join(home,'settings.json'),JSON.stringify({unrelated:42,extensionPreferences:{notify:{permission:false}}}));
+ const h = harness({extensionPath:'/tmp/git-changes.ts'});
+ await open(h); await focusSettings(h);
+ assert.match(text(h),/Diff layout/);
+ await h.component.handleInput('\x1b[C');
+ let saved = JSON.parse(readFileSync(join(home,'settings.json'),'utf8'));
+ assert.equal(saved.extensionPreferences['git-changes'].diffLayout,'side-by-side');
+ assert.equal(saved.unrelated,42);assert.equal(saved.extensionPreferences.notify.permission,false);
+ await h.component.handleInput('\x1b[C');
+ saved = JSON.parse(readFileSync(join(home,'settings.json'),'utf8'));
+ assert.equal(saved.extensionPreferences['git-changes'].diffLayout,'inline');
+});

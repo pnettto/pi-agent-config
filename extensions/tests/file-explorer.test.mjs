@@ -15,6 +15,12 @@ const gitSource = stripTypeScriptTypes(fs.readFileSync(new URL("../git-changes.t
 	.replace(/^import .*;\n/gm, "")
 	.replace("export default function gitChanges", "function gitChanges");
 
+function bundledModules() {
+	if (process.env.PI_NODE_MODULES) return process.env.PI_NODE_MODULES;
+	const releases = path.join(os.homedir(), '.pi/agent/install/releases');
+	return path.join(releases, fs.readdirSync(releases).sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).at(-1), 'node_modules');
+}
+
 const panelSource = stripTypeScriptTypes(fs.readFileSync(new URL('../shared/panel.ts', import.meta.url), 'utf8'))
  .replace(/^import .*;\n/gm, '').replace(/export (const|function) /g, '$1 ');
 function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
@@ -53,7 +59,9 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	const factory = vm.runInNewContext(panelSource + '\n' + (gitPanel ? gitSource + "\ngitChanges;" : source + "\nfileExplorer;"), {
 		fs: { ...fs, readdirSync: (...args) => { reads.push(args[0]); return fs.readdirSync(...args); } },
 		os, path, process, AbortController,
+		getAgentDir: () => root, patchJson: (_path, update) => update(settings),
 		matchesKey: (data, key) => data === key,
+		replaceControlCharacters: s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, ""),
 		truncateToWidth: (s, width) => s.slice(0, width), visibleWidth: (s) => s.length,
 		wrapTextWithAnsi: (s, width) => Array.from({ length: Math.ceil(s.length / width) }, (_, i) => s.slice(i * width, (i + 1) * width)),
 		execFile: (cmd, args, options, callback) => calls.push({ cmd, args, options, callback }),
@@ -70,7 +78,7 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	};
 	return { root, handlers, commands, timers, calls, reads, open, tick, finishGit, tui, get options() { return panelOptions; },
 		component: () => component, reader: () => reader, notices, editorText: () => editorText,
-		render: () => component.render(200).join("\n"),
+		render: () => component.render(panelOptions.overlayOptions().width).join("\n"),
 		hide: (v) => hidden = v, blur: () => focused = false, renders: () => renders,
 		closed: () => closed, focusRestored: () => !focused && restoredTarget === editor };
 }
@@ -81,12 +89,12 @@ for (const gitPanel of [false, true]) {
 		await h.open();
 		assert.equal(h.timers.size, 1);
 		assert.equal(h.options.overlayOptions().anchor, 'center');
-		assert.equal(h.options.overlayOptions().width, 120);
+		assert.equal(h.options.overlayOptions().width, 108);
 		for (const rows of [12,30,80]) {
 			h.tui.terminal.rows = rows;
 			const rendered = h.component().render(160);
-			assert.ok(rendered.length <= Math.min(45, rows - 2));
-			assert.ok(rendered.every(line => line.length <= 120));
+			assert.ok(rendered.length <= Math.min(55, rows - 2));
+			assert.ok(rendered.every(line => line.length <= 180));
 		}
 		h.component().handleInput("escape");
 		assert.equal(h.closed(), 1);
@@ -156,7 +164,7 @@ test("Git refreshes cannot overlap; hidden/narrow panels skip polling; r is remo
 	assert.equal(h.renders(), renders);
 });
 
-test("attached preview follows selection; left scrolls and right restores browser selection", async (t) => {
+test("attached preview follows selection; right scrolls and left restores browser selection", async (t) => {
 	const h = setup(t);
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 1000}, (_, i) => `line ${i + 1}`).join("\n"));
 	fs.writeFileSync(path.join(h.root, "c.txt"), "another preview");
@@ -165,7 +173,7 @@ test("attached preview follows selection; left scrolls and right restores browse
 	component.handleInput("down");
 	assert.match(h.render(), /line 1/); // no o/Enter needed
 	assert.equal(h.reader(), undefined); // exactly one overlay
-	component.handleInput("left");
+	component.handleInput("right");
 	assert.match(h.render(), /READER/);
 	component.handleInput("down");
 	assert.match(h.render(), /2–15\/1000/);
@@ -180,7 +188,7 @@ test("attached preview follows selection; left scrolls and right restores browse
 	assert.match(h.render(), /987–1000\/1000/);
 	component.handleInput("shift+down");
 	assert.match(h.render(), /987–1000\/1000/);
-	component.handleInput("right");
+	component.handleInput("left");
 	assert.match(h.render(), /PREVIEW/);
 	assert.match(h.render(), /987–1000\/1000/); // focus change preserves offset
 	component.handleInput("return");
@@ -188,7 +196,7 @@ test("attached preview follows selection; left scrolls and right restores browse
 	component.handleInput("down");
 	assert.match(h.render(), /another preview/);
 	assert.doesNotMatch(h.render(), /line 987/);
-	component.handleInput("left");
+	component.handleInput("right");
 	component.handleInput("escape");
 	assert.equal(h.closed(), 0);
 	component.handleInput("escape");
@@ -196,16 +204,13 @@ test("attached preview follows selection; left scrolls and right restores browse
 });
 
 test("real terminal utilities render Unicode within bounds and recognize modified arrows", async (t) => {
-	const releases = path.join(os.homedir(), '.pi/agent/install/releases');
-	const modules = process.env.PI_NODE_MODULES ?? path.join(releases,
-		fs.readdirSync(releases).sort((a,b) => a.localeCompare(b, undefined, {numeric:true})).at(-1), 'node_modules');
-	const utils = await import(`${modules}/@earendil-works/pi-tui/dist/index.js`);
+	const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
 	const h = setup(t, {}, {matchesKey: utils.matchesKey, truncateToWidth: utils.truncateToWidth,
 		visibleWidth: utils.visibleWidth, wrapTextWithAnsi: utils.wrapTextWithAnsi});
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, () => '中文 🌿 hello ' + 'x'.repeat(120)).join('\n'));
 	await h.open();
 	h.component().handleInput('\x1b[B');
-	h.component().handleInput('\x1b[D');
+	h.component().handleInput('\x1b[C');
 	const reader = h.component();
 	for (const width of [8, 24, 60, 110]) {
 		assert.ok(reader.render(width).every(line => utils.visibleWidth(line) <= width));
@@ -219,7 +224,7 @@ test("real terminal utilities render Unicode within bounds and recognize modifie
 	assert.equal(reader.render(110).join('\n'), shifted); // exactly five ordinary arrow presses
 	reader.handleInput('\x1b[1;2A');
 	assert.equal(reader.render(110).join('\n'), before);
-	reader.handleInput('\x1b[C');
+	reader.handleInput('\x1b[D');
 	assert.match(reader.render(110).join('\n'), /PREVIEW/);
 	assert.equal(h.reader(), undefined);
 });
@@ -229,12 +234,17 @@ test("mouse selects files without another overlay, preview wheel is independent,
 	fs.writeFileSync(path.join(h.root, "b.txt"), Array.from({length: 100}, (_, i) => `mouse line ${i + 1}`).join("\n"));
 	await h.open();
 	h.render();
-	h.component().handleMouse({type: "click", button: "left", x: 90, y: 3});
+	h.component().handleMouse({type: "click", button: "left", x: 5, y: 3});
 	assert.match(h.render(), /mouse line 1/);
+	const lines = h.render().split("\n");
+	assert.ok(lines[1].indexOf("Explorer") < 40);
+	assert.ok(lines[1].indexOf("PREVIEW") >= 40);
+	assert.ok(lines[3].indexOf("b.txt") < 40);
+	assert.ok(lines[2].indexOf("mouse line 1") >= 40);
 	assert.equal(h.reader(), undefined);
-	h.component().handleMouse({type: "wheel", x: 2, wheelDelta: 3});
+	h.component().handleMouse({type: "wheel", x: 60, wheelDelta: 3});
 	assert.match(h.render(), /4–17\/100/);
-	h.component().handleInput("left");
+	h.component().handleInput("right");
 	h.component().handleInput("end");
 	h.tui.terminal.rows = 24;
 	assert.match(h.render(), /87–94\/100/);
@@ -293,4 +303,258 @@ test("direct disposal clears polling, and reopening does not duplicate timers", 
 	assert.equal(h.timers.size, 1);
 	await h.handlers.get("session_shutdown")();
 	assert.equal(h.timers.size, 0);
+});
+
+const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+const patch = (text, count = 1) => `diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++ b/b.txt\n@@ -1 +1,${count} @@\n-old\n${Array.from({length: count}, (_, i) => `+${text} ${i + 1}`).join('\n')}\n`;
+async function gitStatus(h, status) {
+	h.calls.at(-1).callback(null, h.root + '\n'); await settle();
+	h.calls.at(-1).callback(null, `## main\0${status}`); await settle();
+	h.calls.at(-1).callback(null, ''); await settle();
+}
+
+test('Git attached preview follows keyboard selection and mouse clicks, files stay on the left', async t => {
+	const h = setup(t, {}, {}, true);
+	await h.open();
+	await gitStatus(h, ' M b.txt\0 M c.txt\0');
+	h.component().handleInput('down');
+	assert.match(h.render(), /Loading/);
+	assert.ok(h.calls.at(-1).args.includes('b.txt'));
+	h.calls.at(-1).callback(null, patch('first diff')); await settle();
+	const lines = h.render().split('\n');
+	assert.ok(lines[1].indexOf('PREVIEW') >= 40);
+	assert.ok(lines[3].indexOf('b.txt') < 40);
+	assert.match(h.render(), /first diff/);
+	assert.equal(h.reader(), undefined);
+	h.component().handleInput('down');
+	assert.doesNotMatch(h.render(), /first diff/);
+	h.calls.at(-1).callback(null, patch('second diff')); await settle();
+	assert.match(h.render(), /second diff/);
+	h.component().handleMouse({type: 'click', button: 'left', x: 5, y: 3});
+	h.calls.at(-1).callback(null, patch('clicked diff')); await settle();
+	assert.match(h.render(), /clicked diff/);
+	assert.equal(h.reader(), undefined);
+	assert.equal(h.editorText(), '');
+	assert.equal(h.calls.filter(call => call.cmd !== 'git').length, 0);
+});
+
+test('Git diff focus scrolls independently; Left/Esc return to list and Ctrl+G closes both', async t => {
+	const h = setup(t, {}, {}, true);
+	await h.open(); await gitStatus(h, ' M b.txt\0 M c.txt\0');
+	h.component().handleInput('down');
+	h.calls.at(-1).callback(null, patch('long diff', 100)); await settle();
+	h.component().handleInput('right');
+	assert.match(h.render(), /DIFF · b.txt/);
+	h.component().handleInput('shift+down');
+	assert.match(h.render(), /6–19\/102/);
+	h.component().handleInput('pageDown');
+	assert.match(h.render(), /20–33\/102/);
+	h.component().handleInput('left');
+	assert.match(h.render(), /PREVIEW · b.txt/);
+	h.component().handleMouse({type: 'wheel', x: 60, wheelDelta: 3});
+	assert.match(h.render(), /23–36\/102/);
+	h.component().handleInput('return');
+	h.component().handleInput('end');
+	assert.match(h.render(), /89–102\/102/);
+	h.component().handleInput('escape');
+	assert.equal(h.closed(), 0);
+	h.component().handleInput('tab');
+	h.component().handleInput('ctrl+g');
+	assert.equal(h.closed(), 1);
+	assert.ok(h.focusRestored());
+});
+
+test('Git preview cancels superseded loads, rejects stale results, clears on group selection and disposal', async t => {
+	const h = setup(t, {}, {}, true);
+	await h.open(); await gitStatus(h, ' M b.txt\0 M c.txt\0');
+	h.component().handleInput('down'); const first = h.calls.at(-1);
+	h.component().handleInput('down'); const second = h.calls.at(-1);
+	assert.ok(first.options.signal.aborted);
+	second.callback(null, patch('latest')); await settle();
+	first.callback(null, patch('stale')); await settle();
+	assert.match(h.render(), /latest/); assert.doesNotMatch(h.render(), /stale/);
+	h.component().handleInput('home');
+	assert.match(h.render(), /Select a changed file/); assert.doesNotMatch(h.render(), /latest/);
+	h.component().handleInput('down'); const pending = h.calls.at(-1);
+	h.component().dispose();
+	assert.ok(pending.options.signal.aborted);
+	const renders = h.renders();
+	pending.callback(null, patch('disposed')); await settle();
+	assert.equal(h.renders(), renders);
+	assert.equal(h.timers.size, 0);
+});
+
+test('Git refresh updates the selected preview without resetting its scroll; staging follows the file', async t => {
+	const h = setup(t, {}, {}, true);
+	await h.open(); await gitStatus(h, ' M b.txt\0');
+	h.component().handleInput('down');
+	h.calls.at(-1).callback(null, patch('before', 100)); await settle();
+	h.render(); h.component().handleMouse({type: 'wheel', x: 60, wheelDelta: 5});
+	h.tick(); await gitStatus(h, ' M b.txt\0');
+	h.calls.at(-1).callback(null, patch('after', 100)); await settle();
+	assert.match(h.render(), /after/); assert.match(h.render(), /6–19\/102/);
+	h.component().handleInput('s');
+	assert.deepEqual([...h.calls.at(-1).args].slice(-4), ['add', '-A', '--', 'b.txt']);
+	h.calls.at(-1).callback(null, ''); await settle();
+	await gitStatus(h, 'M  b.txt\0');
+	assert.ok(h.calls.at(-1).args.includes('--cached'));
+	h.calls.at(-1).callback(null, patch('staged')); await settle();
+	assert.match(h.render(), /Staged/); assert.match(h.render(), /staged/);
+});
+
+test('Git untracked, ignored, binary and error previews are safe and use the correct diff commands', async t => {
+	const h = setup(t, {}, {}, true);
+	await h.open();
+	h.calls.at(-1).callback(null, h.root + '\n'); await settle();
+	h.calls.at(-1).callback(null, '## main\0?? b.txt\0'); await settle();
+	h.calls.at(-1).callback(null, '!! ignored/\0'); await settle();
+	h.component().handleInput('down');
+	assert.ok(h.calls.at(-1).args.includes('--no-index'));
+	assert.ok(h.calls.at(-1).args.includes('/dev/null'));
+	h.calls.at(-1).callback({code: 1}, patch('untracked')); await settle();
+	assert.match(h.render(), /untracked/);
+	h.component().handleInput('end'); const calls = h.calls.length;
+	assert.match(h.render(), /Ignored file/); assert.equal(h.calls.length, calls);
+	h.component().handleInput('home'); h.component().handleInput('down');
+	h.calls.at(-1).callback(null, 'Binary files /dev/null and b.txt differ\n'); await settle();
+	assert.match(h.render(), /Binary files/);
+	h.component().handleInput('home'); h.component().handleInput('down');
+	h.calls.at(-1).callback({code: 128, message: 'unavailable'}, '', 'unavailable'); await settle();
+	assert.match(h.render(), /Error: unavailable/);
+	for (const width of [8, 24, 60, 90, 120, 200]) {
+		assert.ok(h.component().render(width).every(line => line.length <= Math.min(180, width)));
+	}
+});
+
+test('Git preview handles real Unicode widths, modified arrows, hunks and resize bounds', async t => {
+	const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+	const h = setup(t, {}, {matchesKey: utils.matchesKey, truncateToWidth: utils.truncateToWidth,
+		visibleWidth: utils.visibleWidth, replaceControlCharacters: utils.replaceControlCharacters}, true);
+	await h.open(); await gitStatus(h, ' M 中文🌿.txt\0');
+	h.component().handleInput('\x1b[B');
+	h.calls.at(-1).callback(null, patch('中文 🌿 ' + 'x'.repeat(150), 40) + '@@ -50 +50 @@\n-previous\n+next\n'); await settle();
+	for (const width of [8, 24, 60, 90, 110, 120]) {
+		assert.ok(h.component().render(width).every(line => utils.visibleWidth(line) <= width));
+	}
+	h.component().handleInput('\x1b[C');
+	h.component().handleInput('\x1b[1;2B');
+	assert.match(h.render(), /6–19\/45/);
+	h.component().handleInput(']');
+	assert.match(h.render(), /32–45\/45/);
+	h.tui.terminal.rows = 45;
+	h.render();
+	assert.match(h.render(), /17–45\/45/);
+	h.component().handleInput('[');
+	assert.match(h.render(), /1–29\/45/);
+});
+
+
+test('Explorer right expands folders or focuses the right-hand preview; left collapses or selects the parent', async t => {
+	const h = setup(t);
+	fs.writeFileSync(path.join(h.root, "folder", "nested.txt"), "nested preview");
+	await h.open();
+	const c = h.component();
+	c.handleInput("right"); // expand folder
+	assert.match(h.render(), /nested.txt/);
+	c.handleInput("right"); // select first child of expanded folder
+	assert.match(h.render(), /nested preview/);
+	c.handleInput("right");
+	assert.match(h.render(), /READER/);
+	c.handleInput("left");
+	assert.match(h.render(), /PREVIEW/);
+	assert.equal(h.closed(), 0);
+	c.handleInput("left"); // parent folder, not preview
+	assert.match(h.render(), /Select a file to preview/);
+	c.handleInput("left"); // collapse folder
+	assert.doesNotMatch(h.render(), /nested.txt/);
+	c.handleInput("return"); // Enter still expands folders
+	assert.match(h.render(), /nested.txt/);
+	c.handleInput("down");
+	c.handleInput("return"); // Enter still references files, rather than stealing focus
+	assert.equal(h.editorText(), "@folder/nested.txt ");
+	assert.match(h.render(), /PREVIEW/);
+});
+
+test('Git d toggles unified/split diffs from either pane, saves preferences and retains selection', async t => {
+ const settings = {unrelated: 42, extensionPreferences: {notify: {permission: false}}};
+ const h = setup(t, settings, {}, true);
+ h.tui.terminal.columns = 180;
+ await h.open(); await gitStatus(h, ' M b.txt\0');
+ h.component().handleInput('down');
+ h.calls.at(-1).callback(null, patch('new content')); await settle();
+ assert.match(h.render(), /Inline · d layout/);
+ assert.ok(!h.render().split('\n').some(line => line.includes('-old') && line.includes('+new content')));
+ const calls = h.calls.length;
+ h.component().handleInput('d');
+ assert.equal(settings.extensionPreferences['git-changes'].diffLayout, 'side-by-side');
+ assert.equal(settings.unrelated, 42);
+ assert.equal(settings.extensionPreferences.notify.permission, false);
+ assert.match(h.render(), /Side by side/);
+ const paired = h.render().split('\n').find(line => line.includes('-old') && line.includes('+new content'));
+ assert.ok(paired); assert.ok(paired.indexOf('-old') < paired.indexOf('+new content'));
+ h.component().handleInput('right');
+ h.component().handleInput('d');
+ assert.match(h.render(), /DIFF · b.txt/);
+ assert.match(h.render(), /Inline · d layout/);
+ assert.equal(settings.extensionPreferences['git-changes'].diffLayout, 'inline');
+ assert.equal(h.calls.length, calls); // switching layouts never reruns Git
+ h.component().handleInput('d');
+ h.tui.terminal.columns = 100;
+ assert.match(h.render(), /Inline \(narrow\)/);
+ assert.equal(settings.extensionPreferences['git-changes'].diffLayout, 'side-by-side');
+ h.tui.terminal.columns = 180;
+ assert.match(h.render(), /Side by side/);
+ h.component().handleInput('ctrl+g');
+ await h.open(); assert.match(h.render(), /Side by side/);
+});
+
+test('Git saved layout supports scrolling, hunk navigation and safe combined-diff fallback', async t => {
+ const h = setup(t, {extensionPreferences: {'git-changes': {diffLayout: 'side-by-side'}}}, {}, true);
+ h.tui.terminal.columns = 180;
+ await h.open(); await gitStatus(h, ' M b.txt\0');
+ h.component().handleInput('down');
+ h.calls.at(-1).callback(null, patch('new', 40) + '@@ -50 +50 @@\n-older\n+newer\n'); await settle();
+ assert.match(h.render(), /Side by side/);
+ h.component().handleInput('right'); h.component().handleInput('end');
+ assert.match(h.render(), /newer/);
+ h.component().handleInput('['); assert.match(h.render(), /@@ -1/);
+ h.component().handleInput(']'); assert.match(h.render(), /newer/);
+ h.component().handleInput('left'); h.component().handleInput('home'); h.component().handleInput('down');
+ h.calls.at(-1).callback(null, 'diff --cc b.txt\n@@@ -1,1 -1,1 +1,1 @@@\n++merged\n'); await settle();
+ assert.match(h.render(), /Inline \(merge\)/);
+ assert.match(h.render(), /merged/);
+});
+
+test('Git split pairing keeps hunks/context separate, pads unequal changes, and handles pure adds/deletes', () => {
+ const {splitDiff, parseDiff} = vm.runInNewContext(gitSource + '\n({splitDiff,parseDiff});', {fs,os,path,replaceControlCharacters:s=>s});
+ const rows = splitDiff(parseDiff('@@ -1,4 +1,4 @@\n-old1\n-old2\n+new1\n context\n+only added\n@@ -10 +10 @@\n-only deleted\n'));
+ assert.equal(rows[0].line.kind, 'hunk');
+ assert.equal(rows[1].left.text, 'old1'); assert.equal(rows[1].right.text, 'new1');
+ assert.equal(rows[2].left.text, 'old2'); assert.equal(rows[2].right, undefined);
+ assert.equal(rows[3].left.text, 'context'); assert.equal(rows[3].right.text, 'context');
+ assert.equal(rows[4].left, undefined); assert.equal(rows[4].right.text, 'only added');
+ assert.equal(rows[5].line.kind, 'hunk');
+ assert.equal(rows[6].left.text, 'only deleted'); assert.equal(rows[6].right, undefined);
+});
+
+test('Git split renderer respects real Unicode column widths and layout save errors keep the old mode', async t => {
+ const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+ const h = setup(t, {}, {matchesKey: utils.matchesKey, truncateToWidth: utils.truncateToWidth,
+  visibleWidth: utils.visibleWidth, replaceControlCharacters: utils.replaceControlCharacters,
+  patchJson: () => { throw new Error('read only'); }}, true);
+ h.tui.terminal.columns = 180;
+ await h.open(); await gitStatus(h, ' M b.txt\0');
+ h.component().handleInput('\x1b[B');
+ h.calls.at(-1).callback(null, patch('中文 🌿 ' + 'x'.repeat(100))); await settle();
+ h.component().handleInput('d');
+ assert.match(h.render(), /Inline · d layout/);
+ assert.match(h.notices.at(-1)[0], /Could not save diff layout/);
+ const split = setup(t, {extensionPreferences: {'git-changes': {diffLayout: 'side-by-side'}}}, {
+  matchesKey: utils.matchesKey, truncateToWidth: utils.truncateToWidth,
+  visibleWidth: utils.visibleWidth, replaceControlCharacters: utils.replaceControlCharacters}, true);
+ split.tui.terminal.columns = 180;
+ await split.open(); await gitStatus(split, ' M b.txt\0'); split.component().handleInput('\x1b[B');
+ split.calls.at(-1).callback(null, patch('中文 🌿 ' + 'x'.repeat(100))); await settle();
+ for (const width of [8,24,60,90,104,180,200]) assert.ok(split.component().render(width).every(line => utils.visibleWidth(line) <= Math.min(180,width)));
+ assert.match(split.render(), /Side by side/);
 });

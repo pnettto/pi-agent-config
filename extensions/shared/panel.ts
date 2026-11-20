@@ -2,7 +2,7 @@ import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } fr
 import type { Theme } from '@earendil-works/pi-coding-agent';
 
 // One source of truth for centered panel chrome. Keep extension data/actions outside it.
-export const PANEL = { width: 120, maxRows: 45, narrowAt: 68, listWidth: 29, gap: 2 };
+export const PANEL = { width: 180, maxRows: 55, widthRatio: .9, heightRatio: .9, narrowAt: 68, listWidth: 29, gap: 2 };
 type PanelHost = { terminal: { rows: number; columns?: number }; children?: { render(width: number): string[] }[] };
 // Pi 1.5.2 mounts document, pending/status/widgets, editor, widgets and footer in
 // this order. Measure the input dock at terminal width, never the narrower panel.
@@ -13,10 +13,15 @@ export function panelViewport(host?: PanelHost, rows = host?.terminal.rows ?? 30
 		catch { /* Keep fallback if a renderer cannot be measured. */ }
 	}
 	const top = PANEL.gap, bottom = dock + PANEL.gap;
-	return { top, bottom, height: Math.max(1, Math.min(PANEL.maxRows, rows - top - bottom)) };
+	const usableRows = Math.max(0, rows - dock);
+	const columns = host?.terminal.columns;
+	const width = Math.max(1, Math.min(PANEL.width, columns === undefined ? PANEL.width : Math.floor(columns * PANEL.widthRatio),
+		columns === undefined ? PANEL.width : columns - 2));
+	const height = Math.max(1, Math.min(PANEL.maxRows, Math.floor(usableRows * PANEL.heightRatio), rows - top - bottom));
+	return { top, bottom, width, height };
 }
 export const panelOverlay = (host?: () => PanelHost | undefined) => ({ overlay: true as const, overlayOptions: {
-	anchor: 'center' as const, get width() { return PANEL.width; },
+	anchor: 'center' as const, get width() { return panelViewport(host?.()).width; },
 	get maxHeight() { return panelViewport(host?.()).height; },
 	get margin() { const v = panelViewport(host?.()); return { top: v.top, bottom: v.bottom, left: 1, right: 1 }; },
 } });

@@ -7,8 +7,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 const install = process.env.PI_TEST_INSTALL ?? join(homedir(), '.pi/agent/install');
-const version = readFileSync(join(install,'current-version'),'utf8').trim();
-const root = join(install,'releases',version,'node_modules/@earendil-works');
+const root = process.env.PI_NODE_MODULES ? join(process.env.PI_NODE_MODULES, '@earendil-works') : join(install,'releases',readFileSync(join(install,'current-version'),'utf8').trim(),'node_modules/@earendil-works');
 const agent = await import(pathToFileURL(join(root,'pi-coding-agent/dist/index.js')));
 const tui = await import(pathToFileURL(join(root,'pi-tui/dist/index.js')));
 const { visibleWidth } = tui;
@@ -110,13 +109,13 @@ test('details focus and Escape return to list before closing',()=>{
  h.component.handleInput('\x1b'); assert.equal(h.closed,false);
  h.component.handleInput('\x1b'); assert.equal(h.closed,true);
 });
-test('command opens a centered 104-column overlay',async()=>{
+test('command opens a centered responsive overlay',async()=>{
  const h=setup(); let options;
  h.ctx.ui.custom=async(_factory,opts)=>{options=opts;};
  await h.commands.get('conf').handler('',h.ctx);
  assert.equal(options.overlay,true);
  assert.equal(options.overlayOptions.anchor,'center');
- assert.equal(options.overlayOptions.width,120);
+ assert.equal(options.overlayOptions.width,180);
 });
 test('extensions-style frame fits narrow widths; Escape closes',()=>{
  const h=setup();
@@ -131,8 +130,8 @@ test('light/dark themes, descriptions and panel dimensions survive resizing',()=
    h.terminal.rows=rows;
    for(const width of [25,40,68,104,160]) {
     const lines=h.component.render(width);
-    assert.ok(lines.length<=Math.min(45,rows-2));
-    for(const line of lines) assert.ok(visibleWidth(line)<=Math.min(120,width));
+    assert.ok(lines.length<=Math.min(55,rows-2));
+    for(const line of lines) assert.ok(visibleWidth(line)<=Math.min(180,width));
    }
   }
   assert.match(text(h),/Automatically compact context/);

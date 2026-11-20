@@ -45,8 +45,8 @@ const descriptions: Record<string, string> = {
 };
 const usage: Record<string, string[]> = {
 	'extensions': ['/extensions or Ctrl+Shift+X opens this panel.'],
-	'file-explorer': ['Ctrl+F opens the file tree. The . key toggles hidden files.', 'Selecting a file automatically previews it beside the tree. ← focuses the preview; →/Esc/q returns to the browser. ↑↓ scroll, Shift+↑↓ jumps 5 lines. Enter adds @path to chat; o explicitly opens unsupported files externally.'],
-	'git-changes': ['Ctrl+G opens source control. The . key toggles ignored files.'],
+	'file-explorer': ['Ctrl+F opens the file tree. The . key toggles hidden files.', 'Selecting a file in the left-hand tree automatically previews it on the right. → focuses the preview; ←/Esc/q returns to the browser. ↑↓ scroll, Shift+↑↓ jumps 5 lines. Enter adds @path to chat; o explicitly opens unsupported files externally.'],
+	'git-changes': ['Ctrl+G opens source control; . toggles ignored files; s/u stages/unstages. Press d in either pane to toggle and save inline/side-by-side diffs, or change Diff layout in Settings. Side-by-side shows old text left and new text right; narrow previews and combined merge diffs fall back to inline.', 'Select/click files on the left to preview their diff on the right. Enter/Right focuses the diff; Up/Down scrolls, Shift+Up/Down jumps 5 lines, [ / ] jumps hunks. Left/Esc/q returns to the list; Tab switches panes. Ctrl+G closes both.'],
 	'session-time-limit': ['/time-limit opens the clock settings.', '/time-limit 10m sets ten minutes per prompt.', '/time-limit off removes the limit for this session.'],
 	'deepseek-web': ['/web status shows usage and budget.', '/web on or /web off switches the web tools.'],
 	'status-footer': ['/footer switches between the custom footer and the built-in footer.'],

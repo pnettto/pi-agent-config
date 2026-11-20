@@ -35,14 +35,14 @@ function saveShowHidden(v: boolean) {
  *   /explorer close     close the panel
  *
  * When focused:
- *   ↑/↓ j/k   move          →/l/enter   expand dir
- *   ←/h       focus file preview; on folders collapse/up
+ *   ↑/↓ j/k   move          →/l        expand dir / focus file preview
+ *   ←/h       collapse folder / jump to parent
  *   enter (file) add @path to the message (focus stays)
  *   .         toggle hidden files (tree and Git status auto-refresh every 3s while open)
  *   c         clear change markers
- *   Selecting files automatically previews text to the left of the tree, in this same overlay.
+ *   Selecting files automatically previews text to the right of the tree, in this same overlay.
  *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
- * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, →/Esc/q return to tree.
+ * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, ←/Esc/q return to tree.
  *   esc / q   close panel and return to editor
  *
  * Mouse (pi fullscreen mode, the default):
@@ -56,7 +56,7 @@ function saveShowHidden(v: boolean) {
  * folders are auto-expanded; git status decorations are shown when in a repo.
  */
 
-const PANEL_WIDTH = 36;
+const PANEL_WIDTH = 40;
 const MIN_TERM_WIDTH = 90;
 const MAX_DIR_ENTRIES = 500;
 const REFRESH_INTERVAL_MS = 3000;
@@ -95,7 +95,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	let previewOffset = 0;
 	let previewWidth = -1;
 	let previewLines: string[] = [];
-	let renderedPreviewWidth = 0;
+	let renderedListWidth = PANEL_WIDTH;
 	let tuiRef: any | undefined;
 	let panelComp: any | undefined;
 	let unpatchOutsideClick: (() => void) | undefined;
@@ -329,7 +329,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const handleMouse = (ev: any) => {
 		// Border and title occupy rows 0..1; tree content starts at row 2.
 		const h = panelHeight();
-		if ((ev.x ?? renderedPreviewWidth) < renderedPreviewWidth) {
+		if ((ev.x ?? 0) >= renderedListWidth) {
 			if (ev.type === "wheel") { previewOffset += ev.wheelDelta ?? 0; clampPreview(); }
 			tuiRef?.requestRender();
 			return { handled: true };
@@ -420,9 +420,9 @@ export default function fileExplorer(pi: ExtensionAPI) {
 				return panelComp;
 			},
 			{
-				...panelOverlay(),
+				...panelOverlay(() => tuiRef),
 				overlayOptions: () => ({
-					...panelOverlay().overlayOptions,
+					...panelOverlay(() => tuiRef).overlayOptions,
 					get maxHeight() { return panelViewport(tuiRef).height; },
 					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
@@ -455,7 +455,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const handleInput = (data: string) => {
 		syncPreview();
 		if (viewerFocused && !matchesKey(data, "ctrl+f")) {
-			if (matchesKey(data, "right") || data === "l" || matchesKey(data, "escape") || data === "q") viewerFocused = false;
+			if (matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q") viewerFocused = false;
 			else if (matchesKey(data, "shift+up")) previewOffset -= 5;
 			else if (matchesKey(data, "shift+down")) previewOffset += 5;
 			else if (matchesKey(data, "pageUp")) previewOffset -= panelHeight();
@@ -491,10 +491,9 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			if (cur?.isDir) {
 				if (!expanded.has(cur.abs)) expanded.add(cur.abs);
 				else move(1);
-			}
+			} else if (cur) viewerFocused = true;
 		} else if (matchesKey(data, "left") || data === "h") {
-			if (cur && !cur.isDir) viewerFocused = true;
-			else if (cur?.isDir && expanded.has(cur.abs)) expanded.delete(cur.abs);
+			if (cur?.isDir && expanded.has(cur.abs)) expanded.delete(cur.abs);
 			else if (cur) {
 				const parent = path.dirname(cur.abs);
 				const idx = list.findIndex((r) => r.abs === parent);
@@ -531,7 +530,8 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const th = themeRef;
 		const totalWidth = Math.max(1, Math.min(PANEL.width, width));
 		const w = Math.min(PANEL_WIDTH, totalWidth);
-		renderedPreviewWidth = Math.max(0, totalWidth - w);
+		renderedListWidth = w;
+		const pw = Math.max(0, totalWidth - w);
 		const chrome = panelChrome(th, w, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
@@ -580,11 +580,10 @@ export default function fileExplorer(pi: ExtensionAPI) {
 			out.push(chrome.frame(line));
 		}
 
-		const hint = focused ? " ↑↓ browse · ← read · ⏎ @ " : " ^F close · /explorer ";
+		const hint = focused ? " ↑↓ browse · → read · ⏎ @ " : " ^F close · /explorer ";
 		const pos = list.length ? ` ${selected + 1}/${list.length} ` : "";
 		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
-		if (renderedPreviewWidth < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out);
-		const pw = renderedPreviewWidth;
+		if (pw < 4) return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out);
 		const previewChrome = panelChrome(th, pw, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const contentWidth = Math.max(1, previewChrome.inner);
 		if (previewWidth !== contentWidth) {
@@ -596,14 +595,14 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const row = list[selected];
 		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
-		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · → browser" : "← focus preview";
+		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · ← browser" : "→ focus preview";
 		const position = previewReadable ? ` · ${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
 		const preview = [
 			previewChrome.border(true), frame(th.bold(previewTitle)),
 			...Array.from({ length: h }, (_, i) => frame(previewLines[previewOffset + i] ?? "")),
 			frame(th.fg("muted", position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
 		];
-		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out.map((line, i) => preview[i]! + truncateToWidth(line, w, "…", true)));
+		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out.map((line, i) => chrome.fit(line, w) + preview[i]!));
 	};
 
 	// ---------- registration ----------

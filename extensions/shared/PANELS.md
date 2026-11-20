@@ -17,9 +17,14 @@
 - `/conf`: shared chrome, search header, dimensions and positioning; retains native
   setting/submenu adapters. Tab changes list/detail focus.
 - Explorer and Git changes: shared centered positioning, dimensions, accent chrome,
-  title/status/help rows and selection styling. Explorer keeps its attached preview;
-  Git's diff viewer also uses the shared chrome. Domain controls and existing
+  title/status/help rows and selection styling. Both use attached previews in a single
+  overlay with the file list on the left and the selected file/diff preview on the
+  right, with independent scrolling. Right focuses the preview; Left returns to the list. Domain controls and existing
   minimum terminal widths are preserved; these layouts do not yet add search.
+  Git's `d` shortcut switches and saves inline/side-by-side diff layout; the same
+  preference is exposed under Git Changes settings. Split diffs align old/new
+  lines and share scrolling/hunk navigation, with inline fallback for narrow
+  preview panes and combined merge diffs.
 - `/btw`: shared centered conversation surface with pinned follow-up input,
   streaming status and help; retains Markdown rendering and private side-thread
   history. `/btw` without text opens the panel immediately; the first question
@@ -38,9 +43,11 @@ kit, not a second renderer or a general-purpose application framework.
 
 ## Design contract
 
-- Horizontally centered overlay, 120 columns maximum (15% wider than 104),
-  45 rows maximum. Reserve Pi's live input dock and two-row gaps above/below the
-  remaining content area; center vertically within that area, not the full screen.
+- Centered overlay using up to 90% of terminal columns and 90% of the rows
+  remaining after Pi's live input dock, capped at 180 columns and 55 rows for
+  readability. Keep at least two-row gaps above/below the panel where space
+  permits; center vertically above the input dock, not in the full screen.
+  The percentage is applied once, when allocating the overlay, not to each pane.
   The Pi 1.5.2 dock adapter measures mounted pending/status/widgets/editor/footer
   at terminal width. A seven-row reserve is used if the host tree is unavailable.
   Overlay option getters remeasure on resize and multiline input changes.

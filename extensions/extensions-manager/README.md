@@ -31,7 +31,8 @@ details; it never switches to another command's content.
 | Backspace outside search | Clear the filter |
 
 Enter never launches or prepares extension commands. Commands and usage notes
-are documentation only. Both panels are capped at 120 columns and 45 rows, centered above Pi's input dock with balanced gaps, and
+are documentation only. Both panels use up to 90% of terminal width and 90% of the height above Pi's input dock,
+capped at 180 columns × 55 rows with balanced gaps, and
 adapt to smaller terminals. Search sits at the top-right beside the panel title,
 freeing an extra content row. Below 68 columns it moves to its own row so the
 query and title remain readable. `/` still focuses search; Enter/Escape leaves
@@ -67,6 +68,12 @@ Per-extension inline settings remain available in the extension's details.
 Focus the details pane, then press Enter. ↑/↓ chooses a setting, ←/→ changes
 its value, and Escape returns to details. These preferences are also available
 in `/conf`; changes require `/reload`.
+
+Git Changes provides **Diff layout**: `inline` (the default unified diff) or
+`side-by-side` (old text left, new text right). The Git panel's **`d`** shortcut
+changes and saves this preference immediately, from either pane. Narrow previews
+and combined merge diffs fall back to inline without changing the saved preference.
+The preference is stored in `extensionPreferences.git-changes.diffLayout`.
 
 ## Tools
 

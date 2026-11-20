@@ -5,8 +5,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 const install = process.env.PI_TEST_INSTALL ?? join(homedir(), '.pi/agent/install');
-const version = readFileSync(join(install, 'current-version'), 'utf8').trim();
-const root = join(install, 'releases', version, 'node_modules');
+const root = process.env.PI_NODE_MODULES ?? join(install, 'releases', readFileSync(join(install, 'current-version'), 'utf8').trim(), 'node_modules');
 const require = createRequire(`${root}/jiti/package.json`);
 const { createJiti } = require('jiti');
 const jiti = createJiti(import.meta.url, { moduleCache: false, interopDefault: false, alias: {
@@ -225,15 +224,15 @@ test('panel geometry reserves the live Pi input dock, balanced gaps and updates 
  const child=n=>({render:()=>Array(n).fill('')});
  const host={terminal:{rows:40,columns:160},children:[child(100),child(0),child(1),child(1),{render:()=>Array(editorRows).fill('')},child(0),child(2)]};
  const opts=panelOverlay(()=>host).overlayOptions;
- assert.equal(opts.width,120);
+ assert.equal(opts.width,144);
  assert.equal(opts.margin.bottom,9); // seven dock rows + two-row gap
  assert.equal(opts.margin.top,2);
  assert.equal(opts.maxHeight,29);
  editorRows=8; assert.equal(opts.margin.bottom,14); assert.equal(opts.maxHeight,24);
- host.terminal.rows=60;assert.equal(opts.maxHeight,44);
+ host.terminal.rows=60;assert.equal(opts.maxHeight,43);
  const v=panelViewport(host);
  const panelBottom=v.top+v.height;
- assert.equal(host.terminal.rows-12-panelBottom,2);
+ assert.ok(host.terminal.rows-12-panelBottom>=2);
 });
 function form(questions, appearance = 'dark') {
  let tool, panel, options;
@@ -270,7 +269,7 @@ test('questionnaire multi-question completion, resize and long-option scrolling'
   for(const rows of [10,20,60]) for(const width of [1,24,40,104,160]) {
    long.terminal.rows=rows;
    const lines=long.panel.render(width);
-   assert.ok(lines.length<=Math.min(45,rows-2));
+   assert.ok(lines.length<=Math.min(55,rows-2));
    for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(PANEL.width,width));
   }
   assert.match(strip(long.panel.render(104).join('\n')),/Option 49/);
@@ -288,10 +287,10 @@ test('BTW shares chrome, follows streaming, supports follow-ups and aborts on cl
    stream.result=async()=>({role:'assistant',content:[{type:'text',text:'Answer'}],stopReason:'stop'});return stream;
   }},ui:{custom:async(factory,opts)=>{options=opts;panel=factory({terminal,requestRender(){}},getThemeByName('dark'),keys,()=>{});},notify(){}}};
  await command.handler('First question',ctx); await new Promise(resolve=>setImmediate(resolve));
- assert.equal(options.overlayOptions.width,120); assert.equal(panel.busy,false);
+ assert.equal(options.overlayOptions.width,93); assert.equal(panel.busy,false);
  for(const rows of [10,30,80]) for(const width of [1,24,40,104,160]) {
   terminal.rows=rows;const lines=panel.render(width);
-  assert.ok(lines.length<=Math.min(45,rows-2));
+  assert.ok(lines.length<=Math.min(55,rows-2));
   for(const line of lines) assert.ok(tui.visibleWidth(line)<=Math.min(PANEL.width,width));
  }
  for(const c of 'Follow up') panel.handleInput(c);panel.handleInput('\r');
@@ -344,7 +343,8 @@ test('real Pi fullscreen renderer keeps overlays clear of its live editor throug
   const bottomGap=dockTop-bounds.row-bounds.height;
   assert.ok(bottomGap>=PANEL.gap,`gap before input dock: ${bottomGap}`);
   assert.ok(Math.abs(topGap-bottomGap)<=1,`balanced gaps: ${topGap}/${bottomGap}`);
-  assert.equal(bounds.width,Math.min(PANEL.width,columns-2));
+  assert.equal(bounds.width,Math.min(PANEL.width,Math.floor(columns*.9),columns-2));
+  assert.equal(bounds.height,Math.max(1,Math.min(PANEL.maxRows,Math.floor((rows-dockHeight)*.9),rows-dockHeight-2*PANEL.gap)));
   return {bounds,screen};
  };
  for(const [rows,columns,text] of sizes){
@@ -363,4 +363,28 @@ test('real Pi fullscreen renderer keeps overlays clear of its live editor throug
   assert.ok(screen.slice(bounds.row,bounds.row+bounds.height).some(line=>line.includes('answered')),'questionnaire progress footer stays pinned');
  }
  renderer.getFocusedComponent().handleInput('\x1b');await result;
+});
+
+
+test('all shared overlays allocate 90% width and height once, cap readability, and recompute live geometry', () => {
+ let dock = 7;
+ const child = render => ({render});
+ const host = {terminal:{columns:100,rows:40},children:[child(()=>[]),child(()=>Array(dock).fill('')), ...Array.from({length:5},()=>child(()=>[]))]};
+ const options = panelOverlay(()=>host).overlayOptions;
+ assert.equal(options.width,90);
+ assert.equal(options.maxHeight,29); // 90% of 33 usable rows, bounded by two-row gaps
+ host.terminal.columns=180;host.terminal.rows=100;
+ assert.equal(options.width,162);assert.equal(options.maxHeight,55);
+ host.terminal.columns=120;host.terminal.rows=40;dock=17;
+ assert.equal(options.width,108);assert.equal(options.maxHeight,19);
+ assert.equal(options.margin.bottom,19);
+ for(const columns of [1,8,40,90,120,180,300]) for(const rows of [1,8,20,40,100,200]) {
+  host.terminal.columns=columns;host.terminal.rows=rows;
+  const view=panelViewport(host);
+  assert.equal(view.width,Math.max(1,Math.min(180,Math.floor(columns*.9),columns-2)));
+  assert.equal(view.height,Math.max(1,Math.min(55,Math.floor(Math.max(0,rows-dock)*.9),rows-dock-4)));
+ }
+ const h=browser();h.terminal.columns=100;
+ // A width already allocated by the overlay must not be reduced by another 10%.
+ assert.equal(tui.visibleWidth(h.panel.render(panelOverlay(()=>({terminal:h.terminal})).overlayOptions.width)[0]),90);
 });

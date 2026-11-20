@@ -1,9 +1,10 @@
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { patchJson } from "./extensions-manager/index";
 import { PANEL, panelChrome, panelOverlay, panelViewport } from "./shared/panel";
 
 // shared with file-explorer.ts
@@ -35,22 +36,13 @@ function saveShowHidden(v: boolean) {
  *   /changes            open, or re-focus an open panel
  *   /changes close      close the panel
  *
- * Panel (when focused):
- *   ↑/↓ j/k  move          enter / →   open diff (file) · expand (group)
- *   ←        collapse group / jump to group header
- *   s        stage file (or whole group on a header)
- *   u        unstage file (or whole "Staged Changes" group on its header)
- *   o        open file in the macOS default app
- *   a / @    add @path to the chat message (focus stays)
- *   .        toggle hidden files (gitignored; shared with the file explorer)
- *   r        refresh       esc / q / ctrl+g  close and return to chat
- *
- * Diff viewer:
- *   ↑/↓ j/k scroll · PgUp/PgDn/space · g/G top/bottom · [ ] prev/next hunk
- *   ←/→ h/l prev/next changed file · esc/q back to the list · ctrl+g close all
- *
- * Mouse (pi fullscreen mode): click file = diff, click group = collapse/expand,
- * wheel = scroll, click outside = close.
+ * Files stay on the left; selecting/clicking a file previews its diff on the right.
+ *   ↑/↓ j/k select · Enter/→ focus diff · ← collapse/jump to group
+ *   d toggle inline/side-by-side diff (saved) · s/u stage/unstage · o open externally · a/@ reference · . ignored · r refresh
+ * Diff focus: ↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page · [ ] hunks
+ *   ←/Esc/q return to list · Tab switches panes · ctrl+g closes both
+ * Mouse: click file selects; click group expands/collapses; wheel scrolls its pane.
+ * Clicks never steal keyboard focus from chat; click outside closes the panel.
  */
 
 const PANEL_ID = "git-changes";
@@ -74,15 +66,38 @@ interface DiffLine {
 	text: string;
 }
 
+type DiffLayout = "inline" | "side-by-side";
+interface DiffRow { source: number; line?: DiffLine; left?: DiffLine; right?: DiffLine }
+
+/** Pair each contiguous change block, without pairing across context or hunk boundaries. */
+function splitDiff(lines: DiffLine[]): DiffRow[] {
+	const rows: DiffRow[] = [];
+	for (let i = 0; i < lines.length;) {
+		const line = lines[i]!;
+		if (line.kind === "add" || line.kind === "del") {
+			const start = i, left: DiffLine[] = [], right: DiffLine[] = [];
+			while (i < lines.length && (lines[i]!.kind === "add" || lines[i]!.kind === "del")) {
+				const item = lines[i++]!;
+				(item.kind === "del" ? left : right).push(item);
+			}
+			for (let j = 0; j < Math.max(left.length, right.length); j++) rows.push({source: start + j, left: left[j], right: right[j]});
+		} else {
+			rows.push(line.kind === "ctx" ? {source: i, left: line, right: line} : {source: i, line});
+			i++;
+		}
+	}
+	return rows;
+}
+
 const GROUP_LABEL: Record<Group, string> = { merge: "MERGE CHANGES", staged: "STAGED CHANGES", changes: "CHANGES", ignored: "IGNORED" };
 const GROUP_ORDER: Group[] = ["merge", "staged", "changes", "ignored"];
 
 const codeColor = (code: string) =>
 	code === "I" ? "dim" : code === "A" || code === "U" ? "success" : code === "D" || code === "!" ? "error" : code === "R" || code === "C" ? "accent" : "warning";
 
-function git(cwd: string, args: string[], okCodes: number[] = [0]): Promise<string> {
+function git(cwd: string, args: string[], okCodes: number[] = [0], signal?: AbortSignal): Promise<string> {
 	return new Promise((resolve, reject) => {
-		execFile("git", ["-C", cwd, ...args], { timeout: 15000, maxBuffer: 64 * 1024 * 1024 }, (err: any, stdout, stderr) => {
+		execFile("git", ["-C", cwd, ...args], { signal, timeout: 15000, maxBuffer: 64 * 1024 * 1024 }, (err: any, stdout, stderr) => {
 			if (err && !okCodes.includes(typeof err.code === "number" ? err.code : -1)) {
 				reject(new Error(String(stderr || err.message).trim().split("\n")[0]));
 			} else resolve(String(stdout));
@@ -199,8 +214,35 @@ export default function gitChanges(pi: ExtensionAPI) {
 	let lastCtx: ExtensionContext | undefined;
 	let unpatchOutsideClick: (() => void) | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
-	let refreshing = false;
-	let closeViewer: (() => void) | undefined;
+	let refreshRequest: AbortController | undefined;
+	let viewerFocused = false;
+	let previewKey = "";
+	let previewEntryKey = "";
+	let previewRevision = 0;
+	let previewRequest: AbortController | undefined;
+	let previewLines: DiffLine[] = [];
+	let previewTop = 0;
+	let renderedListWidth = 40;
+	let diffLayout: DiffLayout = "inline";
+	let layoutLoaded = false;
+	let previewSplit = false;
+	let cachedLines: DiffLine[] | undefined;
+	let cachedSplit = false;
+	let cachedRows: DiffRow[] = [];
+	const viewRows = (): DiffRow[] => {
+		if (cachedLines !== previewLines || cachedSplit !== previewSplit) {
+			cachedLines = previewLines;
+			cachedSplit = previewSplit;
+			cachedRows = previewSplit ? splitDiff(previewLines) : previewLines.map((line, source) => ({line, source}));
+		}
+		return cachedRows;
+	};
+	const setSplit = (split: boolean) => {
+		if (split === previewSplit) return;
+		const source = viewRows()[previewTop]?.source ?? 0;
+		previewSplit = split;
+		previewTop = Math.max(0, viewRows().findIndex(row => row.source >= source));
+	};
 
 	// ---------- data ----------
 
@@ -224,37 +266,43 @@ export default function gitChanges(pi: ExtensionAPI) {
 		return out;
 	};
 
-	const fileEntries = () => GROUP_ORDER.flatMap((g) => entries.filter((e) => e.group === g));
-
 	const refresh = async () => {
-		if (refreshing) return;
-		refreshing = true;
-		const list0 = rows();
-		const cur = list0[selected];
-		const curKey = cur ? (cur.kind === "file" ? keyOf(cur.entry) : `h:${cur.group}`) : undefined;
-		const curPath = cur?.kind === "file" ? cur.entry.path : undefined;
+		if (refreshRequest) return;
+		const controller = new AbortController();
+		refreshRequest = controller;
+		const readGit = (root: string, args: string[]) => git(root, args, [0], controller.signal);
+		let curKey: string | undefined;
+		let curPath: string | undefined;
 		try {
-			repoRoot = (await git(cwd, ["rev-parse", "--show-toplevel"])).trim();
-			const st = parseStatus(await git(repoRoot, ["status", "--porcelain=v1", "-z", "-b", "--untracked-files=all"]));
-			branch = formatBranch(st.branch);
-			entries = st.entries;
+			const nextRoot = (await readGit(cwd, ["rev-parse", "--show-toplevel"])).trim();
+			const st = parseStatus(await readGit(nextRoot, ["status", "--porcelain=v1", "-z", "-b", "--untracked-files=all"]));
 			if (showHidden) {
 				// ignored files, with fully-ignored dirs collapsed (e.g. node_modules/)
-				const ign = await git(repoRoot, ["status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=normal"]);
+				const ign = await readGit(nextRoot, ["status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=normal"]);
 				for (const p of ign.split("\0")) {
-					if (p.startsWith("!! ")) entries.push({ group: "ignored", code: "I", path: p.slice(3) });
+					if (p.startsWith("!! ")) st.entries.push({ group: "ignored", code: "I", path: p.slice(3) });
 				}
 			}
+			if (controller.signal.aborted) return;
+			// Capture the latest selection, not the one from before an asynchronous refresh.
+			const cur = rows()[selected];
+			curKey = cur ? (cur.kind === "file" ? keyOf(cur.entry) : `h:${cur.group}`) : undefined;
+			curPath = cur?.kind === "file" ? cur.entry.path : undefined;
+			repoRoot = nextRoot;
+			branch = formatBranch(st.branch);
+			entries = st.entries;
 			repoError = undefined;
 		} catch (e: any) {
+			if (controller.signal.aborted) return;
 			repoRoot = undefined;
 			entries = [];
 			branch = "";
 			repoError = /not a git repository/i.test(e?.message ?? "") ? "Not a git repository" : (e?.message ?? String(e));
 		} finally {
-			refreshing = false;
-			loaded = true;
+			if (refreshRequest === controller) refreshRequest = undefined;
+			if (!controller.signal.aborted) loaded = true;
 		}
+		if (controller.signal.aborted) return;
 		// keep the selection on the same item when possible
 		const list = rows();
 		if (curKey) {
@@ -264,6 +312,8 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (idx >= 0) selected = idx;
 		}
 		if (selected >= list.length) selected = Math.max(0, list.length - 1);
+		previewRevision++;
+		syncPreview();
 		tuiRef?.requestRender();
 	};
 
@@ -329,132 +379,70 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const diffArgs = (e: Entry): { args: string[]; ok: number[] } => {
 		if (e.group === "staged")
-			return { args: ["diff", "--cached", "--no-color", "--no-ext-diff", "-M", "--", ...(e.orig ? [e.orig, e.path] : [e.path])], ok: [0] };
-		if (e.code === "U") return { args: ["diff", "--no-color", "--no-ext-diff", "--no-index", "--", "/dev/null", e.path], ok: [0, 1] };
-		return { args: ["diff", "--no-color", "--no-ext-diff", "--", e.path], ok: [0] };
+			return { args: ["diff", "--cached", "--no-color", "--no-ext-diff", "--no-textconv", "-M", "--", ...(e.orig ? [e.orig, e.path] : [e.path])], ok: [0] };
+		if (e.code === "U") return { args: ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-index", "--", "/dev/null", e.path], ok: [0, 1] };
+		return { args: ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--", e.path], ok: [0] };
 	};
 
-	const showDiff = (entry: Entry) => {
-		if (!lastCtx || !repoRoot) return;
-		if (closeViewer) closeViewer();
-		const root = repoRoot;
-		let current = entry;
-		let lines: DiffLine[] = [{ kind: "meta", text: "Loading…" }];
-		let hunks: number[] = [];
-		let top = 0;
-		let viewH = 10;
-		let vTui: any;
+	const clampPreview = () => {
+		previewTop = Math.max(0, Math.min(previewTop, Math.max(0, viewRows().length - panelHeight())));
+	};
 
-		const load = async (e: Entry) => {
-			current = e;
-			top = 0;
-			lines = [{ kind: "meta", text: "Loading…" }];
-			hunks = [];
-			vTui?.requestRender();
-			try {
-				const { args, ok } = diffArgs(e);
-				lines = parseDiff(await git(root, args, ok));
-			} catch (err: any) {
-				lines = [{ kind: "meta", text: `Error: ${err.message}` }];
-			}
-			hunks = lines.flatMap((l, i) => (l.kind === "hunk" ? [i] : []));
-			// sync the panel selection with the file being viewed
-			const idx = rows().findIndex((r) => r.kind === "file" && keyOf(r.entry) === keyOf(e));
-			if (idx >= 0) {
-				selected = idx;
-				keepSelectionVisible = true;
-			}
-			vTui?.requestRender();
+	/** One attached preview; cancel superseded reads and reject stale completions. */
+	const syncPreview = () => {
+		if (!tuiRef) return;
+		const row = rows()[selected];
+		const entry = row?.kind === "file" ? row.entry : undefined;
+		const entryKey = entry ? keyOf(entry) : "";
+		const key = JSON.stringify([repoRoot, entryKey, entry?.code, entry?.orig, previewRevision]);
+		if (key === previewKey) return;
+		previewKey = key;
+		previewRequest?.abort();
+		previewRequest = undefined;
+		const sameEntry = entryKey === previewEntryKey;
+		if (!sameEntry) previewTop = 0;
+		previewEntryKey = entryKey;
+		if (!entry || !repoRoot || entry.group === "ignored") {
+			viewerFocused = false;
+			previewLines = [{ kind: "meta", text: entry?.group === "ignored"
+				? "Ignored file — o to open, a to reference" : "Select a changed file to preview its diff." }];
+			return;
+		}
+		const controller = new AbortController();
+		previewRequest = controller;
+		// Retain the current diff while refreshing the same file (and its scroll offset).
+		if (!sameEntry || !previewLines.length) previewLines = [{ kind: "meta", text: "Loading…" }];
+		const { args, ok } = diffArgs(entry);
+		void git(repoRoot, args, ok, controller.signal).then(out => {
+			if (controller.signal.aborted || previewKey !== key) return;
+			previewLines = parseDiff(out);
+			clampPreview();
 			tuiRef?.requestRender();
-		};
+		}, err => {
+			if (controller.signal.aborted || previewKey !== key) return;
+			previewLines = [{ kind: "meta", text: `Error: ${replaceControlCharacters(String(err.message))}` }];
+			clampPreview();
+			tuiRef?.requestRender();
+		});
+	};
 
-		const scrollBy = (d: number) => {
-			top = Math.max(0, Math.min(Math.max(0, lines.length - viewH), top + d));
-		};
+	const toggleLayout = () => {
+		const next: DiffLayout = diffLayout === "inline" ? "side-by-side" : "inline";
+		try {
+			patchJson(path.join(getAgentDir(), "settings.json"), settings => {
+				settings.extensionPreferences ??= {};
+				settings.extensionPreferences["git-changes"] = {...settings.extensionPreferences["git-changes"], diffLayout: next};
+				return settings;
+			});
+			diffLayout = next;
+		} catch (err: any) { notify(`Could not save diff layout: ${err.message}`, "error"); }
+		tuiRef?.requestRender();
+	};
 
-		const stepFile = (d: number) => {
-			const files = fileEntries();
-			const i = files.findIndex((f) => keyOf(f) === keyOf(current));
-			const next = files[i + d];
-			if (next) void load(next);
-		};
-
-		void lastCtx.ui.custom<void>(
-			(tui, theme, _kb, done) => {
-				vTui = tui;
-				closeViewer = () => done();
-				void load(entry);
-				return {
-					render(width: number): string[] {
-						const th = theme;
-						const chrome = panelChrome(th, width, tui.terminal?.rows ?? 30, tui);
-						const { inner } = chrome;
-						viewH = Math.max(1, chrome.height - 5);
-						top = Math.max(0, Math.min(top, Math.max(0, lines.length - viewH)));
-						const label =
-							current.group === "staged" ? "Staged" : current.group === "merge" ? "Merge conflict" : current.code === "U" ? "Untracked" : "Working tree";
-						const title = ` ${current.orig ? `${current.orig} → ` : ""}${current.path} · ${label} `;
-						const out: string[] = [chrome.border(true), chrome.frame(th.bold(title))];
-						const hasGutter = lines.some((l) => l.old !== undefined || l.nw !== undefined);
-						for (let i = 0; i < viewH; i++) {
-							const l = lines[top + i];
-							let s = "";
-							if (l) {
-								const num = (v?: number) => (v === undefined ? "    " : String(v).padStart(4));
-								const gutter = hasGutter && l.kind !== "hunk" && l.kind !== "meta" ? th.fg("dim", `${num(l.old)} ${num(l.nw)} │`) : "";
-								if (l.kind === "add") s = `${gutter}${th.fg("toolDiffAdded", (hasGutter ? "+" : "") + l.text)}`;
-								else if (l.kind === "del") s = `${gutter}${th.fg("toolDiffRemoved", (hasGutter ? "-" : "") + l.text)}`;
-								else if (l.kind === "ctx") s = `${gutter}${th.fg("toolDiffContext", (hasGutter ? " " : "") + l.text)}`;
-								else if (l.kind === "hunk") s = th.fg("accent", l.text);
-								else s = th.fg("dim", l.text);
-							}
-							out.push(chrome.frame(s));
-						}
-						const files = fileEntries();
-						const fi = files.findIndex((f) => keyOf(f) === keyOf(current));
-						const hint = " ↑↓ scroll · [ ] hunk · ←→ file · esc ";
-						const pos = ` file ${fi + 1}/${files.length} · ${Math.min(lines.length, top + 1)}-${Math.min(lines.length, top + viewH)}/${lines.length} `;
-						out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
-						return chrome.finish(out);
-					},
-					handleInput(data: string) {
-						if (matchesKey(data, "escape") || data === "q") return done();
-						if (matchesKey(data, "ctrl+g")) {
-							done();
-							return close();
-						}
-						if (matchesKey(data, "up") || data === "k") scrollBy(-1);
-						else if (matchesKey(data, "down") || data === "j") scrollBy(1);
-						else if (matchesKey(data, "pageUp") || data === "b") scrollBy(-viewH);
-						else if (matchesKey(data, "pageDown") || data === " ") scrollBy(viewH);
-						else if (matchesKey(data, "home") || data === "g") top = 0;
-						else if (matchesKey(data, "end") || data === "G") top = Math.max(0, lines.length - viewH);
-						else if (data === "]" || data === "n") {
-							const h = hunks.find((i) => i > top);
-							if (h !== undefined) top = h;
-						} else if (data === "[" || data === "N") {
-							const h = [...hunks].reverse().find((i) => i < top);
-							top = h ?? 0;
-						} else if (matchesKey(data, "right") || data === "l") return stepFile(1);
-						else if (matchesKey(data, "left") || data === "h") return stepFile(-1);
-						else return;
-						tui.requestRender();
-					},
-					handleMouse(ev: any) {
-						if (ev.type === "wheel") {
-							scrollBy(ev.wheelDelta ?? 0);
-							tui.requestRender();
-						}
-						return { handled: true };
-					},
-					invalidate() {},
-					dispose() {
-						closeViewer = undefined;
-					},
-				};
-			},
-			panelOverlay(() => vTui),
-		);
+	const focusDiff = () => {
+		syncPreview();
+		const row = rows()[selected];
+		if (row?.kind === "file" && row.entry.group !== "ignored") viewerFocused = true;
 	};
 
 	// ---------- panel lifecycle ----------
@@ -498,6 +486,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const open = (ctx: ExtensionContext, focus: boolean) => {
 		lastCtx = ctx;
+		if (!layoutLoaded) {
+			diffLayout = (pi.getSettings() as any).extensionPreferences?.["git-changes"]?.diffLayout === "side-by-side" ? "side-by-side" : "inline";
+			layoutLoaded = true;
+		}
 		if (handle) {
 			handle.setHidden(false);
 			if (focus) focusPanel();
@@ -522,6 +514,17 @@ export default function gitChanges(pi: ExtensionAPI) {
 					handleMouse: (ev: any) => handleMouse(ev),
 					invalidate: () => {},
 					dispose: () => {
+						viewerFocused = false;
+						previewRequest?.abort();
+						refreshRequest?.abort();
+						refreshRequest = undefined;
+						previewKey = "";
+						previewEntryKey = "";
+						previewTop = 0;
+						previewLines = [];
+						cachedLines = undefined;
+						cachedRows = [];
+						previewSplit = false;
 						if (timer) clearInterval(timer);
 						timer = undefined;
 						unpatchOutsideClick?.();
@@ -534,9 +537,9 @@ export default function gitChanges(pi: ExtensionAPI) {
 				return panelComp;
 			},
 			{
-				...panelOverlay(),
+				...panelOverlay(() => tuiRef),
 				overlayOptions: () => ({
-					...panelOverlay().overlayOptions,
+					...panelOverlay(() => tuiRef).overlayOptions,
 					get maxHeight() { return panelViewport(tuiRef).height; },
 					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
@@ -551,7 +554,8 @@ export default function gitChanges(pi: ExtensionAPI) {
 	};
 
 	const close = () => {
-		closeViewer?.();
+		viewerFocused = false;
+		previewRequest?.abort();
 		if (handle?.isFocused()) unfocusPanel();
 		closePanel?.();
 	};
@@ -570,12 +574,35 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (collapsed.has(r.group)) collapsed.delete(r.group);
 			else collapsed.add(r.group);
 		} else if (r.entry.group === "ignored") notify("Ignored file — o to open, a to reference", "info");
-		else showDiff(r.entry);
+		else focusDiff();
 	};
 
 	const groupEntries = (g: Group) => entries.filter((e) => e.group === g);
 
 	const handleInput = (data: string) => {
+		syncPreview();
+		if (matchesKey(data, "ctrl+g")) return close();
+		if (data === "d") return toggleLayout();
+		if (viewerFocused) {
+			if (matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q" || matchesKey(data, "tab") || matchesKey(data, "shift+tab")) viewerFocused = false;
+			else if (matchesKey(data, "shift+up")) previewTop -= 5;
+			else if (matchesKey(data, "shift+down")) previewTop += 5;
+			else if (matchesKey(data, "up") || data === "k") previewTop--;
+			else if (matchesKey(data, "down") || data === "j") previewTop++;
+			else if (matchesKey(data, "pageUp") || data === "b") previewTop -= panelHeight();
+			else if (matchesKey(data, "pageDown") || data === " ") previewTop += panelHeight();
+			else if (matchesKey(data, "home") || data === "g") previewTop = 0;
+			else if (matchesKey(data, "end") || data === "G") previewTop = viewRows().length;
+			else if (data === "]" || data === "n") {
+				const next = viewRows().findIndex((row, i) => row.line?.kind === "hunk" && i > previewTop);
+				if (next >= 0) previewTop = next;
+			} else if (data === "[" || data === "N") {
+				previewTop = viewRows().reduce((prev, row, i) => row.line?.kind === "hunk" && i < previewTop ? i : prev, 0);
+			}
+			clampPreview();
+			tuiRef?.requestRender();
+			return;
+		}
 		const list = rows();
 		const cur = list[selected];
 		const move = (d: number) => {
@@ -591,6 +618,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		else if (matchesKey(data, "pageDown")) move(panelHeight());
 		else if (matchesKey(data, "home") || data === "g") selected = 0;
 		else if (matchesKey(data, "end") || data === "G") selected = list.length - 1;
+		else if (matchesKey(data, "tab") || matchesKey(data, "shift+tab")) focusDiff();
 		else if (matchesKey(data, "return")) activate(cur);
 		else if (matchesKey(data, "right") || data === "l") {
 			if (cur?.kind === "header") collapsed.delete(cur.group);
@@ -619,11 +647,17 @@ export default function gitChanges(pi: ExtensionAPI) {
 		else return;
 
 		keepSelectionVisible = true;
+		syncPreview();
 		tuiRef?.requestRender();
 	};
 
 	const handleMouse = (ev: any) => {
 		const h = panelHeight();
+		if ((ev.x ?? 0) >= renderedListWidth) {
+			if (ev.type === "wheel") { previewTop += ev.wheelDelta ?? 0; clampPreview(); }
+			tuiRef?.requestRender();
+			return { handled: true };
+		}
 		if (ev.type === "wheel") {
 			const max = Math.max(0, rows().length - h);
 			scroll = Math.max(0, Math.min(max, scroll + (ev.wheelDelta ?? 0)));
@@ -638,7 +672,9 @@ export default function gitChanges(pi: ExtensionAPI) {
 		if (!row) return { handled: true };
 		selected = idx;
 		keepSelectionVisible = false;
-		activate(row);
+		viewerFocused = false;
+		if (row.kind === "header") activate(row);
+		syncPreview();
 		tuiRef?.requestRender();
 		return { handled: true };
 	};
@@ -646,13 +682,16 @@ export default function gitChanges(pi: ExtensionAPI) {
 	// ---------- render ----------
 
 	const render = (width: number): string[] => {
+		syncPreview();
 		const th = themeRef;
-		const chrome = panelChrome(th, width, tuiRef?.terminal?.rows ?? 30, tuiRef);
+		const totalWidth = Math.max(1, Math.min(PANEL.width, width));
+		renderedListWidth = Math.min(40, totalWidth);
+		const chrome = panelChrome(th, renderedListWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
 		const list = rows();
 		const refs = referenced();
-		const focused = !!handle?.isFocused();
+		const focused = !!handle?.isFocused() && !viewerFocused;
 		if (selected >= list.length) selected = Math.max(0, list.length - 1);
 		if (keepSelectionVisible) {
 			if (selected < scroll) scroll = selected;
@@ -708,11 +747,45 @@ export default function gitChanges(pi: ExtensionAPI) {
 			}
 		}
 
-		const hint = focused ? " ⏎ diff · s/u stage · esc ^G " : " ^G close · /changes ";
+		const hint = focused ? " → diff · s/u stage · esc close " : " ^G close · /changes ";
 		const staged = entries.filter((e) => e.group === "staged").length;
 		const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
 		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
-		return chrome.finish(out);
+		const previewWidth = totalWidth - renderedListWidth;
+		if (previewWidth < 4) return chrome.finish(out);
+		const pc = panelChrome(th, previewWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
+		const combined = previewLines.some(line => line.kind === "hunk" && line.text.startsWith("@@@"));
+		setSplit(diffLayout === "side-by-side" && pc.inner >= 60 && !combined);
+		clampPreview();
+		const display = viewRows();
+		const mode = previewSplit ? "Side by side (old │ new)" : diffLayout === "side-by-side" ? `Inline (${combined ? "merge" : "narrow"})` : "Inline";
+		const row = list[selected];
+		const entry = row?.kind === "file" ? row.entry : undefined;
+		const label = entry ? `${entry.orig ? `${entry.orig} → ` : ""}${entry.path} · ${entry.group === "staged" ? "Staged" : entry.group === "merge" ? "Merge conflict" : entry.code === "U" ? "Untracked" : entry.group === "ignored" ? "Ignored" : "Working tree"}` : "Diff preview";
+		const hasGutter = previewLines.some(line => line.old !== undefined || line.nw !== undefined);
+		const num = (v?: number) => v === undefined ? "    " : String(v).padStart(4);
+		const cellWidth = Math.max(1, Math.floor((pc.inner - 3) / 2));
+		const cell = (line: DiffLine | undefined, old: boolean, width: number) => {
+			if (!line) return pc.fit("", width);
+			const color = line.kind === "del" ? "toolDiffRemoved" : line.kind === "add" ? "toolDiffAdded" : "toolDiffContext";
+			const sign = line.kind === "del" ? "-" : line.kind === "add" ? "+" : " ";
+			return pc.fit(th.fg("dim", `${num(old ? line.old : line.nw)} │`) + th.fg(color, sign + line.text), width);
+		};
+		const content = Array.from({ length: h }, (_, i) => {
+			const item = display[previewTop + i];
+			if (previewSplit && item && !item.line) return pc.frame(cell(item.left, true, cellWidth) + th.fg("dim", " │ ") + cell(item.right, false, pc.inner - cellWidth - 3));
+			const line = item?.line;
+			if (!line) return pc.frame("");
+			const gutter = hasGutter && line.kind !== "hunk" && line.kind !== "meta" ? th.fg("dim", `${num(line.old)} ${num(line.nw)} │`) : "";
+			const color = line.kind === "add" ? "toolDiffAdded" : line.kind === "del" ? "toolDiffRemoved" : line.kind === "ctx" ? "toolDiffContext" : line.kind === "hunk" ? "accent" : "dim";
+			const prefix = hasGutter ? line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "ctx" ? " " : "" : "";
+			return pc.frame(gutter + th.fg(color, prefix + line.text));
+		});
+		const preview = [pc.border(true), pc.frame(th.bold(`${viewerFocused ? "DIFF" : "PREVIEW"} · ${replaceControlCharacters(label)}`)),
+			...content, pc.frame(th.fg("muted", ` ${mode} · d layout · ${previewTop + 1}–${Math.min(display.length, previewTop + h)}/${display.length}`)),
+			pc.frame(th.fg("muted", viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 · [ ] hunk · ←/Esc list" : "→/Enter focus diff · wheel scroll")), pc.border(false)];
+		const full = panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
+		return full.finish(out.map((line, i) => chrome.fit(line, renderedListWidth) + preview[i]));
 	};
 
 	// ---------- registration ----------
