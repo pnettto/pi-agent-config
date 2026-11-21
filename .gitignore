@@ -47,6 +47,8 @@
 !/extensions/gondolin/package-lock.json
 !/extensions/gondolin/package.json
 !/extensions/hawk-report/README.md
+!/extensions/hawk-report/api.mjs
+!/extensions/hawk-report/api.test.mjs
 !/extensions/hawk-report/core.mjs
 !/extensions/hawk-report/core.test.mjs
 !/extensions/hawk-report/index.ts

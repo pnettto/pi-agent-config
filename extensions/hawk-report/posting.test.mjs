@@ -87,9 +87,9 @@ test('tasks merge new entries without replacing the day',async()=>{
  });
  await assert.rejects(postItem('https://example.test','token',{route:'task',content:'X',date:'2026-11-16',time:'25:00'}),/HH:MM/);
 });
-test('notepad uses the daily note endpoint, not journal storage',async()=>{
- await capture({route:'notepad',title:'Pad',content:'# Text',date:'2026-11-16'},c=>{
-  assert.match(c.url,/api\/day\/notes\?date=2026-11-16/);const b=JSON.parse(c.body);assert.equal(b.note.markdown,'# Text');assert.equal(b.baseRev,0);
+test('notepad creates an undated private note in the notes collection',async()=>{
+ await capture({route:'notepad',title:'Pad',content:'# Text'},c=>{
+  assert.match(c.url,/api\/notes\/notes$/);const b=JSON.parse(c.body);assert.equal(b.content,'# Text');assert.equal(b.isPublic,false);assert.equal(b.baseRev,0);assert.equal(b.day,undefined);assert.equal(b.snapshot,true);
  });
 });
 test('file upload uses raw bytes and required headers',async()=>{

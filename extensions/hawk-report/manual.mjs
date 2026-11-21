@@ -10,7 +10,7 @@ export async function sendHawk({ctx,input,signal,login,report,update=()=>{}}){
  if(!ctx.hasUI)throw new Error('Interactive approval is required to post to Hawk');
  const action=input.action??input.route;
  if(!['note','journal','task','file','notepad','report'].includes(action))throw new Error('Unsupported Hawk action');
- const date=['journal','task','notepad','report'].includes(action)?resolveDate(input.date??(action==='report'?'yesterday':'today')):undefined;
+ const date=['journal','task','report'].includes(action)?resolveDate(input.date??(action==='report'?'yesterday':'today')):undefined;
  if(action==='report'){
   if(date>dayKey(new Date()))throw new Error('Cannot report on a future day');
   if(!await ctx.ui.confirm('Post Pi report to Hawk?',`${date}${date===dayKey(new Date())?' · today so far':''} · private Journal note\nAn active report is updated. If the current report is trashed, create a new note and leave Trash untouched.`,{signal}))return {status:'cancelled',action};

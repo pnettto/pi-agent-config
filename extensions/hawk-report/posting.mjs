@@ -58,14 +58,17 @@ export async function postItem(base,token,item,signal) {
   if(!r.ok)throw new Error(`Hawk file upload returned HTTP ${r.status}`);return r.json();
  }
  if(!content.trim()||Buffer.byteLength(content)>50000)throw new Error('Content must be 1–50000 bytes');
- if(route!=='note')bounds(date);
+ if(['journal','task'].includes(route))bounds(date);
  if(route==='task'){
   if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('Time must be HH:MM');
   const lines=content.split('\n').map(s=>s.replace(/^\s*[-*]\s+(?:\[ \]\s*)?/,'').trim()).filter(Boolean);
   if(lines.length>100)throw new Error('Maximum 100 tasks per post');
   return request(base,`/api/day/tasks?date=${date}`,token,{upsert:lines.map((text,i)=>({id:randomUUID(),text,done:false,order:Date.now()+i,...(time?{time}:{})}))},signal);
  }
- if(route==='notepad')return request(base,`/api/day/notes?date=${date}&snapshot=true`,token,{note:{id:randomUUID(),title,markdown:content},baseRev:0},signal);
+ // A notepad note is an undated private note: it belongs to Notepad, not to a
+ // Journal day. The daily-log notes endpoint is a legacy store the app no
+ // longer renders, so it must not be used here.
+ if(route==='notepad')return request(base,'/api/notes/notes',token,{id:randomUUID(),title,content,isPublic:false,baseRev:0,snapshot:true},signal);
  if(route==='note'||route==='journal')return request(base,'/api/notes/notes',token,{id:randomUUID(),title,content,isPublic:false,baseRev:0,snapshot:true,...(route==='journal'?{day:date}:{})},signal);
  throw new Error('Unsupported posting route');
 }
