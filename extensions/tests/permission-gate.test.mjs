@@ -212,15 +212,34 @@ test("session grant does not authorize unrelated dangerous commands", async () =
 	assert.equal(await state.call("rm second"), undefined);
 	for (const command of ["sudo rm file", "git push --force", "git reset --hard"]) {
 		assert.equal((await state.call(command)).block, true);
-		assert.deepEqual(state.prompts.at(-1)[1], ["No", "Yes, run it"]);
+		assert.doesNotMatch(state.prompts.at(-1)[0].split("\n")[0], /rm deletion/);
+		assert.deepEqual(state.prompts.at(-1)[1], ["No", "Yes, run it", "Allow in this session"]);
 	}
 	assert.equal(state.prompts.length, 4);
 });
 
-test("mixed-danger commands cannot grant a removal session allowance", async () => {
+test("session grant for dangerous commands covers exactly the listed categories", async () => {
+	let count = 0;
+	const state = setup({ select: async () => ++count === 1 ? "Allow in this session" : "No" });
+	assert.equal(await state.call("git reset --hard base && git clean -fdq src"), undefined);
+	assert.equal(await state.call("git reset -q --hard HEAD"), undefined);
+	assert.equal(await state.call("git clean -fd"), undefined);
+	assert.equal(state.prompts.length, 1);
+	for (const command of ["git push --force", "sudo ls", "git reset --hard; rm file"]) {
+		assert.equal((await state.call(command)).block, true, command);
+	}
+	assert.match(state.prompts.at(-1)[0].split("\n")[0], /\(rm deletion\)/);
+	await state.handlers.get("session_start")({}, state.ctx);
+	assert.equal((await state.call("git reset --hard")).block, true);
+});
+
+test("mixed-danger session grant covers all listed categories, including removals", async () => {
 	const state = setup({ select: async () => "Allow in this session" });
-	assert.equal((await state.call("sudo rm file")).block, true);
-	assert.deepEqual(state.prompts[0][1], ["No", "Yes, run it"]);
+	assert.equal(await state.call("sudo rm file"), undefined);
+	assert.deepEqual(state.prompts[0][1], ["No", "Yes, run it", "Allow in this session"]);
+	assert.equal(await state.call("sudo ls"), undefined);
+	assert.equal(await state.call("rm other"), undefined);
+	assert.equal(state.prompts.length, 1);
 });
 
 test("session reset or cancellation during shell dialog cannot grant allowance", async () => {

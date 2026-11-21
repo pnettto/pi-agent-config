@@ -71,7 +71,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | Extension | What it does |
 |---|---|
 | `commit-gate.ts` | Asks before the agent runs `git commit` |
-| `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional session allowance for removals |
+| `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional per-category session allowance |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `start-guard.ts` | Refuses to start Pi unless the real cwd is `~/folder/project` or deeper in your account home (symlinks resolved, `$HOME` ignored); only `--no-vm` bypasses. Applies after deployment + restart; the optional launcher below is a stricter pre-load layer. |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
@@ -212,17 +212,19 @@ where the sandbox failed to start.
 
 `permission-gate.ts` intercepts the agent's `bash` tool before execution. It does
 not treat a user request such as “remove that file” as approval. Matched calls
-require **Yes, run it**, unless removal approval was explicitly granted for the
-session. Removal-only dialogs also offer **Allow in this session**. No, dismissal,
+require **Yes, run it**, unless that danger category was explicitly granted for
+the session. Every dialog also offers **Allow in this session**. No, dismissal,
 UI failure, aborted approval, or no UI blocks unapproved execution.
 TUI and RPC clients can provide approval UI; print/JSON calls are blocked.
 
-**Allow in this session** authorizes subsequent removals across `/workspace`,
-`/cache/npm` and `/cache/deno`, including renames and replacements. The grant is
-shared between command preflight and the filesystem gate, so choosing it in
-either dialog avoids repeated removal prompts in both layers. It does not
-approve unrelated dangers such as sudo, force-push, deploy or publish; mixed
-danger command dialogs do not offer the session option. State is process-memory
+**Allow in this session** grants exactly the categories listed in that dialog
+(for example `git reset --hard` and `git clean -f`); later commands matching
+only granted categories run without asking, while any other category still
+prompts. A granted `rm deletion` authorizes subsequent removals across
+`/workspace`, `/cache/npm` and `/cache/deno`, including renames and
+replacements. That removal grant is shared between command preflight and the
+filesystem gate, so choosing it in either dialog avoids repeated removal prompts
+in both layers. State is process-memory
 only and resets on session start/shutdown, including new, resume, fork and
 reload. Pending approvals cannot revive a grant after a reset.
 

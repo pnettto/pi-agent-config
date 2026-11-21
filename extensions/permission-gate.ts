@@ -43,8 +43,9 @@ export default function (pi: ExtensionAPI) {
 		if (event.toolName !== "bash") return undefined;
 
 		const command = String(event.input.command ?? "");
-		const hits = yoloAllows(ctx, "dangerous-shell") ? [] : dangerousPatterns.filter((p) => p.re.test(command)).map((p) => p.why);
 		const state = removalSession(ctx);
+		const hits = yoloAllows(ctx, "dangerous-shell") ? [] : dangerousPatterns
+			.filter((p) => p.re.test(command) && !state.dangers.has(p.why)).map((p) => p.why);
 		const needsRemovalApproval = !state.sandboxed && !yoloAllows(ctx, "deletions") && containsRm(command) && !state.allowed;
 		if (needsRemovalApproval) hits.unshift("rm deletion");
 		if (hits.length === 0) return undefined;
@@ -53,24 +54,29 @@ export default function (pi: ExtensionAPI) {
 			return { block: true, reason: `Dangerous command blocked (${hits.join(", ")}); no UI to confirm` };
 		}
 
-		const canAllowSession = needsRemovalApproval && hits.length === 1;
+		// The session option grants exactly the categories listed in this dialog.
 		let choice: string | undefined;
 		try {
 			pi.events?.emit("notify:attention", { source: "permission-gate" });
-			choice = await ctx.ui.select(`⚠️  Dangerous command (${hits.join(", ")}):\n\n  ${command}\n\nAllow?${canAllowSession ? "\nSession approval covers removals on all host-backed mounts." : ""}`, [
+			choice = await ctx.ui.select(`⚠️  Dangerous command (${hits.join(", ")}):\n\n  ${command}\n\nAllow?\nSession approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.`, [
 				"No",
 				"Yes, run it",
-				...(canAllowSession ? ["Allow in this session"] : []),
+				"Allow in this session",
 			]);
 		} catch {
 			return { block: true, reason: "Approval unavailable; command blocked" };
 		}
 
-		const allowSession = canAllowSession && choice === "Allow in this session";
+		const allowSession = choice === "Allow in this session";
 		if ((choice !== "Yes, run it" && !allowSession) || ctx.signal?.aborted || removalSession(ctx) !== state) {
 			return { block: true, reason: "Command not approved. Do not retry unless asked." };
 		}
-		if (allowSession) state.allowed = true;
+		if (allowSession) {
+			for (const hit of hits) {
+				if (hit === "rm deletion") state.allowed = true;
+				else state.dangers.add(hit);
+			}
+		}
 		return undefined;
 	});
 }

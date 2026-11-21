@@ -27,7 +27,8 @@ Before acting, figure out whether the user wants to **talk** or wants you to **d
 The source checkout of github.com/pnettto/pi-agent-config (branch `main`) lives at
 `~/Development/pi-agent-config` on this machine. `~/.pi/agent/` is the live Pi
 directory, not the source checkout. Make shared changes in the checkout, then
-preview and apply them with `./setup.sh`. If the checkout is missing, ask where it
+preview them with `./setup.sh preview` and deploy them with `./setup.sh apply`
+(bare `./setup.sh` only previews). If the checkout is missing, ask where it
 lives rather than editing the deployed copies. Its root `.gitignore` denies
 everything by default; only approved files are tracked.
 
