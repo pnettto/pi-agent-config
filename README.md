@@ -70,8 +70,9 @@ Extension names below are relative to `extensions/`, grouped by role.
 
 | Extension | What it does |
 |---|---|
-| `commit-gate.ts` | Asks before the agent runs `git commit` |
-| `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands, with optional per-category session allowance |
+| `commit-gate.ts` | Asks before the agent runs `git commit`; “for the rest of this session” grants the shared `commits` permission (see `/perms`) |
+| `permission-gate.ts` | Requires approval for literal `rm` and other matched dangerous bash commands; session answers grant the shared `deletions` / `dangerous-shell:<reason>` permissions |
+| `perms.ts` | `/perms`: shared-style full-screen panel to choose which approval prompts this session skips (Space toggle, `e` per-item grants such as one account or one danger, presets `a`/`t`/`n`, Enter apply, Esc discard). Also `/perms commits -accounts`, `/perms all|reset|status` with completion. Footer shows `⚠ perms: …` while anything is allowed. Owns `--perms-allow`. In-memory only; cleared when the session ends |
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `start-guard.ts` | Refuses to start Pi unless the real cwd is `~/folder/project` or deeper in your account home (symlinks resolved, `$HOME` ignored); only `--no-vm` bypasses. Applies after deployment + restart; the optional launcher below is a stricter pre-load layer. |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
@@ -94,7 +95,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `deepseek-web.ts` | `web_search_deepseek` / `web_fetch` tools via the DeepSeek API |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors; `/hawk api` and the tool's `action: "api"` cover the full Hawk API (reads without prompts, writes/destructive calls confirmed) |
-| `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; `build-image.sh` builds the guest image (Alpine packages plus Playwright and a pinned Gitleaks); `--yolo-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
+| `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; `build-image.sh` builds the guest image (Alpine packages plus Playwright and a pinned Gitleaks); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
 | `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. `/sandbox` shows approvals. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
 
 ### Guarded Pi startup
@@ -126,28 +127,36 @@ cannot be guaranteed; direct executable/SDK invocation and shell aliases bypass
 this entry-point policy. It is not a filesystem sandbox or access restriction
 after startup. Health checks inspect PATH executables, not shell functions/aliases.
 
-### Gondolin startup allowances
+### Session permissions (`/perms`, `--perms-allow`)
 
-`pi --yolo-allow` opens an unchecked checklist before the VM starts. Use the
-arrow keys to move, Space to toggle, Enter to apply, or Escape to keep all
-approvals. Example: `pi --yolo-allow=accounts,commits,time-limit` skips the
-checklist. If starting with an initial prompt, use `--yolo-allow=` to open
-the checklist without Pi consuming the prompt as a flag value.
+`/perms` opens a panel listing every approval category; `pi --perms-allow`
+opens the same panel at startup (before the Gondolin VM boots). Space toggles,
+`e` expands a category into individual items (e.g. only GitHub under
+`accounts`, only `force push` under `dangerous-shell`), `a`/`t`/`n` apply the
+Allow all / Trusted dev (accounts, commits, time-limit) / Ask everything
+presets, Enter applies, Escape discards. The details pane shows what each gate
+covers and how often it prompted this session.
+`pi --perms-allow=accounts,commits,time-limit` skips the picker. If starting
+with an initial prompt, use `--perms-allow=` to open the picker without Pi
+consuming the prompt as a flag value. In a session, `/perms commits
+-accounts dangerous-shell:sudo`, `/perms all`, `/perms reset` and
+`/perms status` edit grants directly (Tab completes names).
 
 | Category | Effect |
 |---|---|
-| `accounts` | Auto-approves brokered use of host accounts; tokens still stay out of the guest. |
+| `accounts` | Auto-approves brokered use of host accounts (Gondolin only); tokens still stay out of the guest. |
 | `commits` | Stops asking before agent-run `git commit`. |
 | `deletions` | Skips both shell removal preflight and the VM's unlink/rmdir/rename prompts on host-backed mounts. These changes affect real host files. |
 | `dangerous-shell` | Skips other flagged shell commands, such as force-push, deployment and package publication. |
-| `time-limit` | Turns off the per-prompt time budget for the session, without saving that choice. |
+| `time-limit` | Turns off the per-prompt time budget for the session. |
 
-Allowances are independent, apply only to the starting Gondolin session, and
-are cleared on reload, session change or exit. An invalid list grants nothing.
-Outside the TUI an explicit list is required; without Gondolin the flag does
-nothing. `/creds revoke`, `/gate-commits`, and `/time-limit default` restore
-their respective controls. Protected paths, project trust, Hawk confirmations,
-and the separate `/yolo` command are unchanged.
+Every gate's “Allow for this session” answer writes to the same registry, so
+the panel shows and can revoke it. Grants are in memory only and cleared on
+reload, session change or exit (`/time-limit off` is still remembered by that
+extension when resuming). An invalid flag list grants nothing; outside the
+TUI an explicit list is required. `/creds revoke` and `/time-limit default`
+also revoke their categories. Protected paths, project trust, Hawk
+confirmations and the separate `/yolo` command are unchanged.
 
 Extensions are intended to read tokens at runtime from the keychain / CLIs. This is not a guarantee or a completed audit: publication checks and manual diff review are required; see [SHARING.md](SHARING.md).
 

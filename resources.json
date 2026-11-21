@@ -14,6 +14,7 @@
     "extensions/models.ts",
     "extensions/notify.ts",
     "extensions/permission-gate.ts",
+    "extensions/perms.ts",
     "extensions/protected-paths.ts",
     "extensions/prose-width.ts",
     "extensions/questionnaire.ts",

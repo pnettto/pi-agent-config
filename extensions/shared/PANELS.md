@@ -14,6 +14,9 @@
   Search spans both sections, `f` toggles the highlighted model's membership,
   and Enter switches and saves the model and effort. Pin preferences live in
   local global settings.
+- `/perms` (and the `--perms-allow` startup picker): shared browser over a draft;
+  Space toggles, `e` expands per-item rows, `a`/`t`/`n` presets, Enter applies,
+  Esc discards.
 - `/conf`: shared chrome, search header, dimensions and positioning; retains native
   setting/submenu adapters. Tab changes list/detail focus.
 - Explorer and Git changes: shared centered positioning, dimensions, accent chrome,

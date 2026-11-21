@@ -20,7 +20,7 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { revokeYoloAllowance, yoloAllows } from "./shared/yolo-allow.ts";
+import { grantPerm, onPermsChange, permAllows, revokePerm } from "./shared/perms.ts";
 
 const EXT = "session-time-limit";
 const STATUS_KEY = EXT;
@@ -123,7 +123,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 
 	const remainingMs = (): number | undefined => (deadline === undefined ? undefined : deadline - Date.now());
 	const warnAtMs = (): number => Math.max(MIN_WARN_MS, Math.round(limitMs * WARN_RATIO));
-	const isUnlimited = (): boolean => unlimitedForSession || (lastCtx !== undefined && yoloAllows(lastCtx, "time-limit"));
+	const isUnlimited = (): boolean => unlimitedForSession || (lastCtx !== undefined && permAllows(lastCtx, "time-limit"));
 	const budgetActive = (): boolean => enabled && !isUnlimited();
 
 	function readSettings(): void {
@@ -343,6 +343,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 		if (choice === OPTION_SESSION) {
 			unlimitedForSession = true;
 			deadline = undefined;
+			grantPerm(ctx, "time-limit");
 			persist();
 			paint(ctx);
 			ctx.ui.notify("Time limit off for the rest of this session.", "info");
@@ -365,7 +366,27 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 		}
 	}
 
+	// /perms can grant or revoke `time-limit` at any time; mirror it here.
+	let unsubscribePerms: (() => void) | undefined;
+	function onPerms(sessionId: string): void {
+		const ctx = lastCtx;
+		if (!ctx || ctx.sessionManager.getSessionId() !== sessionId) return;
+		if (permAllows(ctx, "time-limit")) {
+			deadline = undefined;
+		} else if (unlimitedForSession) {
+			unlimitedForSession = false;
+			persist();
+			if (runActive) armDeadline();
+		} else if (runActive && deadline === undefined) {
+			armDeadline();
+		}
+		paint(ctx);
+	}
+
 	pi.on("session_start", async (_event, ctx) => {
+		lastCtx = ctx;
+		unsubscribePerms?.();
+		unsubscribePerms = onPermsChange(onPerms);
 		readSettings();
 		unlimitedForSession = false;
 		deadline = undefined;
@@ -373,12 +394,15 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 		asking = false;
 		lastStatusText = undefined;
 		restore(ctx);
+		if (unlimitedForSession) grantPerm(ctx, "time-limit");
 		if (limitMs > 0 && runActive) armDeadline();
 		startTicker(ctx);
 		paint(ctx);
 	});
 
 	pi.on("session_shutdown", async (_event, ctx) => {
+		unsubscribePerms?.();
+		unsubscribePerms = undefined;
 		stopTicker();
 		ctx.ui.setStatus(STATUS_KEY, undefined);
 		hideOverlay();
@@ -442,18 +466,19 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 				]);
 				if (choice === undefined) return;
 				if (choice.startsWith("Keep")) {
-					revokeYoloAllowance(ctx, "time-limit");
+					revokePerm(ctx, "time-limit");
 					armDeadline();
 					paint(ctx);
 					ctx.ui.notify(`Clock restarted: ${formatClock(limitMs)} left.`, "info");
 				} else if (choice === OPTION_SESSION) {
 					unlimitedForSession = true;
 					deadline = undefined;
+					grantPerm(ctx, "time-limit");
 					persist();
 					paint(ctx);
 					ctx.ui.notify("Time limit off for the rest of this session.", "info");
 				} else if (choice === "Use the default limit") {
-					revokeYoloAllowance(ctx, "time-limit");
+					revokePerm(ctx, "time-limit");
 					limitMs = defaultLimitMs;
 					unlimitedForSession = false;
 					armDeadline();
@@ -463,7 +488,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 				} else {
 					const parsed = await askForCustomLimit(ctx);
 					if (parsed === undefined) return;
-					revokeYoloAllowance(ctx, "time-limit");
+					revokePerm(ctx, "time-limit");
 					limitMs = parsed;
 					unlimitedForSession = false;
 					armDeadline();
@@ -477,6 +502,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 			if (["off", "none", "unlimited"].includes(arg)) {
 				unlimitedForSession = true;
 				deadline = undefined;
+				grantPerm(ctx, "time-limit");
 				persist();
 				paint(ctx);
 				ctx.ui.notify("Time limit off for the rest of this session.", "info");
@@ -484,7 +510,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 			}
 
 			if (["default", "on"].includes(arg)) {
-				revokeYoloAllowance(ctx, "time-limit");
+				revokePerm(ctx, "time-limit");
 				limitMs = defaultLimitMs;
 				unlimitedForSession = false;
 				armDeadline();
@@ -495,7 +521,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 			}
 
 			if (["reset", "restart"].includes(arg)) {
-				revokeYoloAllowance(ctx, "time-limit");
+				revokePerm(ctx, "time-limit");
 				unlimitedForSession = false;
 				armDeadline();
 				paint(ctx);
@@ -508,7 +534,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 				ctx.ui.notify(`Could not read "${args.trim()}". Use 10m, 90s, 1h, off, or default.`, "warning");
 				return;
 			}
-			revokeYoloAllowance(ctx, "time-limit");
+			revokePerm(ctx, "time-limit");
 			limitMs = parsed;
 			unlimitedForSession = false;
 			armDeadline();

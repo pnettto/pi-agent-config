@@ -20,7 +20,7 @@
  *
  * Map (top to bottom): path translation -> per-tool “ops” (read/write/edit/ls/
  * find/grep) -> sandbox image & package setup -> cache handling -> bash ops /
- * credential brokering -> YOLO allowances -> extension wiring.
+ * credential brokering -> extension wiring (startup permissions live in shared/perms-panel.ts).
  */
 
 import { execFile, execFileSync } from "node:child_process";
@@ -35,8 +35,8 @@ import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
 import { findNativeBindings, guestInstallScript, type NativeBinding } from "./native-bindings.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
-import { parseYoloAllow, setYoloAllowances, yoloCategories, yoloNames, YOLO_FLAG, type YoloCategory } from "../shared/yolo-allow.ts";
-import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
+import { clearPerms } from "../shared/perms.ts";
+import { configureStartupPerms } from "../shared/perms-panel.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	type BashOperations,
@@ -546,63 +546,7 @@ function createGondolinBashOps(
 	return { exec };
 }
 
-function warnYolo(ctx: ExtensionContext, message: string, level: "warning" | "error" = "warning"): void {
-	if (ctx.hasUI) ctx.ui.notify(message, level);
-	else console.error(message);
-}
-
-async function configureYolo(pi: ExtensionAPI, ctx: ExtensionContext): Promise<void> {
-	if (!pi.getFlag(YOLO_FLAG)) return;
-	let categories: YoloCategory[] | undefined;
-	try {
-		categories = parseYoloAllow(process.argv.slice(2));
-	} catch (error) {
-		warnYolo(ctx, `${(error as Error).message} No approvals skipped.`, "error");
-		return;
-	}
-	if (!categories) {
-		if (ctx.mode !== "tui") {
-			warnYolo(ctx, `--${YOLO_FLAG} needs an explicit list outside interactive mode. No approvals skipped.`);
-			return;
-		}
-		categories = await ctx.ui.custom<YoloCategory[]>((tui, theme, kb, done) => {
-			const checked = new Set<YoloCategory>();
-			let index = 0;
-			return {
-				render: (width) => [
-					theme.fg("warning", "Gondolin — choose which approvals to skip this session"),
-					...yoloNames.map((name, i) => theme.fg(i === index ? "accent" : "text",
-						`${i === index ? "›" : " "} [${checked.has(name) ? "x" : " "}] ${name} — ${yoloCategories[name]}`)),
-					theme.fg("muted", "↑↓ move · Space toggle · Enter apply · Esc keep all approvals"),
-				].map((line) => truncateToWidth(line, width)),
-				invalidate() {},
-				handleInput(data) {
-					if (kb.matches(data, "tui.select.cancel")) return done([]);
-					if (kb.matches(data, "tui.select.confirm")) return done(yoloNames.filter((name) => checked.has(name)));
-					if (kb.matches(data, "tui.select.up")) index = (index + yoloNames.length - 1) % yoloNames.length;
-					else if (kb.matches(data, "tui.select.down")) index = (index + 1) % yoloNames.length;
-					else if (matchesKey(data, Key.space)) {
-						const name = yoloNames[index];
-						if (checked.has(name)) checked.delete(name);
-						else checked.add(name);
-					} else return;
-					tui.requestRender();
-				},
-			};
-		}, { blocked: { kind: "permission", message: "Choose which Gondolin approval prompts to skip" } });
-	}
-	if (!categories?.length) return;
-	setYoloAllowances(ctx, categories);
-	ctx.ui.notify(`Gondolin: skipping ${categories.join(", ")} for this session.`, "warning");
-}
-
 export default function (pi: ExtensionAPI) {
-	pi.registerFlag(YOLO_FLAG, {
-		description: "Skip selected Gondolin approvals for this session (bare flag opens checklist).\n"
-			+ `                              --yolo-allow=CATEGORY,... supports: ${yoloNames.join(", ")}`,
-		type: "boolean",
-		default: false,
-	});
 	// Opt-out: `pi --no-vm`, `pi --no-gondolin` or `PI_NO_GONDOLIN=1 pi` runs pi normally on the host.
 	const optOutFlags = ["no-vm", "no-gondolin"];
 	for (const name of optOutFlags) {
@@ -614,11 +558,6 @@ export default function (pi: ExtensionAPI) {
 	}
 	const envOff = ["1", "true", "yes"].includes((process.env.PI_NO_GONDOLIN ?? "").toLowerCase());
 	if (envOff || optOutFlags.some((name) => process.argv.includes(`--${name}`))) {
-		pi.on("session_start", (event, ctx) => {
-			if (event.reason === "startup" && pi.getFlag(YOLO_FLAG)) {
-				warnYolo(ctx, `--${YOLO_FLAG} has no effect without Gondolin.`);
-			}
-		});
 		return;
 	}
 
@@ -752,8 +691,8 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async (event, ctx) => {
 		resetRemovalSession(ctx);
-		setYoloAllowances(ctx, []);
-		if (event.reason === "startup") await configureYolo(pi, ctx);
+		// Show the --perms-allow picker before the VM boots (shared with /perms).
+		if (event.reason === "startup") await configureStartupPerms(ctx);
 		uiCtx = ctx;
 		await ensureVm(ctx);
 		// The VM is the boundary: removals skip approval once it is running.
@@ -775,7 +714,7 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_shutdown", async (_event, ctx) => {
 		resetRemovalSession(ctx, false);
-		setYoloAllowances(ctx, []);
+		clearPerms(ctx);
 		uiCtx = undefined;
 		const activeVm = vm;
 		vm = undefined;

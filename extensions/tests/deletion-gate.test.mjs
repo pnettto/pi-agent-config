@@ -4,7 +4,7 @@ import { MemoryProvider, FsRpcService } from "../gondolin/node_modules/@earendil
 import { RemovalApprovalProvider, createRemovalApprover } from "../gondolin/deletion-gate.ts";
 import permissionGate from "../permission-gate.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
-import { setYoloAllowances } from "../shared/yolo-allow.ts";
+import { setPermGrants } from "../shared/perms.ts";
 
 let sessionNumber = 0;
 function setup(select = async () => "No", hasUI = true) {
@@ -51,11 +51,11 @@ test("no UI or failed UI cannot remove files", async () => {
 
 test("explicit startup deletion allowance is session-scoped and skips VFS prompts", async () => {
 	const state = setup(undefined, false);
-	setYoloAllowances(state.context(), ["deletions"]);
+	setPermGrants(state.context(), ["deletions"]);
 	await state.backend.writeFile("/file", "original");
 	await state.provider.rename("/file", "/renamed");
 	await state.provider.unlink("/renamed");
-	setYoloAllowances(state.context(), []);
+	setPermGrants(state.context(), []);
 	await state.backend.writeFile("/file", "retained");
 	await assert.rejects(state.provider.unlink("/file"), { code: "EACCES" });
 	assert.equal(state.prompts.length, 0);
@@ -190,7 +190,8 @@ test("session grant is shared between shell and filesystem gates in both directi
 		if (shellFirst) { assert.equal(await call(), undefined); await state.provider.unlink("/file"); }
 		else { await state.provider.unlink("/file"); assert.equal(await call(), undefined); }
 		assert.equal(state.prompts.length, 1);
-		for (const event of ["session_shutdown", "session_start"]) {
+		// Pi always emits session_shutdown before a non-startup session_start.
+		for (const event of ["session_shutdown", "session_shutdown"]) {
 			await handlers.get(event)({}, state.context());
 			await call();
 		}
@@ -224,12 +225,12 @@ test("queued removals reuse an explicitly granted session allowance", async () =
 });
 
 test("separately loaded helper modules share the session grant", async () => {
-	const copy = await import("../shared/removal-session.ts?separate-loader");
+	const copy = await import("../shared/perms.ts?separate-loader");
 	const state = setup(async () => "Allow in this session");
 	await state.backend.writeFile("/file", "content");
 	await state.provider.unlink("/file");
-	assert.equal(copy.removalSession(state.context()).allowed, true);
-	copy.resetRemovalSession(state.context());
+	assert.equal(copy.permAllows(state.context(), "deletions"), true);
+	copy.clearPerms(state.context());
 	await state.backend.writeFile("/next", "content");
 	await state.provider.unlink("/next");
 	assert.equal(state.prompts.length, 2);

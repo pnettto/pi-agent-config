@@ -2,7 +2,7 @@ import path from "node:path";
 import { SandboxVfsProvider, type VirtualProvider } from "@earendil-works/gondolin";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { removalSession } from "../shared/removal-session.ts";
-import { yoloAllows } from "../shared/yolo-allow.ts";
+import { grantPerm, notePermPrompt, permAllows, PERMS_HINT } from "../shared/perms.ts";
 
 type Removal = { op: "unlink" | "rmdir" | "rename"; mount: string; source: string; destination?: string };
 type ApproveRemoval = (request: Removal) => Promise<void>;
@@ -24,23 +24,23 @@ export function createRemovalApprover(getContext: () => ExtensionContext | undef
 			if (!ctx || ctx !== requestedContext || ctx.signal?.aborted || removalSession(ctx) !== state) throw denied();
 			// Gondolin sessions intentionally run removals without prompting. Keep
 			// the approver available for explicitly gated/non-sandbox contexts.
-			if (state.sandboxed || yoloAllows(ctx, "deletions")) return;
+			if (state.sandboxed || permAllows(ctx, "deletions")) return;
 			if (!ctx.hasUI) throw denied();
-			if (state.allowed) return;
 			const source = path.posix.join(request.mount, request.source);
 			const destination = request.destination === undefined ? undefined : path.posix.join(request.mount, request.destination);
 			let choice: string | undefined;
 			try {
 				attention();
+				notePermPrompt(ctx, "deletions");
 				choice = await ctx.ui.select(
-					`Host filesystem ${request.op}\n\n${JSON.stringify(source)}${destination === undefined ? "" : `\n→ ${JSON.stringify(destination)}`}\n\nAllow this operation?\nSession approval covers removals on all host-backed mounts.`,
+					`Host filesystem ${request.op}\n\n${JSON.stringify(source)}${destination === undefined ? "" : `\n→ ${JSON.stringify(destination)}`}\n\nAllow this operation?\nSession approval covers removals on all host-backed mounts.\n${PERMS_HINT}`,
 					["No", "Yes, this operation", "Allow in this session"],
 				);
 			} catch {
 				throw denied();
 			}
 			if ((choice !== "Yes, this operation" && choice !== "Allow in this session") || getContext() !== ctx || ctx.signal?.aborted || removalSession(ctx) !== state) throw denied();
-			if (choice === "Allow in this session") state.allowed = true;
+			if (choice === "Allow in this session") grantPerm(ctx, "deletions");
 		});
 		queue = decision.catch(() => {});
 		return decision;

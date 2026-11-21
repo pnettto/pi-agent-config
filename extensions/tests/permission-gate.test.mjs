@@ -7,7 +7,7 @@ import test from "node:test";
 import permissionGate from "../permission-gate.ts";
 import commitGate from "../commit-gate.ts";
 import timeLimit from "../session-time-limit.ts";
-import { parseYoloAllow, setYoloAllowances } from "../shared/yolo-allow.ts";
+import { parsePermEdits, parsePermsAllow, permAllows, revokePerm, setPermGrants } from "../shared/perms.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 
 let sessionNumber = 0;
@@ -62,6 +62,28 @@ for (const command of ["pwd", "ls -la", "git status", "rmdir empty", "echo farm"
 	});
 }
 
+test("commit dialog session answer grants the shared commits permission", async () => {
+	const handlers = new Map();
+	const { ctx } = setup({ select: async () => "Yes, for the rest of this session" });
+	commitGate({ on: (name, handler) => handlers.set(name, handler) });
+	const event = { toolName: "bash", input: { command: "git commit -m test" } };
+	assert.equal(await handlers.get("tool_call")(event, ctx), undefined);
+	assert.equal(permAllows(ctx, "commits"), true);
+	setPermGrants(ctx, []);
+});
+
+test("dangerous-shell item grants cover only that reason; /perms edits parse and validate", async () => {
+	const state = setup();
+	setPermGrants(state.ctx, ["dangerous-shell:force push"]);
+	assert.equal(await state.call("git push --force"), undefined);
+	assert.equal((await state.call("sudo ls")).block, true);
+	revokePerm(state.ctx, "dangerous-shell", "force push");
+	assert.equal((await state.call("git push --force")).block, true);
+	assert.deepEqual(parsePermEdits("commits -accounts dangerous-shell:sudo"), { add: ["commits", "dangerous-shell:sudo"], remove: ["accounts"] });
+	assert.match(parsePermEdits("tools").error, /Unknown permission/);
+	assert.match(parsePermEdits("dangerous-shell:nope").error, /Unknown dangerous-shell item/);
+});
+
 for (const choice of ["No", undefined, "Yes", "Yes, for this session"]) {
 	test(`fails closed for choice ${choice}`, async () => {
 		assert.equal((await setup({ select: async () => choice }).call("rm file")).block, true);
@@ -105,44 +127,39 @@ test("gate registers regardless of host/VM opt-out flags and environment", async
 });
 
 test("startup list supports bare, empty and explicit flags and rejects invalid lists", () => {
-	assert.equal(parseYoloAllow(["--yolo-allow"]), undefined);
-	assert.equal(parseYoloAllow(["--yolo-allow=", "initial prompt"]), undefined);
-	assert.deepEqual(parseYoloAllow(["--yolo-allow=accounts,commits,time-limit"]), ["accounts", "commits", "time-limit"]);
-	assert.throws(() => parseYoloAllow(["--yolo-allow", "accounts"]), /explicit list/);
-	assert.throws(() => parseYoloAllow(["--yolo-allow=commits,tools"]), /Unknown/);
-	assert.throws(() => parseYoloAllow(["--yolo-allow=accounts,"]), /Unknown/);
-	assert.throws(() => parseYoloAllow(["--yolo-allow", "--yolo-allow=accounts"]), /only once/);
+	assert.equal(parsePermsAllow(["--perms-allow"]), undefined);
+	assert.equal(parsePermsAllow(["--perms-allow=", "initial prompt"]), undefined);
+	assert.deepEqual(parsePermsAllow(["--perms-allow=accounts,commits,time-limit"]), ["accounts", "commits", "time-limit"]);
+	assert.throws(() => parsePermsAllow(["--perms-allow", "accounts"]), /explicit list/);
+	assert.throws(() => parsePermsAllow(["--perms-allow=commits,tools"]), /Unknown/);
+	assert.throws(() => parsePermsAllow(["--perms-allow=accounts,"]), /Unknown/);
+	assert.throws(() => parsePermsAllow(["--perms-allow", "--perms-allow=accounts"]), /only once/);
 });
 
 test("startup allowances never bypass the other half of a mixed-danger command", async () => {
 	const command = "rm file; git push --force";
 	for (const [granted, remaining] of [["deletions", "force push"], ["dangerous-shell", "rm deletion"]]) {
 		const { call, prompts, ctx } = setup();
-		setYoloAllowances(ctx, [granted]);
+		setPermGrants(ctx, [granted]);
 		assert.equal((await call(command)).block, true);
 		assert.match(prompts[0][0].split("\n")[0], new RegExp(remaining));
-		setYoloAllowances(ctx, ["deletions", "dangerous-shell"]);
+		setPermGrants(ctx, ["deletions", "dangerous-shell"]);
 		assert.equal(await call(command), undefined);
-		setYoloAllowances(ctx, []);
+		setPermGrants(ctx, []);
 		assert.equal((await call(command)).block, true);
 	}
 });
 
-test("commit startup allowance is selective and /gate-commits revokes it", async () => {
+test("commit permission is selective and revoking it gates commits again", async () => {
 	const handlers = new Map();
-	const commands = new Map();
 	const { ctx } = setup({ hasUI: false });
-	ctx.ui.notify = () => {};
-	commitGate({
-		on: (name, handler) => handlers.set(name, handler),
-		registerCommand: (name, { handler }) => commands.set(name, handler),
-	});
+	commitGate({ on: (name, handler) => handlers.set(name, handler) });
 	const event = { toolName: "bash", input: { command: "git commit -m test" } };
-	setYoloAllowances(ctx, ["deletions"]);
+	setPermGrants(ctx, ["deletions"]);
 	assert.equal((await handlers.get("tool_call")(event, ctx)).block, true);
-	setYoloAllowances(ctx, ["commits"]);
+	setPermGrants(ctx, ["commits"]);
 	assert.equal(await handlers.get("tool_call")(event, ctx), undefined);
-	await commands.get("gate-commits")("", ctx);
+	revokePerm(ctx, "commits");
 	assert.equal((await handlers.get("tool_call")(event, ctx)).block, true);
 });
 
@@ -162,11 +179,11 @@ test("time-limit startup allowance turns off the timer without persisting it", a
 	});
 	t.after(async () => {
 		await handlers.get("session_shutdown")({}, ctx);
-		setYoloAllowances(ctx, []);
+		setPermGrants(ctx, []);
 	});
 	await handlers.get("session_start")({ reason: "startup" }, ctx);
 	// A later session_start handler may apply the startup checklist result.
-	setYoloAllowances(ctx, ["time-limit"]);
+	setPermGrants(ctx, ["time-limit"]);
 	const event = { messageType: "user", systemPromptOptions: { sections: {} } };
 	await handlers.get("input")({ source: "interactive" }, ctx);
 	await handlers.get("before_agent_start")(event, ctx);
@@ -229,7 +246,7 @@ test("session grant for dangerous commands covers exactly the listed categories"
 		assert.equal((await state.call(command)).block, true, command);
 	}
 	assert.match(state.prompts.at(-1)[0].split("\n")[0], /\(rm deletion\)/);
-	await state.handlers.get("session_start")({}, state.ctx);
+	await state.handlers.get("session_shutdown")({}, state.ctx);
 	assert.equal((await state.call("git reset --hard")).block, true);
 });
 

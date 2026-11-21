@@ -7,7 +7,7 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { removalSession, resetRemovalSession } from "./shared/removal-session.ts";
-import { yoloAllows } from "./shared/yolo-allow.ts";
+import { clearPerms, grantPerm, notePermPrompt, permAllows, PERMS_HINT, registerPermItems } from "./shared/perms.ts";
 
 const dangerousPatterns: { re: RegExp; why: string }[] = [
 	{ re: /\bsudo\b/, why: "sudo" },
@@ -37,16 +37,23 @@ function containsRm(command: string): boolean {
 }
 
 export default function (pi: ExtensionAPI) {
+	registerPermItems("dangerous-shell", [...new Set(dangerousPatterns.map((p) => p.why))].map((why) => ({ id: why, label: why })));
+	// Grants are cleared on shutdown (which precedes every non-startup
+	// session_start), never on session_start: startup grants and restored
+	// /time-limit choices may already have been applied by then.
 	pi.on("session_start", (_event, ctx) => resetRemovalSession(ctx));
-	pi.on("session_shutdown", (_event, ctx) => resetRemovalSession(ctx));
+	pi.on("session_shutdown", (_event, ctx) => {
+		resetRemovalSession(ctx);
+		clearPerms(ctx);
+	});
 	pi.on("tool_call", async (event, ctx) => {
 		if (event.toolName !== "bash") return undefined;
 
 		const command = String(event.input.command ?? "");
 		const state = removalSession(ctx);
-		const hits = yoloAllows(ctx, "dangerous-shell") ? [] : dangerousPatterns
-			.filter((p) => p.re.test(command) && !state.dangers.has(p.why)).map((p) => p.why);
-		const needsRemovalApproval = !state.sandboxed && !yoloAllows(ctx, "deletions") && containsRm(command) && !state.allowed;
+		const hits = [...new Set(dangerousPatterns
+			.filter((p) => p.re.test(command) && !permAllows(ctx, "dangerous-shell", p.why)).map((p) => p.why))];
+		const needsRemovalApproval = !state.sandboxed && !permAllows(ctx, "deletions") && containsRm(command);
 		if (needsRemovalApproval) hits.unshift("rm deletion");
 		if (hits.length === 0) return undefined;
 
@@ -57,8 +64,10 @@ export default function (pi: ExtensionAPI) {
 		// The session option grants exactly the categories listed in this dialog.
 		let choice: string | undefined;
 		try {
+			if (needsRemovalApproval) notePermPrompt(ctx, "deletions");
+			if (hits.length > Number(needsRemovalApproval)) notePermPrompt(ctx, "dangerous-shell");
 			pi.events?.emit("notify:attention", { source: "permission-gate" });
-			choice = await ctx.ui.select(`⚠️  Dangerous command (${hits.join(", ")}):\n\n  ${command}\n\nAllow?\nSession approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.`, [
+			choice = await ctx.ui.select(`⚠️  Dangerous command (${hits.join(", ")}):\n\n  ${command}\n\nAllow?\nSession approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.\n${PERMS_HINT}`, [
 				"No",
 				"Yes, run it",
 				"Allow in this session",
@@ -73,8 +82,8 @@ export default function (pi: ExtensionAPI) {
 		}
 		if (allowSession) {
 			for (const hit of hits) {
-				if (hit === "rm deletion") state.allowed = true;
-				else state.dangers.add(hit);
+				if (hit === "rm deletion") grantPerm(ctx, "deletions");
+				else grantPerm(ctx, "dangerous-shell", hit);
 			}
 		}
 		return undefined;
