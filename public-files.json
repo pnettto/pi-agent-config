@@ -29,6 +29,7 @@
   "extensions/gondolin/deletion-gate.ts",
   "extensions/gondolin/image-config.json",
   "extensions/gondolin/index.ts",
+  "extensions/gondolin/native-bindings.ts",
   "extensions/gondolin/package-lock.json",
   "extensions/gondolin/package.json",
   "extensions/hawk-report/README.md",

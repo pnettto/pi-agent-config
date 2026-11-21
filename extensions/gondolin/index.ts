@@ -33,6 +33,7 @@ import { RealFSProvider, VM } from "@earendil-works/gondolin";
 import { type CredentialBroker, createCredentialBroker, SERVICES } from "./credentials.ts";
 import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
+import { findNativeBindings, guestInstallScript, type NativeBinding } from "./native-bindings.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 import { parseYoloAllow, setYoloAllowances, yoloCategories, yoloNames, YOLO_FLAG, type YoloCategory } from "../shared/yolo-allow.ts";
 import { Key, matchesKey, truncateToWidth } from "@earendil-works/pi-tui";
@@ -346,16 +347,14 @@ const GUEST_CPUS = Number(process.env.PI_GONDOLIN_CPUS ?? 4);
 // so the agent's tool list always matches the image after a rebuild. A
 // package counts if its command exists and isn't a busybox applet.
 const EXTENSION_DIR = path.dirname(fileURLToPath(import.meta.url));
-const HIDDEN_PACKAGES = /^(linux-|rng-tools$|ca-certificates|e2fsprogs|font-|bash$|curl$)/;
+// Libraries (gcompat, libstdc++) aren't tools; they let glibc-built binaries run.
+const HIDDEN_PACKAGES = /^(linux-|rng-tools$|ca-certificates|e2fsprogs|font-|bash$|curl$|gcompat$|libstdc\+\+$)/;
 // Package -> [command to probe, label shown to the agent] when they differ
 // from the package name. Unlisted packages probe/show their own name.
 const PACKAGE_TOOLS: Record<string, [string, string]> = {
 	"github-cli": ["gh", "gh"],
 	ripgrep: ["rg", "rg"],
-	imagemagick: ["magick", "imagemagick (magick)"],
-	sqlite: ["sqlite3", "sqlite3"],
 	nodejs: ["node", "node"],
-	openssh: ["ssh", "ssh"],
 	coreutils: ["ls", "GNU coreutils"],
 	findutils: ["find", "GNU findutils"],
 	grep: ["grep", "GNU grep"],
@@ -448,6 +447,9 @@ async function prepareCaches(ctx?: ExtensionContext): Promise<{ npm: string; den
 	for (const dir of [npm, path.join(deno, "remote"), path.join(deno, "npm")]) mkdirSync(dir, { recursive: true });
 	return { npm, deno };
 }
+
+// Linux builds of native npm packages (see native-bindings.ts), one dir per name@version.
+const BINDINGS_CACHE = path.join(CACHE_ROOT, "linux-node-bindings");
 
 const CACHE_INFO = `Package caches persist across VM sessions: npm uses ${GUEST_NPM_CACHE} (npm_config_cache), Deno uses DENO_DIR=${GUEST_DENO_DIR} with remote/ and npm/ stored in ${GUEST_DENO_SHARED}. Prefer installing from cache (e.g. \`npm ci --prefer-offline\`, \`deno install\`) before hitting the network; anything you download is kept for next time. These are the VM's own caches, not the host's.`;
 
@@ -634,6 +636,7 @@ export default function (pi: ExtensionAPI) {
 	let shellPath = "/bin/sh";
 	let toolsReady: Promise<unknown> | undefined;
 	let sandboxInfo = "Sandbox (Alpine Linux, musl). Install packages with `apk add`.";
+	let bindings: NativeBinding[] = [];
 	let uiCtx: ExtensionContext | undefined;
 	const attention = () => pi.events?.emit("notify:attention", { source: "gondolin" });
 	const broker = createCredentialBroker(() => uiCtx, attention);
@@ -645,6 +648,18 @@ export default function (pi: ExtensionAPI) {
 		// Same object, so CLOUDFLARE_ACCOUNT_ID shows up once it's resolved.
 		secretEnv = broker.guestEnv;
 		const caches = await prepareCaches(ctx);
+		try {
+			bindings = findNativeBindings(localCwd, BINDINGS_CACHE);
+		} catch (error) {
+			bindings = [];
+			ctx?.ui.notify(`Gondolin: couldn't scan lockfiles for native bindings: ${error}`, "warning");
+		}
+		const bindingMounts = Object.fromEntries(
+			bindings.map((b) => {
+				const guestPath = `${GUEST_WORKSPACE}/${b.workspacePath}`;
+				return [guestPath, new RemovalApprovalProvider(new RealFSProvider(b.hostDir), guestPath, approveRemoval)];
+			}),
+		);
 		const vmOptions = {
 			httpHooks: broker.httpHooks,
 			env: { ...TOOL_ENV, ...secretEnv },
@@ -655,6 +670,7 @@ export default function (pi: ExtensionAPI) {
 					[GUEST_WORKSPACE]: new RemovalApprovalProvider(new RealFSProvider(localCwd), GUEST_WORKSPACE, approveRemoval),
 					[GUEST_NPM_CACHE]: new RemovalApprovalProvider(new RealFSProvider(caches.npm), GUEST_NPM_CACHE, approveRemoval),
 					[GUEST_DENO_SHARED]: new RemovalApprovalProvider(new RealFSProvider(caches.deno), GUEST_DENO_SHARED, approveRemoval),
+					...bindingMounts,
 				},
 			},
 		};
@@ -686,12 +702,31 @@ export default function (pi: ExtensionAPI) {
 			`ln -sfn ${GUEST_DENO_SHARED}/remote ${GUEST_DENO_DIR}/remote`,
 			`ln -sfn ${GUEST_DENO_SHARED}/npm ${GUEST_DENO_DIR}/npm`,
 		].join("; ");
-		toolsReady = created
+		const gitReady = created
 			.exec(["/bin/sh", "-lc", setup], { env: secretEnv })
 			.then(() => undefined)
 			.catch((error) => ctx?.ui.notify(`Gondolin git/gh setup failed: ${error}`, "warning"));
+		// Fill empty binding dirs (first use per name@version; cached after that).
+		const specs = bindings.map((b) => ({
+			spec: `${b.name}@${b.version}`,
+			dest: `${GUEST_WORKSPACE}/${b.workspacePath}`,
+			integrity: b.integrity,
+		}));
+		const bindingsReady = specs.length === 0
+			? Promise.resolve()
+			: created
+				.exec(["node", "-e", guestInstallScript(specs)], { env: TOOL_ENV })
+				.then((result) => {
+					const failed = result.stdout.trim();
+					if (failed) ctx?.ui.notify(`Gondolin: some Linux native bindings failed to install:\n${failed}`, "warning");
+				})
+				.catch((error) => ctx?.ui.notify(`Gondolin native binding setup failed: ${error}`, "warning"));
+		toolsReady = Promise.all([gitReady, bindingsReady]);
 		try {
 			sandboxInfo = await describeSandbox(created);
+			if (bindings.length > 0) {
+				sandboxInfo += `\nLinux native bindings for the host-installed node_modules are mounted automatically (${bindings.map((b) => b.name).join(", ")}), so vitest/vite/tsc work directly in ${GUEST_WORKSPACE}; don't work around missing bindings with NODE_PATH or copies in /tmp. These dirs are mounts, so a full \`npm ci\` in ${GUEST_WORKSPACE} can't remove them.`;
+			}
 		} catch (error) {
 			ctx?.ui.notify(`Gondolin tool discovery failed: ${error}`, "warning");
 		}
@@ -762,6 +797,7 @@ export default function (pi: ExtensionAPI) {
 					`Guest workspace: ${GUEST_WORKSPACE}`,
 					`Shell: ${shellPath}`,
 					`Package caches: ${CACHE_ROOT} -> ${GUEST_NPM_CACHE}, ${GUEST_DENO_SHARED}`,
+					`Linux native bindings (${BINDINGS_CACHE}): ${bindings.length ? bindings.map((b) => b.workspacePath).join(", ") : "none needed"}`,
 				].join("\n"),
 				"info",
 			);
