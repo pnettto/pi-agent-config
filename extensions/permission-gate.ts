@@ -36,6 +36,121 @@ function containsRm(command: string): boolean {
 	return /(^|[^\w.-])rm(?=$|[\s;&|()<>{}])/m.test(normalized);
 }
 
+// ── Prompt preview ─────────────────────────────────────────────────────────
+// Long commands (e.g. heredoc test scripts) are condensed to the flagged lines
+// plus context, with the matched text highlighted. "View full command" in the
+// dialog shows everything. Detection itself is unchanged.
+
+const FULL_MAX_LINES = 15;
+const CONTEXT_LINES = 2;
+const MAX_SHOWN_LINES = 40;
+const LINE_CLIP = 240;
+const CLIP_PAD = 80;
+
+type Theme = { fg(color: string, text: string): string; bold(text: string): string };
+type Range = [number, number];
+
+const rmHighlight = /(?<=^|[^\w.-])[\\'"]*(?:\S*\/)?r[\\'"]*m[\\'"]*(?=$|[\s;&|()<>{}])/g;
+
+function lineRanges(line: string, reasons: Set<string>): Range[] {
+	const ranges: Range[] = [];
+	const add = (re: RegExp) => {
+		for (const m of line.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"))) {
+			if (m[0].length) ranges.push([m.index!, m.index! + m[0].length]);
+		}
+	};
+	for (const p of dangerousPatterns) if (reasons.has(p.why)) add(p.re);
+	if (reasons.has("rm deletion") && containsRm(line)) {
+		const before = ranges.length;
+		add(rmHighlight);
+		// Obfuscated forms (r''m, \rm, ...) may not highlight cleanly; flag the whole line.
+		if (ranges.length === before) ranges.push([0, line.length]);
+	}
+	ranges.sort((a, b) => a[0] - b[0]);
+	const merged: Range[] = [];
+	for (const r of ranges) {
+		const last = merged.at(-1);
+		if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+		else merged.push([...r]);
+	}
+	return merged;
+}
+
+function renderLine(line: string, ranges: Range[], theme?: Theme): string {
+	const mark = (s: string) => (theme ? theme.bold(theme.fg("error", s)) : s);
+	const dim = (s: string) => (theme ? theme.fg("dim", s) : s);
+	// Clip very long lines to windows around the matches.
+	let windows: Range[] = [[0, line.length]];
+	if (line.length > LINE_CLIP) {
+		windows = ranges.length
+			? ranges.map(([s, e]) => [Math.max(0, s - CLIP_PAD), Math.min(line.length, e + CLIP_PAD)] as Range)
+			: [[0, LINE_CLIP]];
+		windows = windows.reduce<Range[]>((acc, w) => {
+			const last = acc.at(-1);
+			if (last && w[0] <= last[1]) last[1] = Math.max(last[1], w[1]);
+			else acc.push([...w]);
+			return acc;
+		}, []);
+	}
+	let out = "";
+	let pos = 0;
+	for (const [ws, we] of windows) {
+		if (ws > pos) out += dim(`…(${ws - pos} chars)…`);
+		let cur = ws;
+		for (const [s, e] of ranges) {
+			if (e <= ws || s >= we) continue;
+			const a = Math.max(s, ws), b = Math.min(e, we);
+			out += line.slice(cur, a) + mark(line.slice(a, b));
+			cur = b;
+		}
+		out += line.slice(cur, we);
+		pos = we;
+	}
+	if (pos < line.length) out += dim(`…(${line.length - pos} chars)`);
+	return out;
+}
+
+/** Condensed, highlighted view of a flagged command for the approval dialog. */
+export function formatCommandPreview(command: string, reasons: Iterable<string>, theme?: Theme): { text: string; condensed: boolean } {
+	const why = new Set(reasons);
+	const lines = command.split("\n");
+	const ranges = lines.map((line) => lineRanges(line, why));
+	const flagged = ranges.map((r) => r.length > 0);
+	const dim = (s: string) => (theme ? theme.fg("dim", s) : s);
+	const gutter = (i: number) => {
+		if (lines.length === 1) return "  ";
+		const num = String(i + 1).padStart(String(lines.length).length);
+		return flagged[i] ? (theme ? theme.fg("error", `▶ ${num} │ `) : `▶ ${num} │ `) : dim(`  ${num} │ `);
+	};
+
+	const short = lines.length <= FULL_MAX_LINES && lines.every((l) => l.length <= LINE_CLIP);
+	if (short) return { text: lines.map((l, i) => gutter(i) + renderLine(l, ranges[i], theme)).join("\n"), condensed: false };
+
+	const keep = new Set<number>();
+	flagged.forEach((f, i) => {
+		if (!f) return;
+		for (let j = Math.max(0, i - CONTEXT_LINES); j <= Math.min(lines.length - 1, i + CONTEXT_LINES); j++) keep.add(j);
+	});
+	// Nothing locatable per line (e.g. a match spanning a line continuation): show the start.
+	if (keep.size === 0) for (let i = 0; i < Math.min(lines.length, 10); i++) keep.add(i);
+
+	const out: string[] = [];
+	let prev = -1, shown = 0;
+	for (const i of [...keep].sort((a, b) => a - b)) {
+		if (shown >= MAX_SHOWN_LINES) break;
+		if (i > prev + 1) out.push(dim(`  … ${i - prev - 1} line${i - prev - 1 === 1 ? "" : "s"} …`));
+		out.push(gutter(i) + renderLine(lines[i], ranges[i], theme));
+		prev = i;
+		shown++;
+	}
+	if (prev < lines.length - 1) out.push(dim(`  … ${lines.length - 1 - prev} more line${lines.length - 1 - prev === 1 ? "" : "s"} …`));
+	const flaggedCount = flagged.filter(Boolean).length;
+	out.push(dim(`  (${lines.length} lines, ${command.length} chars; ${flaggedCount} flagged)`));
+	return { text: out.join("\n"), condensed: true };
+}
+
+const VIEW_FULL = "View full command";
+
 export default function (pi: ExtensionAPI) {
 	registerPermItems("dangerous-shell", [...new Set(dangerousPatterns.map((p) => p.why))].map((why) => ({ id: why, label: why })));
 	// Grants are cleared on shutdown (which precedes every non-startup
@@ -67,11 +182,17 @@ export default function (pi: ExtensionAPI) {
 			if (needsRemovalApproval) notePermPrompt(ctx, "deletions");
 			if (hits.length > Number(needsRemovalApproval)) notePermPrompt(ctx, "dangerous-shell");
 			pi.events?.emit("notify:attention", { source: "permission-gate" });
-			choice = await ctx.ui.select(`⚠️  Dangerous command (${hits.join(", ")}):\n\n  ${command}\n\nAllow?\nSession approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.\n${PERMS_HINT}`, [
-				"No",
-				"Yes, run it",
-				"Allow in this session",
-			]);
+			const theme = (ctx.ui as { theme?: Theme }).theme;
+			const preview = formatCommandPreview(command, hits, theme);
+			const options = ["No", "Yes, run it", "Allow in this session"];
+			if (preview.condensed && ctx.ui.editor) options.push(VIEW_FULL);
+			const title = `⚠️  Dangerous command (${hits.join(", ")}):\n\n${preview.text}\n\nAllow?\nSession approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.\n${PERMS_HINT}`;
+			choice = await ctx.ui.select(title, options);
+			while (choice === VIEW_FULL && !ctx.signal?.aborted) {
+				// Read-only view: edits are discarded; the original command is what runs.
+				await ctx.ui.editor("Full command (read-only — edits are ignored; close to return)", command);
+				choice = await ctx.ui.select(title, options);
+			}
 		} catch {
 			return { block: true, reason: "Approval unavailable; command blocked" };
 		}

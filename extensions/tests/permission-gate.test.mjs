@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
-import permissionGate from "../permission-gate.ts";
+import permissionGate, { formatCommandPreview } from "../permission-gate.ts";
 import commitGate from "../commit-gate.ts";
 import timeLimit from "../session-time-limit.ts";
 import { parsePermEdits, parsePermsAllow, permAllows, revokePerm, setPermGrants } from "../shared/perms.ts";
@@ -49,7 +49,7 @@ for (const command of deletions) {
 		const { call, prompts } = setup();
 		assert.equal((await call(command)).block, true);
 		assert.equal(prompts.length, 1);
-		assert.ok(prompts[0][0].includes(command), "show the entire original command");
+		for (const line of command.split("\n")) assert.ok(prompts[0][0].includes(line), "show the entire original command");
 		assert.deepEqual(prompts[0][1], ["No", "Yes, run it", "Allow in this session"]);
 	});
 }
@@ -303,4 +303,38 @@ test("Pi execution preflight cannot reach bash backend until approved", async ()
 		assert.equal(executions, choice === "Yes, run it" ? 1 : 0);
 		assert.equal(result.isError, choice !== "Yes, run it");
 	}
+});
+
+test("long commands are condensed around flagged lines with a full-view option", async () => {
+	const body = Array.from({ length: 200 }, (_, i) => `echo step ${i}`);
+	body[120] = "sudo rm -rf /tmp/x";
+	const command = `cat > t.sh <<'EOF'\n${body.join("\n")}\nEOF\nbash t.sh`;
+	const viewed = [];
+	let n = 0;
+	const { call, prompts, ctx } = setup({ select: async () => ++n === 1 ? "View full command" : "No" });
+	ctx.ui.editor = async (_title, text) => { viewed.push(text); return "edited"; };
+	assert.equal((await call(command)).block, true);
+	const [title, options] = prompts[0];
+	assert.ok(options.includes("View full command"));
+	assert.ok(title.includes("sudo rm -rf /tmp/x"));
+	assert.ok(title.includes("echo step 118") && !title.includes("echo step 50\n") && !title.includes("echo step 117"));
+	assert.ok(title.split("\n").length < 30, "prompt stays short");
+	assert.deepEqual(viewed, [command], "full view shows the exact command");
+	assert.equal(prompts.length, 2, "returns to the dialog after viewing");
+});
+
+test("short commands are not condensed and have no full-view option", async () => {
+	const { call, prompts } = setup();
+	await call("git push --force");
+	assert.deepEqual(prompts[0][1], ["No", "Yes, run it", "Allow in this session"]);
+});
+
+test("preview highlights only the matched text and clips very long lines", () => {
+	const theme = { fg: (c, s) => `<${c}>${s}</${c}>`, bold: (s) => `*${s}*` };
+	const { text } = formatCommandPreview("ls && git reset --hard HEAD", ["git reset --hard"], theme);
+	assert.ok(text.includes("ls && *<error>git reset --hard</error>* HEAD"));
+	const rm = formatCommandPreview("echo farm; rm -rf x", ["rm deletion"], theme).text;
+	assert.ok(rm.includes("echo farm; *<error>rm</error>* -rf x"));
+	const long = formatCommandPreview(`${"a".repeat(500)} sudo ${"b".repeat(500)}`, ["sudo"]).text;
+	assert.ok(long.length < 300 && long.includes("sudo") && long.includes("chars"));
 });

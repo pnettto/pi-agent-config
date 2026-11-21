@@ -225,6 +225,10 @@ require **Yes, run it**, unless that danger category was explicitly granted for
 the session. Every dialog also offers **Allow in this session**. No, dismissal,
 UI failure, aborted approval, or no UI blocks unapproved execution.
 TUI and RPC clients can provide approval UI; print/JSON calls are blocked.
+The dialog highlights the matched text. Long commands (more than 15 lines or very
+long lines, e.g. heredoc test scripts) are condensed to the flagged lines plus
+context; **View full command** opens the exact command read-only and returns to
+the dialog.
 
 **Allow in this session** grants exactly the categories listed in that dialog
 (for example `git reset --hard` and `git clean -f`); later commands matching
