@@ -6,6 +6,8 @@
  * the next keypress in this terminal.
  * Tab topic: on each typed prompt, a background model call (never awaited, so it
  * doesn't block the main turn) summarizes the task into a 2–4 word tab title.
+ * Both side calls use the cheapest available priced model (thinking off), falling
+ * back to the current model.
  * Activity line: a second background call writes a dimmed "Currently working on: …"
  * line shown right above the input editor.
  */
@@ -53,7 +55,7 @@ export default function (pi: ExtensionAPI) {
 	const aborts = new Map<string, AbortController>();
 	let unsubInput: (() => void) | undefined;
 	const baseTitle = () => {
-		if (topic) return topic;
+		if (topic) return `${Array.from(basename(cwd)).slice(0, 10).join("")} · ${topic}`;
 		const name = pi.getSessionName();
 		return `π - ${name ? `${name} - ` : ""}${basename(cwd)}`;
 	};
@@ -69,6 +71,17 @@ export default function (pi: ExtensionAPI) {
 			invalidate() {},
 		}));
 	};
+	// Cheapest available model with a known (non-zero) price, scored for a ~600-in/30-out
+	// request; non-reasoning models win ties. Falls back to the session model.
+	const summaryModel = (ctx: any) => {
+		let best: any, bestScore = Infinity;
+		for (const m of ctx.modelRegistry.getAvailable?.() ?? []) {
+			const score = (m.cost?.input ?? 0) * 600 + (m.cost?.output ?? 0) * 30;
+			if (!(score > 0)) continue;
+			if (score < bestScore || (score === bestScore && best?.reasoning && !m.reasoning)) { best = m; bestScore = score; }
+		}
+		return best ?? ctx.model;
+	};
 	// Fire-and-forget side call: never awaited, so the main turn is not blocked.
 	// A newer prompt aborts the previous in-flight call of the same kind.
 	const summarize = (kind: string, systemPrompt: string, current: string | undefined, text: string, ctx: any, apply: (clean: string) => void) => {
@@ -77,10 +90,14 @@ export default function (pi: ExtensionAPI) {
 		aborts.set(kind, controller);
 		const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
 		const content = `Current: ${current ?? "(none)"}\nNew user message:\n${text.slice(0, 2000)}`;
-		ctx.modelRegistry.complete(ctx.model, {
+		const model = summaryModel(ctx);
+		if (!model) return;
+		// streamSimple without `reasoning` keeps thinking off.
+		Promise.resolve().then(() => ctx.modelRegistry.streamSimple(model, {
 			systemPrompt,
 			messages: [{ role: "user", timestamp: Date.now(), content: [{ type: "text", text: content }] }],
-		}, { signal, maxTokens: 1024 }).then((res: any) => {
+		}, { signal, maxTokens: 256 }).result()).then((res: any) => {
+			if (res.stopReason === "error") throw new Error(`${model.provider}/${model.id}: ${res.errorMessage ?? "error"}`);
 			if (controller.signal.aborted || aborts.get(kind) !== controller) return;
 			const raw = (res.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join(" ");
 			const clean = raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/["`*_#]/g, "").replace(/\s+/g, " ").trim().replace(/^currently working on:\s*/i, "").replace(/\.+$/, "");
@@ -90,7 +107,7 @@ export default function (pi: ExtensionAPI) {
 		});
 	};
 	const onPrompt = (text: string, ctx: any) => {
-		if (!ui || !ctx.model) return;
+		if (!ui) return;
 		if (options.tabTopic !== false) summarize("topic", TOPIC_PROMPT, topic, text, ctx, (clean) => {
 			topic = clip(clean.replace(/['.]/g, ""), TOPIC_MAX);
 			render();

@@ -84,7 +84,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, restored on shutdown/reload; `/reload` to activate. |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
-| `notify.ts` | Chime + random tab-title emoji when pi is done or needs permission; background-summarized task topic as the tab title and a dimmed "Currently working on" line above the input |
+| `notify.ts` | Chime + random tab-title emoji when pi is done or needs permission; background-summarized (cheapest available model) task topic as the tab title and a dimmed "Currently working on" line above the input |
 | `clear-on-quit.ts` | Clears the terminal on exit |
 
 ### Integrations & sandboxing
