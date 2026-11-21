@@ -22,7 +22,9 @@ export function createRemovalApprover(getContext: () => ExtensionContext | undef
 		const decision = queue.then(async () => {
 			const ctx = getContext();
 			if (!ctx || ctx !== requestedContext || ctx.signal?.aborted || removalSession(ctx) !== state) throw denied();
-			if (yoloAllows(ctx, "deletions")) return;
+			// Gondolin sessions intentionally run removals without prompting. Keep
+			// the approver available for explicitly gated/non-sandbox contexts.
+			if (state.sandboxed || yoloAllows(ctx, "deletions")) return;
 			if (!ctx.hasUI) throw denied();
 			if (state.allowed) return;
 			const source = path.posix.join(request.mount, request.source);

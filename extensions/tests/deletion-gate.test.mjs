@@ -61,6 +61,25 @@ test("explicit startup deletion allowance is session-scoped and skips VFS prompt
 	assert.equal(state.prompts.length, 0);
 });
 
+test("Gondolin removes and renames across mounts without UI or approval", async () => {
+	const state = setup(() => assert.fail("Gondolin must not prompt"), false);
+	resetRemovalSession(state.context(), true);
+	resetRemovalSession(state.context()); // another extension's session_start
+	await state.backend.writeFile("/file", "content");
+	await state.provider.rename("/file", "/renamed");
+	await state.provider.unlink("/renamed");
+	await state.backend.mkdir("/empty");
+	await state.provider.rmdir("/empty");
+	const cacheBackend = new MemoryProvider();
+	const cache = new RemovalApprovalProvider(cacheBackend, "/cache/npm", state.approve);
+	await cacheBackend.writeFile("/file", "cached");
+	await cache.unlink("/file");
+	assert.equal(state.prompts.length, 0);
+	resetRemovalSession(state.context(), false);
+	await state.backend.writeFile("/file", "retained");
+	await assert.rejects(state.provider.unlink("/file"), { code: "EACCES" });
+});
+
 test("sync host entry points fail closed without starting an approval dialog", async () => {
 	const { backend, provider, prompts } = setup(async () => "Yes, this operation");
 	await backend.writeFile("/file", "retained");

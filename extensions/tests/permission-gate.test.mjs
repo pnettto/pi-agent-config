@@ -8,6 +8,7 @@ import permissionGate from "../permission-gate.ts";
 import commitGate from "../commit-gate.ts";
 import timeLimit from "../session-time-limit.ts";
 import { parseYoloAllow, setYoloAllowances } from "../shared/yolo-allow.ts";
+import { resetRemovalSession } from "../shared/removal-session.ts";
 
 let sessionNumber = 0;
 function setup({ hasUI = true, select = async () => "No", signal } = {}) {
@@ -175,6 +176,21 @@ test("time-limit startup allowance turns off the timer without persisting it", a
 	await handlers.get("before_agent_start")(event, ctx);
 	assert.match(event.systemPromptOptions.sections.time_budget, /Per-prompt time budget: 5 min/);
 	assert.deepEqual(saved, [{ unlimitedForSession: false, limitMs: 300000 }]);
+});
+
+test("Gondolin skips rm prompts but retains other dangerous-command checks", async () => {
+	const state = setup({ hasUI: false });
+	resetRemovalSession(state.ctx, true);
+	// Later lifecycle handlers must not accidentally re-enable VM prompts.
+	await state.handlers.get("session_start")({}, state.ctx);
+	for (const command of deletions) assert.equal(await state.call(command), undefined, command);
+	assert.equal((await state.call("sudo rm file")).block, true);
+	assert.equal((await state.call("rm file; git push --force")).block, true);
+	assert.equal(state.prompts.length, 0);
+	// Gondolin shutdown clears backend identity; host sessions stay gated.
+	resetRemovalSession(state.ctx, false);
+	await state.handlers.get("session_shutdown")({}, state.ctx);
+	assert.equal((await state.call("rm file")).block, true);
 });
 
 test("non-bash tools are unchanged", async () => {

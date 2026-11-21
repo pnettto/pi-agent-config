@@ -10,6 +10,11 @@ archived and points here.
 - `extensions/shared/panel.ts`: shared full-screen panel UI with centered content; `shared/PANELS.md` documents
   its design contract. These helpers use the existing shared resource, not separate
   auto-loaded extension entrypoints.
+- `extensions/sandbox/`: macOS host sandbox for `pi --no-vm` (design and status in
+  `SANDBOX-PLAN.md`). Approvals marked "always" are saved per project in the
+  local-only `sandbox.json`, never in a project or this repo.
+- `scripts/sandbox-spike.sh`: macOS check of `sandbox-exec` behavior on disposable
+  `/tmp` fixtures, plus optional timing of a real workflow. Not deployed.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
 - `defaults/keybindings.json`: shared shortcuts; deployed as `keybindings.json`.
@@ -104,5 +109,5 @@ there is no separate extension or resource to enable. Test with
 These stay on each computer, are ignored by Git, and must never be added to
 `public-files.json`: `auth.json`, `settings.json`, `models.json` (live copy),
 `mcp.json` (personal MCP servers, e.g. AbletonMCP), `sessions/`, `reports/`,
-`hawk-reports/`, `side-panels.json`, `models-store.json`, `bin/`, `install/`,
-`setup-backups/`, and `sounds/` files other than `Kalimba.mp3`.
+`hawk-reports/`, `side-panels.json`, `models-store.json`, `sandbox.json` (host
+sandbox approvals), `bin/`, `install/`, `setup-backups/`, and `sounds/` files other than `Kalimba.mp3`.

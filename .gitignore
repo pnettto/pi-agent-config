@@ -98,3 +98,12 @@
 !/defaults/models.json
 !/AGENTS.md
 !/SETUP.md
+!/SANDBOX-PLAN.md
+!/scripts/sandbox-spike.sh
+!/extensions/sandbox/
+!/extensions/sandbox/policy.ts
+!/extensions/sandbox/profile.ts
+!/extensions/sandbox/index.ts
+!/extensions/sandbox/violations.ts
+!/extensions/sandbox/mask.ts
+!/extensions/tests/sandbox.test.mjs

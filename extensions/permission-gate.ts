@@ -1,6 +1,7 @@
 /**
  * Permission Gate — asks before running destructive / hard-to-reverse bash commands.
- * Applies on the host AND in Gondolin (whose workspace mount writes through).
+ * Dangerous-command checks always apply; rm prompts are skipped in sandboxed sessions
+ * (Gondolin VM or the macOS host sandbox), where removals are already contained.
  * Blocks when there is no approval UI (print/JSON mode); RPC can approve via UI.
  */
 
@@ -44,7 +45,7 @@ export default function (pi: ExtensionAPI) {
 		const command = String(event.input.command ?? "");
 		const hits = yoloAllows(ctx, "dangerous-shell") ? [] : dangerousPatterns.filter((p) => p.re.test(command)).map((p) => p.why);
 		const state = removalSession(ctx);
-		const needsRemovalApproval = !yoloAllows(ctx, "deletions") && containsRm(command) && !state.allowed;
+		const needsRemovalApproval = !state.sandboxed && !yoloAllows(ctx, "deletions") && containsRm(command) && !state.allowed;
 		if (needsRemovalApproval) hits.unshift("rm deletion");
 		if (hits.length === 0) return undefined;
 

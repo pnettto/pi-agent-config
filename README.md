@@ -95,6 +95,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors; `/hawk api` and the tool's `action: "api"` cover the full Hawk API (reads without prompts, writes/destructive calls confirmed) |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; `build-image.sh` builds the guest image (Alpine packages plus Playwright and a pinned Gitleaks); `--yolo-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
+| `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. `/sandbox` shows approvals. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
 
 ### Guarded Pi startup
 
@@ -201,6 +202,13 @@ not the literal backslash digits). This lets Pi distinguish modified arrows;
 no terminal preferences are changed automatically by this extension.
 
 ## Shell deletion approval
+
+**Sandboxed sessions skip these prompts.** Once the Gondolin VM is running, or the
+macOS host sandbox (`pi --no-vm`, see `SANDBOX-PLAN.md`) is active, removals and
+renames do not ask. The VM or the kernel sandbox already contains them. Other
+dangerous-command checks (sudo, force push, …) still apply. The prompts described
+below apply to unsandboxed host sessions (`--no-vm --no-sandbox`) and to any session
+where the sandbox failed to start.
 
 `permission-gate.ts` intercepts the agent's `bash` tool before execution. It does
 not treat a user request such as “remove that file” as approval. Matched calls

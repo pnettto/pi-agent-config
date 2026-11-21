@@ -756,6 +756,9 @@ export default function (pi: ExtensionAPI) {
 		if (event.reason === "startup") await configureYolo(pi, ctx);
 		uiCtx = ctx;
 		await ensureVm(ctx);
+		// The VM is the boundary: removals skip approval once it is running.
+		// Unsandboxed host sessions (--no-vm --no-sandbox) keep the prompts.
+		resetRemovalSession(ctx, true);
 	});
 
 	pi.registerCommand("creds", {
@@ -771,7 +774,7 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.on("session_shutdown", async (_event, ctx) => {
-		resetRemovalSession(ctx);
+		resetRemovalSession(ctx, false);
 		setYoloAllowances(ctx, []);
 		uiCtx = undefined;
 		const activeVm = vm;

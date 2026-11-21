@@ -18,6 +18,7 @@
     "extensions/prose-width.ts",
     "extensions/questionnaire.ts",
     "extensions/report",
+    "extensions/sandbox",
     "extensions/shared",
     "extensions/session-time-limit.ts",
     "extensions/start-guard.ts",
