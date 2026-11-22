@@ -6,8 +6,8 @@
 │ / Search                                                 │
 │ Models · selected                                        │
 │ In Focus ─────────────────────────────────────────────── │
-│   gpt-6.2-sol · openai                                   │
-│ › ● claude-opus-5-5 · anthropic                          │
+│   ★ gpt-6.2-sol · openai                                 │
+│ › ● ★ claude-opus-5-5 · anthropic                        │
 │                                                          │
 │                                                          │
 │                                                          │
@@ -35,22 +35,22 @@
 ╭──┤ Models ├──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                             / Search │
 │                               │ Details                                                                              │
-│ In Focus ──────────────────── │    CLAUDE-OPUS-5-5                                                                   │
-│   gpt-6.2-sol · openai        │    anthropic/claude-opus-5-5                                                         │
-│ › ● claude-opus-5-5 · anth... │    In Focus · f to unpin                                                             │
-│                               │    Active · thinking: low                                                            │
-│                               │    Architecture, tricky refactors and second opinions                                │
-│                               │                                                                                      │
-│                               │    Context window: 200,000 tokens                                                    │
-│                               │    Max output: 32,000 tokens                                                         │
-│                               │    Inputs: text                                                                      │
-│                               │    Reasoning: supported                                                              │
-│                               │                                                                                      │
-│                               │    Listed cost (USD per million tokens)                                              │
-│                               │    Input: $3 · Output: $15                                                           │
+│ In Focus ──────────────────── │    ╭─┤ ★ CLAUDE-OPUS-5-5 ├────────────────────────────────────────╮                  │
+│   ★ gpt-6.2-sol · openai      │    │ anthropic/claude-opus-5-5                                    │▒                 │
+│ › ● ★ claude-opus-5-5 · an... │    │ In Focus · f to unpin                                        │▒                 │
+│                               │    │ Active · thinking: low                                       │▒                 │
+│                               │    │ Architecture, tricky refactors and second opinions           │▒                 │
+│                               │    │                                                              │▒                 │
+│                               │    │ Context window: 200,000 tokens  ████████████████████████     │▒                 │
+│                               │    │ Max output: 32,000 tokens       ████████████████████████     │▒                 │
+│                               │    │                                                              │▒                 │
+│                               │    │ Listed cost (USD per million tokens)                         │▒                 │
+│                               │    │ Input: $3                       ████████████████████████     │▒                 │
+│                               │    │ Output: $15                     ████████████████████████     │▒                 │
+│                               │    ╰──────────────────────────────────────────────────────────────╯▒                 │
+│                               │     ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒                 │
+│                               │    Inputs: text · Reasoning: supported                                               │
 │                               │    Cache read: $0 · Cache write: $0                                                  │
-│                               │                                                                                      │
-│                               │                                                                                      │
 │                               │                                                                                      │
 │                               │                                                                                      │
 │                               │                                                                                      │
@@ -66,22 +66,22 @@
 ╭──┤ Models ├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                                                                                         / Search │
 │                               │ Details                                                                                                                                          │
-│ In Focus ──────────────────── │    CLAUDE-OPUS-5-5                                                                                                                               │
-│   gpt-6.2-sol · openai        │    anthropic/claude-opus-5-5                                                                                                                     │
-│ › ● claude-opus-5-5 · anth... │    In Focus · f to unpin                                                                                                                         │
-│                               │    Active · thinking: low                                                                                                                        │
-│                               │    Architecture, tricky refactors and second opinions                                                                                            │
-│                               │                                                                                                                                                  │
-│                               │    Context window: 200,000 tokens                                                                                                                │
-│                               │    Max output: 32,000 tokens                                                                                                                     │
-│                               │    Inputs: text                                                                                                                                  │
-│                               │    Reasoning: supported                                                                                                                          │
-│                               │                                                                                                                                                  │
-│                               │    Listed cost (USD per million tokens)                                                                                                          │
-│                               │    Input: $3 · Output: $15                                                                                                                       │
+│ In Focus ──────────────────── │    ╭─┤ ★ CLAUDE-OPUS-5-5 ├────────────────────────────────────────╮                                                                              │
+│   ★ gpt-6.2-sol · openai      │    │ anthropic/claude-opus-5-5                                    │▒                                                                             │
+│ › ● ★ claude-opus-5-5 · an... │    │ In Focus · f to unpin                                        │▒                                                                             │
+│                               │    │ Active · thinking: low                                       │▒                                                                             │
+│                               │    │ Architecture, tricky refactors and second opinions           │▒                                                                             │
+│                               │    │                                                              │▒                                                                             │
+│                               │    │ Context window: 200,000 tokens  ████████████████████████     │▒                                                                             │
+│                               │    │ Max output: 32,000 tokens       ████████████████████████     │▒                                                                             │
+│                               │    │                                                              │▒                                                                             │
+│                               │    │ Listed cost (USD per million tokens)                         │▒                                                                             │
+│                               │    │ Input: $3                       ████████████████████████     │▒                                                                             │
+│                               │    │ Output: $15                     ████████████████████████     │▒                                                                             │
+│                               │    ╰──────────────────────────────────────────────────────────────╯▒                                                                             │
+│                               │     ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒                                                                             │
+│                               │    Inputs: text · Reasoning: supported                                                                                                           │
 │                               │    Cache read: $0 · Cache write: $0                                                                                                              │
-│                               │                                                                                                                                                  │
-│                               │                                                                                                                                                  │
 │                               │                                                                                                                                                  │
 │                               │                                                                                                                                                  │
 │                               │                                                                                                                                                  │

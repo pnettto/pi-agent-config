@@ -57,6 +57,7 @@
 !/extensions/hawk-report/posting.mjs
 !/extensions/hawk-report/posting.test.mjs
 !/extensions/models.ts
+!/extensions/moods.ts
 !/extensions/notify.ts
 !/extensions/permission-gate.ts
 !/extensions/perms.ts
@@ -92,10 +93,12 @@
 !/extensions/tests/visual-lane-a.test.mjs
 !/extensions/tests/visual-lane-c.test.mjs
 !/extensions/tests/visual-lane-c-fixtures.mjs
+!/extensions/tests/visual-lane-d.test.mjs
 !/extensions/tests/__snapshots__/
 !/extensions/tests/__snapshots__/browser.txt
 !/extensions/tests/__snapshots__/btw.txt
 !/extensions/tests/__snapshots__/models.txt
+!/extensions/tests/__snapshots__/moods.txt
 !/extensions/tests/__snapshots__/page.txt
 !/extensions/tests/__snapshots__/perms.txt
 !/extensions/tests/__snapshots__/questionnaire.txt
@@ -118,8 +121,12 @@
 !/scripts/visual-preview.mjs
 !/setup.sh
 !/scripts/test_public.py
+!/themes/aurora.json
+!/themes/ember.json
+!/themes/paper.json
 !/themes/pnetto-dark.json
 !/themes/pnetto-light.json
+!/themes/tide.json
 !/sounds/Kalimba.mp3
 !/defaults/models.json
 !/AGENTS.md

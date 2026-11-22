@@ -1,0 +1,162 @@
+=== moods (auto) @ 60 ===
+╭──────────────────────────────────────────────────────────╮
+│ Moods                                                    │
+│ › ● Auto                                           ████  │
+│     Aurora                                         ████  │
+│     Ember                                          ████  │
+│     Tide                                           ████  │
+│     Paper                                          ████  │
+│                                                          │
+│ Auto · Follows the time of day                           │
+│ ████████████████████████████████████████████████         │
+│ ● accent  ● success  ● warning  ● error  ● muted         │
+│                                                          │
+│ Schedule                                                 │
+│ ● 06:00–16:00  Tide                                      │
+│   16:00–21:00  Ember                                     │
+│   21:00–06:00  Aurora                                    │
+│   Paper stays manual: the clock cannot change your te... │
+│   Picking another theme in /settings pauses Auto.        │
+│                                                          │
+│  › make the panels feel like a retro terminal            │
+│                                                          │
+│ ## Plan                                                  │
+│ • Stepped gradient frames from ornament.ts               │
+│ 5 moods · Auto now: Tide until 16:00                     │
+│ ↑↓ preview · Enter apply · Esc cancel                    │
+╰──────────────────────────────────────────────────────────╯
+=== moods (auto) @ 120 ===
+╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ › ● Auto           ████  │ Auto · Follows the time of day                                                            │
+│     Aurora         ████  │ ████████████████████████████████████████████████                                          │
+│     Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                          │
+│     Tide           ████  │                                                                                           │
+│     Paper          ████  │ Schedule                                                                                  │
+│                          │ ● 06:00–16:00  Tide                                                                       │
+│                          │   16:00–21:00  Ember                                                                      │
+│                          │   21:00–06:00  Aurora                                                                     │
+│                          │   Paper stays manual: the clock cannot change your terminal background.                   │
+│                          │   Picking another theme in /settings pauses Auto.                                         │
+│                          │                                                                                           │
+│                          │  › make the panels feel like a retro terminal                                             │
+│                          │                                                                                           │
+│                          │ ## Plan                                                                                   │
+│                          │ • Stepped gradient frames from ornament.ts                                                │
+│                          │ • See the design notes (VISUAL-PLAN.md)                                                   │
+│                          │ │ One look, full strength.                                                                │
+│                          │                                                                                           │
+│                          │ const glow = bands(Accent, 'success', 6) // retro                                         │
+│                          │ + border: stepped gradient                                                                │
+│                          │ - border: flat accent                                                                     │
+│                          │   title tab stays                                                                         │
+│ 5 moods · Auto now: Tide until 16:00                                                                                 │
+│ ↑↓ preview · Enter apply · Esc cancel                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== moods (auto) @ 180 ===
+╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ › ● Auto           ████  │ Auto · Follows the time of day                                                                                                                        │
+│     Aurora         ████  │ ████████████████████████████████████████████████                                                                                                      │
+│     Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                                                                                      │
+│     Tide           ████  │                                                                                                                                                       │
+│     Paper          ████  │ Schedule                                                                                                                                              │
+│                          │ ● 06:00–16:00  Tide                                                                                                                                   │
+│                          │   16:00–21:00  Ember                                                                                                                                  │
+│                          │   21:00–06:00  Aurora                                                                                                                                 │
+│                          │   Paper stays manual: the clock cannot change your terminal background.                                                                               │
+│                          │   Picking another theme in /settings pauses Auto.                                                                                                     │
+│                          │                                                                                                                                                       │
+│                          │  › make the panels feel like a retro terminal                                                                                                         │
+│                          │                                                                                                                                                       │
+│                          │ ## Plan                                                                                                                                               │
+│                          │ • Stepped gradient frames from ornament.ts                                                                                                            │
+│                          │ • See the design notes (VISUAL-PLAN.md)                                                                                                               │
+│                          │ │ One look, full strength.                                                                                                                            │
+│                          │                                                                                                                                                       │
+│                          │ const glow = bands(Accent, 'success', 6) // retro                                                                                                     │
+│                          │ + border: stepped gradient                                                                                                                            │
+│                          │ - border: flat accent                                                                                                                                 │
+│                          │   title tab stays                                                                                                                                     │
+│ 5 moods · Auto now: Tide until 16:00                                                                                                                                             │
+│ ↑↓ preview · Enter apply · Esc cancel                                                                                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== moods (ember) @ 60 ===
+╭──────────────────────────────────────────────────────────╮
+│ Moods                                                    │
+│   ● Auto                                           ████  │
+│     Aurora                                         ████  │
+│ ›   Ember                                          ████  │
+│     Tide                                           ████  │
+│     Paper                                          ████  │
+│                                                          │
+│ Ember · Sunset coals: orange into gold                   │
+│ ████████████████████████████████████████████████         │
+│ ● accent  ● success  ● warning  ● error  ● muted         │
+│                                                          │
+│  › make the panels feel like a retro terminal            │
+│                                                          │
+│ ## Plan                                                  │
+│ • Stepped gradient frames from ornament.ts               │
+│ • See the design notes (VISUAL-PLAN.md)                  │
+│ │ One look, full strength.                               │
+│                                                          │
+│ const glow = bands(Accent, 'success', 6) // retro        │
+│ + border: stepped gradient                               │
+│ - border: flat accent                                    │
+│   title tab stays                                        │
+│ 5 moods · Auto now: Tide until 16:00                     │
+│ ↑↓ preview · Enter apply · Esc cancel                    │
+╰──────────────────────────────────────────────────────────╯
+=== moods (ember) @ 120 ===
+╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   ● Auto           ████  │ Ember · Sunset coals: orange into gold                                                    │
+│     Aurora         ████  │ ████████████████████████████████████████████████                                          │
+│ ›   Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                          │
+│     Tide           ████  │                                                                                           │
+│     Paper          ████  │  › make the panels feel like a retro terminal                                             │
+│                          │                                                                                           │
+│                          │ ## Plan                                                                                   │
+│                          │ • Stepped gradient frames from ornament.ts                                                │
+│                          │ • See the design notes (VISUAL-PLAN.md)                                                   │
+│                          │ │ One look, full strength.                                                                │
+│                          │                                                                                           │
+│                          │ const glow = bands(Accent, 'success', 6) // retro                                         │
+│                          │ + border: stepped gradient                                                                │
+│                          │ - border: flat accent                                                                     │
+│                          │   title tab stays                                                                         │
+│                          │                                                                                           │
+│                          │  ✓ read README.md · 42 lines                                                              │
+│                          │  ✗ bash exit 1                                                                            │
+│                          │                                                                                           │
+│                          │ thinking ██████████████                                                                   │
+│                          │ thinking: weighing amber against green phosphor…                                          │
+│                                                                                                                      │
+│ 5 moods · Auto now: Tide until 16:00                                                                                 │
+│ ↑↓ preview · Enter apply · Esc cancel                                                                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== moods (ember) @ 180 ===
+╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│   ● Auto           ████  │ Ember · Sunset coals: orange into gold                                                                                                                │
+│     Aurora         ████  │ ████████████████████████████████████████████████                                                                                                      │
+│ ›   Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                                                                                      │
+│     Tide           ████  │                                                                                                                                                       │
+│     Paper          ████  │  › make the panels feel like a retro terminal                                                                                                         │
+│                          │                                                                                                                                                       │
+│                          │ ## Plan                                                                                                                                               │
+│                          │ • Stepped gradient frames from ornament.ts                                                                                                            │
+│                          │ • See the design notes (VISUAL-PLAN.md)                                                                                                               │
+│                          │ │ One look, full strength.                                                                                                                            │
+│                          │                                                                                                                                                       │
+│                          │ const glow = bands(Accent, 'success', 6) // retro                                                                                                     │
+│                          │ + border: stepped gradient                                                                                                                            │
+│                          │ - border: flat accent                                                                                                                                 │
+│                          │   title tab stays                                                                                                                                     │
+│                          │                                                                                                                                                       │
+│                          │  ✓ read README.md · 42 lines                                                                                                                          │
+│                          │  ✗ bash exit 1                                                                                                                                        │
+│                          │                                                                                                                                                       │
+│                          │ thinking ██████████████                                                                                                                               │
+│                          │ thinking: weighing amber against green phosphor…                                                                                                      │
+│                                                                                                                                                                                  │
+│ 5 moods · Auto now: Tide until 16:00                                                                                                                                             │
+│ ↑↓ preview · Enter apply · Esc cancel                                                                                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

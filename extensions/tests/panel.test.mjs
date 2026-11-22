@@ -144,7 +144,7 @@ test('/m groups all available models and pins or unpins in place without changin
  const sections = () => text(h).split('\n')
   .map(line => line.split('│')[1]?.trim() ?? '')
   .filter(line => /──|claude-opus|gpt-6\.2|gpt-4 |deepseek-v4/.test(line))
-  .map(line => line.replace(/ [─]+$/, '').replace(/^[›● ]+/, '').split(' · ')[0]);
+  .map(line => line.replace(/ [─]+$/, '').replace(/^[›●★ ]+/, '').split(' · ')[0]);
  let result = h.open();
  assert.deepEqual(sections(), [
   'In Focus', 'claude-opus-5-5', 'gpt-6.2-sol', 'deepseek-v4-pro',
