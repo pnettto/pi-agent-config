@@ -1,0 +1,30 @@
+=== which-key @ 60 ===
+╭─────────────────────────────────────────────────────────╮
+│ which-key ⌃+                                            │
+│  e  File explorer   u  Pulse           o  Tools         │
+│  g  Git changes     t  Tool calls      c  Settings      │
+│  m  Models          b  Side question   p  Permissions   │
+│  k  Context map     x  Extensions      f  Toggle footer │
+│                                                         │
+│ press a key · Esc cancel                                │
+╰─────────────────────────────────────────────────────────╯
+=== which-key @ 120 ===
+╭─────────────────────────────────────────────────────────╮
+│ which-key ⌃+                                            │
+│  e  File explorer   u  Pulse           o  Tools         │
+│  g  Git changes     t  Tool calls      c  Settings      │
+│  m  Models          b  Side question   p  Permissions   │
+│  k  Context map     x  Extensions      f  Toggle footer │
+│                                                         │
+│ press a key · Esc cancel                                │
+╰─────────────────────────────────────────────────────────╯
+=== which-key @ 180 ===
+╭─────────────────────────────────────────────────────────╮
+│ which-key ⌃+                                            │
+│  e  File explorer   u  Pulse           o  Tools         │
+│  g  Git changes     t  Tool calls      c  Settings      │
+│  m  Models          b  Side question   p  Permissions   │
+│  k  Context map     x  Extensions      f  Toggle footer │
+│                                                         │
+│ press a key · Esc cancel                                │
+╰─────────────────────────────────────────────────────────╯

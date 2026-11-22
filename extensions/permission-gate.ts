@@ -5,7 +5,8 @@
  * Blocks when there is no approval UI (print/JSON mode); RPC can approve via UI.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { GateSpec } from "./shared/gate-card.ts";
 import { removalSession, resetRemovalSession } from "./shared/removal-session.ts";
 import { clearPerms, grantPerm, notePermPrompt, permAllows, PERMS_HINT, registerPermItems } from "./shared/perms.ts";
 
@@ -186,12 +187,23 @@ export default function (pi: ExtensionAPI) {
 			const preview = formatCommandPreview(command, hits, theme);
 			const options = ["No", "Yes, run it", "Allow in this session"];
 			if (preview.condensed && ctx.ui.editor) options.push(VIEW_FULL);
-			const title = `⚠️  Dangerous command (${hits.join(", ")}):\n\n${preview.text}\n\nAllow?\nSession approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.\n${PERMS_HINT}`;
-			choice = await ctx.ui.select(title, options);
+			const scope = `Session approval covers ${hits.join(", ")} for the rest of this session${needsRemovalApproval ? ", including removals on all host-backed mounts" : ""}.`;
+			const title = `⚠️  Dangerous command (${hits.join(", ")}):\n\n${preview.text}\n\nAllow?\n${scope}\n${PERMS_HINT}`;
+			// TUI: hazard-tape card (same choices); elsewhere the plain select with `title`.
+			const ask = () => askCard(ctx, (cardTheme) => ({
+				tone: "danger",
+				title: hits.length === 1 && needsRemovalApproval ? "Deletion" : "Dangerous command",
+				subtitle: hits.join(", "),
+				body: formatCommandPreview(command, hits, cardTheme as unknown as Theme).text.split("\n"),
+				question: "Allow?",
+				options,
+				notes: [scope, PERMS_HINT],
+			}), title, options);
+			choice = await ask();
 			while (choice === VIEW_FULL && !ctx.signal?.aborted) {
 				// Read-only view: edits are discarded; the original command is what runs.
 				await ctx.ui.editor("Full command (read-only — edits are ignored; close to return)", command);
-				choice = await ctx.ui.select(title, options);
+				choice = await ask();
 			}
 		} catch {
 			return { block: true, reason: "Approval unavailable; command blocked" };
@@ -209,4 +221,11 @@ export default function (pi: ExtensionAPI) {
 		}
 		return undefined;
 	});
+}
+
+// The card module needs pi-tui, so load it only for TUI prompts; other modes use the plain select.
+async function askCard(ctx: ExtensionContext, spec: (theme: any) => GateSpec, title: string, options: string[]): Promise<string | undefined> {
+	if (ctx.mode !== "tui") return ctx.ui.select(title, options);
+	const { askGate } = await import("./shared/gate-card.ts");
+	return askGate(ctx, spec, title, options);
 }

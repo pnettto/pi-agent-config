@@ -4,6 +4,7 @@
     "extensions/clear-on-quit.ts",
     "extensions/commit-gate.ts",
     "extensions/conf.ts",
+    "extensions/ctx.ts",
     "extensions/deepseek-web.ts",
     "extensions/extensions-manager",
     "extensions/file-explorer.ts",
@@ -12,19 +13,24 @@
     "extensions/gondolin",
     "extensions/hawk-report",
     "extensions/models.ts",
+    "extensions/moods.ts",
     "extensions/notify.ts",
     "extensions/permission-gate.ts",
     "extensions/perms.ts",
-    "extensions/protected-paths.ts",
     "extensions/prose-width.ts",
+    "extensions/protected-paths.ts",
+    "extensions/pulse.ts",
     "extensions/questionnaire.ts",
     "extensions/report",
     "extensions/sandbox",
-    "extensions/shared",
     "extensions/session-time-limit.ts",
+    "extensions/shared",
+    "extensions/splash.ts",
     "extensions/start-guard.ts",
     "extensions/status-footer.ts",
+    "extensions/thinking-label.ts",
     "extensions/tool-calls.ts",
+    "extensions/which-key.ts",
     "extensions/yolo.ts"
   ],
   "launchers": [
@@ -37,8 +43,12 @@
     "defaults/keybindings.json"
   ],
   "themes": [
+    "themes/aurora.json",
+    "themes/ember.json",
+    "themes/paper.json",
     "themes/pnetto-dark.json",
-    "themes/pnetto-light.json"
+    "themes/pnetto-light.json",
+    "themes/tide.json"
   ],
   "sounds": [
     "sounds/Kalimba.mp3"

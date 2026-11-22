@@ -184,7 +184,9 @@ test('search sits top-right beside the title, with a separate row on narrow pane
  for (const command of ['extensions','tools']) {
   const h=harness(); await open(h,command);
   const wide=strip(h.component.render(104).join('\n')).split('\n');
-  assert.match(wide[3],command==='extensions' ? /Extensions\s+\/ Search\s*│$/ : /Tools\s+\/ Search\s*│$/);
+  // Wide layouts carry the title in the notched top-border tab; the search stays top-right below it.
+  assert.match(wide[2],command==='extensions' ? /┤ Extensions ├/ : /┤ Tools ├/);
+  assert.match(wide[3],/^│\s+\/ Search\s*│$/);
   assert.ok(wide[3].indexOf('/ Search')>70);
   const narrow=strip(h.component.render(40).join('\n')).split('\n');
   assert.ok(!narrow[3].includes('/ Search'));

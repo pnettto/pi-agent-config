@@ -1,0 +1,93 @@
+=== tool-calls @ 60 ===
+
+
+╭──────────────────────────────────────────────────────────╮
+│ Tool calls                                               │
+│ / Search                                                 │
+│ Calls · selected                                         │
+│ Calls ────────────────────────────────────────────────── │
+│ › ✗ read Read missing.txt                                │
+│   … bash Run: git status                                 │
+│   ✓ read Read README.md                                  │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│ 1 / 3 · 3 calls · 1 errors                               │
+│ ↑↓ select · → details · Tab focus · / search · e erro... │
+╰──────────────────────────────────────────────────────────╯
+
+
+=== tool-calls @ 120 ===
+
+
+╭──┤ Tool calls ├──────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                             / Search │
+│                               │ Details                                                                              │
+│ Calls ─────────────────────── │    read · turn 0 · error                                                             │
+│ › ✗ read Read missing.txt     │    c                                                                                 │
+│   … bash Run: git status      │                                                                                      │
+│   ✓ read Read README.md       │    Tool description (current)                                                        │
+│                               │    Read files.                                                                       │
+│                               │                                                                                      │
+│                               │    Call summary                                                                      │
+│                               │    Read missing.txt                                                                  │
+│                               │                                                                                      │
+│                               │    Arguments                                                                         │
+│                               │    {                                                                                 │
+│                               │      "path": "missing.txt"                                                           │
+│                               │    }                                                                                 │
+│                               │                                                                                      │
+│                               │    Result                                                                            │
+│                               │    ENOENT                                                                            │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│ 1 / 3 · 3 calls · 1 errors                                                                                           │
+│ ↑↓ select · → details · Tab focus · / search · e errors · t timeline · x export · Esc close                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+=== tool-calls @ 180 ===
+
+
+╭──┤ Tool calls ├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                         / Search │
+│                               │ Details                                                                                                                                          │
+│ Calls ─────────────────────── │    read · turn 0 · error                                                                                                                         │
+│ › ✗ read Read missing.txt     │    c                                                                                                                                             │
+│   … bash Run: git status      │                                                                                                                                                  │
+│   ✓ read Read README.md       │    Tool description (current)                                                                                                                    │
+│                               │    Read files.                                                                                                                                   │
+│                               │                                                                                                                                                  │
+│                               │    Call summary                                                                                                                                  │
+│                               │    Read missing.txt                                                                                                                              │
+│                               │                                                                                                                                                  │
+│                               │    Arguments                                                                                                                                     │
+│                               │    {                                                                                                                                             │
+│                               │      "path": "missing.txt"                                                                                                                       │
+│                               │    }                                                                                                                                             │
+│                               │                                                                                                                                                  │
+│                               │    Result                                                                                                                                        │
+│                               │    ENOENT                                                                                                                                        │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│ 1 / 3 · 3 calls · 1 errors                                                                                                                                                       │
+│ ↑↓ select · → details · Tab focus · / search · e errors · t timeline · x export · Esc close                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+

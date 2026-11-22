@@ -1,0 +1,81 @@
+=== page @ 60 ===
+╭──────────────────────────────────────────────────────────╮
+│ Page · mock                                              │
+│ Conversation line 1                                      │
+│ Conversation line 2                                      │
+│ Conversation line 3                                      │
+│ Conversation line 4                                      │
+│ Conversation line 5                                      │
+│ Conversation line 6                                      │
+│ Conversation line 7                                      │
+│ Conversation line 8                                      │
+│ Conversation line 9                                      │
+│ Conversation line 10                                     │
+│ Conversation line 11                                     │
+│ Conversation line 12                                     │
+│ Conversation line 13                                     │
+│ Conversation line 14                                     │
+│ Conversation line 15                                     │
+│ Conversation line 16                                     │
+│ Conversation line 17                                     │
+│ Conversation line 18                                     │
+│ Conversation line 19                                     │
+│ Conversation line 20                                     │
+│ Conversation line 21                                     │
+│ status · streaming                                       │
+│ Enter send · Esc close                                   │
+╰──────────────────────────────────────────────────────────╯
+=== page @ 120 ===
+╭──┤ Page · mock ├─────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Conversation line 1                                                                                                  │
+│ Conversation line 2                                                                                                  │
+│ Conversation line 3                                                                                                  │
+│ Conversation line 4                                                                                                  │
+│ Conversation line 5                                                                                                  │
+│ Conversation line 6                                                                                                  │
+│ Conversation line 7                                                                                                  │
+│ Conversation line 8                                                                                                  │
+│ Conversation line 9                                                                                                  │
+│ Conversation line 10                                                                                                 │
+│ Conversation line 11                                                                                                 │
+│ Conversation line 12                                                                                                 │
+│ Conversation line 13                                                                                                 │
+│ Conversation line 14                                                                                                 │
+│ Conversation line 15                                                                                                 │
+│ Conversation line 16                                                                                                 │
+│ Conversation line 17                                                                                                 │
+│ Conversation line 18                                                                                                 │
+│ Conversation line 19                                                                                                 │
+│ Conversation line 20                                                                                                 │
+│ Conversation line 21                                                                                                 │
+│ Conversation line 22                                                                                                 │
+│ status · streaming                                                                                                   │
+│ Enter send · Esc close                                                                                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== page @ 180 ===
+╭──┤ Page · mock ├─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Conversation line 1                                                                                                                                                              │
+│ Conversation line 2                                                                                                                                                              │
+│ Conversation line 3                                                                                                                                                              │
+│ Conversation line 4                                                                                                                                                              │
+│ Conversation line 5                                                                                                                                                              │
+│ Conversation line 6                                                                                                                                                              │
+│ Conversation line 7                                                                                                                                                              │
+│ Conversation line 8                                                                                                                                                              │
+│ Conversation line 9                                                                                                                                                              │
+│ Conversation line 10                                                                                                                                                             │
+│ Conversation line 11                                                                                                                                                             │
+│ Conversation line 12                                                                                                                                                             │
+│ Conversation line 13                                                                                                                                                             │
+│ Conversation line 14                                                                                                                                                             │
+│ Conversation line 15                                                                                                                                                             │
+│ Conversation line 16                                                                                                                                                             │
+│ Conversation line 17                                                                                                                                                             │
+│ Conversation line 18                                                                                                                                                             │
+│ Conversation line 19                                                                                                                                                             │
+│ Conversation line 20                                                                                                                                                             │
+│ Conversation line 21                                                                                                                                                             │
+│ Conversation line 22                                                                                                                                                             │
+│ status · streaming                                                                                                                                                               │
+│ Enter send · Esc close                                                                                                                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
