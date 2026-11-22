@@ -88,6 +88,7 @@
 !/extensions/tests/inline-panel.mjs
 !/extensions/tests/visual-fixtures.mjs
 !/extensions/tests/visual.test.mjs
+!/extensions/tests/visual-lane-a.test.mjs
 !/extensions/tests/__snapshots__/
 !/extensions/tests/__snapshots__/browser.txt
 !/extensions/tests/__snapshots__/btw.txt
@@ -96,6 +97,8 @@
 !/extensions/tests/__snapshots__/perms.txt
 !/extensions/tests/__snapshots__/questionnaire.txt
 !/extensions/tests/__snapshots__/tool-calls.txt
+!/extensions/tests/__snapshots__/tool-calls-timeline.txt
+!/extensions/tests/__snapshots__/git-changes-minimap.txt
 !/extensions/yolo.ts
 !/prompts/report.md
 !/public-files.json

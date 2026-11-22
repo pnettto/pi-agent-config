@@ -155,13 +155,41 @@ Then open one Ghostty tab per lane: `cd .lanes/lane-a && pi`, and say `do lane A
 preview checked, work committed on the lane branch (if rule 8 allows), Handoff written.
 
 ### Lane A: Git & timeline
-**Status:** todo · **Owns:** `extensions/git-changes.ts`, `extensions/tool-calls.ts`, their tests
-- [ ] **#6** diff minimap on the right edge: hunk ticks + viewport marker, also
+**Status:** done · **Owns:** `extensions/git-changes.ts`, `extensions/tool-calls.ts`, their tests
+- [x] **#6** diff minimap on the right edge: hunk ticks + viewport marker, also
   works as a scrollbar. Minimap only (no diffstat bars). Cached per diff.
-- [ ] **#17** session timeline swimlanes (you / model / tools) in `/tool-calls`,
+- [x] **#17** session timeline swimlanes (you / model / tools) in `/tool-calls`,
   scrub with ←→, detail follows the cursor. The existing list view stays.
 
-**Handoff:** —
+**Handoff:**
+- **#6 minimap** (`git-changes.ts`): one column (plus gap) inside the preview frame's right edge, shown
+  for real diffs when the preview is ≥ 24 inner columns. Marks: `─` hunk (accent), `▐` added (success),
+  deleted (error), mixed (warning); `│` track. Viewport thumb = thicker glyphs (`┃ ━ █`) on a stepped
+  `selectedBg` xterm-256 background. Marks are cached per displayed diff rows + height; only the thumb is
+  recomputed per frame. Left press/click on the column (±1 col) jumps there and captures the drag; release
+  ends it; keyboard focus is unchanged. Pure helpers `minimapMarks`, `minimapThumb`, `minimapJump`.
+  Also adopted the notched tab for the preview pane (wide only): heading `PREVIEW/DIFF · file` moved
+  into the tab, the freed row shows `N hunks · +a −d` (text only, no bars). The 40-col list pane is
+  narrow, so it keeps its title row.
+- **#17 timeline** (`tool-calls.ts`): `t` in the list (not while searching) swaps in the timeline; `t`/Esc
+  back to the list (cursor kept), `q` closes with the collapse. Keys: ←→ scrub (also h/l), Shift+←→ 5,
+  Home/End (g/G), `[` `]` previous/next turn, `e` next error (wraps), ↑↓/PgUp/PgDn/wheel scroll detail,
+  click a lane cell to jump. Ordinal axis (one slot per event, ≤ 4 cols each); long sessions share columns
+  (error > pending > others). Lane cells cached per width. Exported `createTimeline` for tests.
+  List view, its keys and export are unchanged except the help text (`t timeline`).
+- **Local helpers to consider for `ornament.ts`:** none needed beyond per-feature colour lookups
+  (`cached(theme, 'git-changes:minimap' | 'tool-calls:timeline', …)` mapping palette → xterm256), which
+  could become a shared `xtermPalette(theme)` helper.
+- **Files outside Owns touched:** `extensions/tests/file-explorer.test.mjs` line 499 (`lines[3]` →
+  `lines[2]`: the git preview heading is now in the tab). This file is shared with lane B; trivial merge.
+- **New files**, approved in `.gitignore` + `public-files.json` on this lane (user-approved exception to rule 10,
+  because the pre-commit hook rejects unapproved files; expect trivial merge conflicts there in Wave 3):
+  `extensions/tests/visual-lane-a.test.mjs`, `extensions/tests/__snapshots__/tool-calls-timeline.txt`,
+  `extensions/tests/__snapshots__/git-changes-minimap.txt`. Updated: `__snapshots__/tool-calls.txt` (help row).
+- **Preview script:** `visual-preview.mjs` only knows `visual-fixtures.mjs`; Wave 3 could add
+  `tool-calls-timeline` / `git-changes` fixtures there (the lane-A test builds them; the git one needs a temp repo).
+- **Tests:** 208 pass; the same 3 sandbox-only failures as after Wave 1 (deletion-gate, permission-gate, prose-width).
+  `tsc --strict` is clean for both files (one pre-existing error in `extensions-manager/index.ts`).
 
 ### Lane B: File explorer
 **Status:** todo · **Owns:** `extensions/file-explorer.ts`, its tests, new image-decoder helper files
