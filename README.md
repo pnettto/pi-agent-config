@@ -141,7 +141,7 @@ after startup. Health checks inspect PATH executables, not shell functions/alias
 `/perms` opens a panel listing every approval category; `pi --perms-allow`
 opens the same panel at startup (before the Gondolin VM boots). Space toggles,
 `e` expands a category into individual items (e.g. only GitHub under
-`accounts`, only `force push` under `dangerous-shell`), `a`/`t`/`n` apply the
+`accounts`, only `force push` under `dangerous-shell`, only non-destructive `writes` under `hawk`), `a`/`t`/`n` apply the
 Allow all / Trusted dev (accounts, commits, time-limit) / Ask everything
 presets, Enter applies, Escape discards. The details pane shows what each gate
 covers and how often it prompted this session.
@@ -157,6 +157,7 @@ consuming the prompt as a flag value. In a session, `/perms commits
 | `commits` | Stops asking before agent-run `git commit`. |
 | `deletions` | Skips both shell removal preflight and the VM's unlink/rmdir/rename prompts on host-backed mounts. These changes affect real host files. |
 | `dangerous-shell` | Skips other flagged shell commands, such as force-push, deployment and package publication. |
+| `hawk` | Skips `/hawk` and hawk-tool write confirmations (posts, uploads, reports, API writes, saving responses to host files). Items: `hawk:writes`, `hawk:destructive` (delete, empty trash, `day.set`, import). Reads never ask. |
 | `time-limit` | Turns off the per-prompt time budget for the session. |
 
 Every gate's “Allow for this session” answer writes to the same registry, so

@@ -9,6 +9,16 @@ const ctx=confirm=>({hasUI:true,cwd:tmpdir(),ui:{confirm}});
 test('no UI fails closed without authentication',async()=>{
  let auth=0;await assert.rejects(sendHawk({ctx:{hasUI:false},input:{action:'note',content:'x'},login:async()=>auth++}),/approval/);assert.equal(auth,0);
 });
+test('session grant skips confirmation (even without UI); prompts are counted and hinted otherwise',async()=>{
+ const original=globalThis.fetch;globalThis.fetch=async()=>new Response('{"id":"granted"}');
+ try{
+  const result=await sendHawk({ctx:{hasUI:false,cwd:tmpdir()},input:{action:'note',content:'x'},login:async()=>'token',allowed:true});
+  assert.equal(result.id,'granted');
+  let prompts=0,body='';
+  await sendHawk({ctx:ctx(async(_t,b)=>{body=b;return false;}),input:{action:'note',content:'x'},login:async()=>'token',prompted:()=>prompts++,hint:'Tip: /perms'});
+  assert.equal(prompts,1);assert.match(body,/Tip: \/perms$/);
+ }finally{globalThis.fetch=original;}
+});
 test('denied confirmation neither authenticates nor posts',async()=>{
  let auth=0;const result=await sendHawk({ctx:ctx(async()=>false),input:{action:'note',content:'x'},login:async()=>auth++});assert.equal(result.status,'cancelled');assert.equal(auth,0);
 });

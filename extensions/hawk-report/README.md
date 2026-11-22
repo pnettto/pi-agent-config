@@ -10,7 +10,7 @@ The extension also registers a model-only **`hawk` tool**. You can ask the assis
 {"action":"file","path":"index.html"}
 ```
 
-Supported actions: `note`, `journal`, `task`, `file`, `notepad`, `report`, `check`, `status`, `api`. Optional fields: `content`, `path`, `title`, `date`, `time`. For text destinations, provide inline content OR a text-file path, not both. `status` is local-only; `check` authenticates and reads remote report metadata (default today). Neither needs upload confirmation; every manual write, including reports, requires approval. Missing UI, denial, dismissal and cancellation block authentication and posting.
+Supported actions: `note`, `journal`, `task`, `file`, `notepad`, `report`, `check`, `status`, `api`. Optional fields: `content`, `path`, `title`, `date`, `time`. For text destinations, provide inline content OR a text-file path, not both. `status` is local-only; `check` authenticates and reads remote report metadata (default today). Neither needs upload confirmation; every manual write, including reports, requires approval unless `/perms` grants `hawk`. Missing UI, denial, dismissal and cancellation block authentication and posting.
 
 Both `/hawk` and the tool call `sendHawk()` in `manual.mjs`: the same validation, host-file handling, approval, authentication and posting flow. The tool waits for completion and returns structured status/IDs/metadata, never passwords or tokens. It emits progress updates while running. Errors do not cause automatic retries. Model instructions explicitly prefer the tool over shell scripts or recreated API logic.
 
@@ -66,6 +66,7 @@ Tool form: `{"action":"api","operation":"notes.list","params":{"limit":3}}`. `pa
 
 - Reads run without confirmation. The read API (`notes.list`, `notes.get`, `tasks.list`, `reports.get`, `search`) uses a read-scope token; other endpoints use a full token. Public/shared endpoints send no token.
 - Writes require UI confirmation showing method, URL and body; destructive calls (`notes.delete`, `notes.empty-trash`, `day.set`, `files.delete`, `files.delete-many`, `admin.import`) get a ⚠ confirmation. No UI fails closed.
+- Session permissions: `/perms hawk` (or `--perms-allow=hawk`) skips write confirmations for the session, for manual posts too; `hawk:writes` covers posts, uploads, reports, non-destructive API writes and saving responses, `hawk:destructive` covers the ⚠ calls. Grants are in memory only and also lift the no-UI block.
 - `path`: for `files.upload` the host file to upload (raw bytes, up to 100 MB); for `admin.import` an optional JSON file; otherwise a new host file the response is saved to (never overwrites; confirmed).
 - Tokens are cached in memory per scope for the session; a 401 drops the cache and retries once. `auth.login` and `auth.verify-password` use the Keychain password and never return tokens.
 - HTTP errors are returned as structured results (`http_error`, status, server `error`; 409 includes the current server state). Write results are never retried automatically. JSON responses over 50 KB are truncated; binary responses return metadata unless saved with `path`.

@@ -1,7 +1,7 @@
 /**
  * Session permissions — one in-memory registry of approval prompts the user has
  * chosen to skip for the current session. Every gate (commit-gate,
- * permission-gate, Gondolin credentials/deletions, session-time-limit) reads and
+ * permission-gate, Gondolin credentials/deletions, hawk-report, session-time-limit) reads and
  * writes it, so "Allow for this session" answers, `--perms-allow` and `/perms`
  * all share the same state. Nothing is persisted; grants end with the session.
  *
@@ -16,6 +16,7 @@ export const permCategories = {
 	commits: "Run git commit",
 	deletions: "Remove or rename entries on host-backed mounts",
 	"dangerous-shell": "Run other flagged shell commands (e.g. force-push or deploy)",
+	hawk: "Post to or change Hawk data (notes, tasks, files, reports, API writes)",
 	"time-limit": "Turn off the per-prompt time limit",
 } as const;
 export type PermCategory = keyof typeof permCategories;

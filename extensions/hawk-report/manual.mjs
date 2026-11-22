@@ -6,14 +6,17 @@ import {dayKey} from '../shared/report-state.mjs';
 
 // Shared by the slash command and agent tool. Authentication is deliberately
 // deferred until explicit UI approval; missing UI and cancellation fail closed.
-export async function sendHawk({ctx,input,signal,login,report,update=()=>{}}){
- if(!ctx.hasUI)throw new Error('Interactive approval is required to post to Hawk');
+// `allowed` (the session's /perms `hawk` grant) skips the confirmation;
+// `prompted` is called whenever a confirmation is shown, `hint` is appended to it.
+export async function sendHawk({ctx,input,signal,login,report,update=()=>{},allowed=false,prompted=()=>{},hint=''}){
+ if(!allowed&&!ctx.hasUI)throw new Error('Interactive approval is required to post to Hawk');
+ const confirm=async(title,body)=>{if(allowed)return true;prompted();return ctx.ui.confirm(title,hint?`${body}\n${hint}`:body,{signal});};
  const action=input.action??input.route;
  if(!['note','journal','task','file','notepad','report'].includes(action))throw new Error('Unsupported Hawk action');
  const date=['journal','task','report'].includes(action)?resolveDate(input.date??(action==='report'?'yesterday':'today')):undefined;
  if(action==='report'){
   if(date>dayKey(new Date()))throw new Error('Cannot report on a future day');
-  if(!await ctx.ui.confirm('Post Pi report to Hawk?',`${date}${date===dayKey(new Date())?' · today so far':''} · private Journal note\nAn active report is updated. If the current report is trashed, create a new note and leave Trash untouched.`,{signal}))return {status:'cancelled',action};
+  if(!await confirm('Post Pi report to Hawk?',`${date}${date===dayKey(new Date())?' · today so far':''} · private Journal note\nAn active report is updated. If the current report is trashed, create a new note and leave Trash untouched.`))return {status:'cancelled',action};
   signal?.throwIfAborted();update('Preparing report');
   return await report(date,signal);
  }
@@ -23,7 +26,7 @@ export async function sendHawk({ctx,input,signal,login,report,update=()=>{}}){
   if(!path)throw new Error('A host file path is required');
   path=hostPath(path);const info=await stat(path);
   if(!info.isFile()||info.size>100*1024*1024)throw new Error('File must be at most 100 MB');
-  if(!await ctx.ui.confirm('Upload file to Hawk?',`${basename(path)} · ${info.size} bytes · private storage`,{signal}))return {status:'cancelled',action};
+  if(!await confirm('Upload file to Hawk?',`${basename(path)} · ${info.size} bytes · private storage`))return {status:'cancelled',action};
   signal?.throwIfAborted();
   const bytes=await readFile(path,{signal});
   const mime=({'.html':'text/html','.md':'text/markdown','.txt':'text/plain','.pdf':'application/pdf','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.json':'application/json'})[extname(path).toLowerCase()]??'application/octet-stream';
@@ -37,7 +40,7 @@ export async function sendHawk({ctx,input,signal,login,report,update=()=>{}}){
   }
   if(!content.trim()||Buffer.byteLength(content)>50000)throw new Error('Content must be 1–50000 bytes');
   if(input.time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(input.time))throw new Error('Time must be HH:MM');
-  if(!await ctx.ui.confirm('Send to Hawk?',`${action}${date?' · '+date:''}${title?' · '+title:''}\n${content.slice(0,350)}${content.length>350?'…':''}`,{signal}))return {status:'cancelled',action};
+  if(!await confirm('Send to Hawk?',`${action}${date?' · '+date:''}${title?' · '+title:''}\n${content.slice(0,350)}${content.length>350?'…':''}`))return {status:'cancelled',action};
   item={route:action,date,title,content,time:input.time};
  }
  signal?.throwIfAborted();update(`Posting ${action}`);

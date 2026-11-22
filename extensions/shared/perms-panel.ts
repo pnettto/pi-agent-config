@@ -24,6 +24,10 @@ const gates: Record<PermCategory, string[]> = {
 		"These changes affect real host files.",
 	],
 	"dangerous-shell": ["permission-gate: sudo, force push, reset --hard, git clean, deploy, publish, raw disk writes, curl | sh…"],
+	hawk: [
+		"hawk-report: asks before /hawk or the hawk tool posts notes, tasks, files or reports, calls a Hawk API write, or saves a response to a host file.",
+		"Reads never ask. Destructive API calls (delete, empty trash, day.set, import) are a separate item.",
+	],
 	"time-limit": ["session-time-limit: per-prompt wall-clock budget. Allowing turns the budget off for this session (not saved)."],
 };
 
@@ -36,6 +40,7 @@ export const PRESETS: Record<string, { label: string; grants: PermCategory[] }> 
 function inactiveNote(ctx: ExtensionContext, category: PermCategory): string | undefined {
 	if (category === "accounts" && !permItems("accounts").length) return "Not active: needs Gondolin";
 	if (category === "deletions" && removalSession(ctx).sandboxed) return "Sandboxed: removals never prompt here";
+	if (category === "hawk" && !permItems("hawk").length) return "Not active: needs hawk-report";
 	return undefined;
 }
 

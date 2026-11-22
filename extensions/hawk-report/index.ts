@@ -9,6 +9,7 @@ import { claim, dayKey, readState, saveState, yesterday } from '../shared/report
 import { publish, request, checkReport, formatReportCheck, diagnosticStage, reportCheckFailure } from './core.mjs';
 import {parseCommandArgs,parseRoute,resolveDate} from './posting.mjs';
 import {sendHawk} from './manual.mjs';
+import {notePermPrompt,permAllows,PERMS_HINT,registerPermItems} from '../shared/perms.ts';
 import {operations,operationNames,describeOperations,planRequest,loadSource,describePlan,executeRequest,finishResult,parseApiArgs,formatApiResult} from './api.mjs';
 
 const exec=promisify(execFile),stateDir=join(homedir(),'.pi','agent','hawk-reports'),base='https://hawk.pnetto.store';
@@ -16,6 +17,8 @@ const labels={'Private note':'note','Journal note (dated)':'journal','Daily task
 const help='/hawk note|journal|task|file|notepad|report|check|status [text/path] [--date YYYY-MM-DD] [--title "Title"] [--file path] [--time HH:MM]\n/hawk api <operation> [key=value ...] [--body JSON] [--file path]  (/hawk api help lists operations)';
 
 export default function(pi:ExtensionAPI){
+ // Session grants (/perms hawk, hawk:writes, hawk:destructive) skip the write confirmations below.
+ registerPermItems('hawk',[{id:'writes',label:'posts, uploads and API writes'},{id:'destructive',label:'destructive API calls'}]);
  let running=false,stopped=false,lastAttempt=0;
  let controller:AbortController|undefined,pending:Promise<any>|undefined;
  const login=async(signal:AbortSignal,diagnostics=false)=>{
@@ -43,10 +46,11 @@ export default function(pi:ExtensionAPI){
   const plan0=await safe(()=>planRequest(input.operation,input.params??{},input.body));
   const plan=await safe(()=>loadSource(plan0,ctx.cwd,input.path));
   const op=plan.op,output=op.source?undefined:input.path;
-  if(op.effect!=='read'||output){
+  if((op.effect!=='read'||output)&&!permAllows(ctx,'hawk',op.effect==='destructive'?'destructive':'writes')){
    if(!ctx.hasUI)throw Object.assign(new Error('Interactive approval is required for Hawk API writes'),{safe:true});
    const title=op.effect==='destructive'?`⚠ Destructive Hawk API call: ${input.operation}?`:`Hawk API: ${input.operation}?`;
-   if(!await ctx.ui.confirm(title,describePlan(plan,output),{signal}))return {status:'cancelled',action:'api',operation:input.operation};
+   notePermPrompt(ctx,'hawk');
+   if(!await ctx.ui.confirm(title,`${describePlan(plan,output)}\n${PERMS_HINT}`,{signal}))return {status:'cancelled',action:'api',operation:input.operation};
   }
   signal.throwIfAborted();update(`calling ${input.operation}`);
   const scope=op.access==='read'?'read':'full';
@@ -93,7 +97,7 @@ export default function(pi:ExtensionAPI){
   const token=await login(signal,true);
   return checkReport(base,token,day,signal,undefined,states.map(s=>s?.id).filter((id:any)=>typeof id==='string'));
  },external);
- const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
+ const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,allowed:permAllows(ctx,'hawk','writes'),prompted:()=>notePermPrompt(ctx,'hawk'),hint:PERMS_HINT,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
  const announce=(ctx:ExtensionContext,result:any)=>ctx.ui.notify(`Hawk: ${result.status}${result.action?' · '+result.action:''}${result.date?' · '+result.date:''}`,['busy','trashed'].includes(result.status)?'warning':'info');
  const automatic=(ctx:ExtensionContext)=>{
   try{if(JSON.parse(readFileSync(join(stateDir,'settings.json'),'utf8')).automatic===false)return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')return;}
@@ -109,7 +113,7 @@ export default function(pi:ExtensionAPI){
  pi.on('session_shutdown',async()=>{stopped=true;controller?.abort();try{await pending;}catch{}});
  pi.registerTool({
   name:'hawk',label:'Hawk',exposure:'model-only',
-  description:'Post a private note, notepad note, journal entry, daily task(s), file upload, or Pi report to Hawk; check status; or call any Hawk API endpoint with action=api. A notepad note is undated and lists under Notepad; a journal entry is dated. action=check reads remote report metadata (default today) without generating or uploading anything. Uses the same approved flow as /hawk. Requires explicit UI confirmation before any manual upload; never bypass using shell scripts. Host paths resolve relative to the Pi working directory, outside Gondolin. Supply content or a path to a text file; note content is Markdown: prefer [text](url) links (bare URLs are wrapped as <url> automatically so they stay clickable); action=file uploads raw bytes. Ask the user if the destination or required content/path is unclear. action=api takes operation, params (path and query parameters) and body (JSON) and covers the whole Hawk API; read operations run without confirmation (using a read-only token where possible), while writes, destructive calls and saving a response to a host path (path) require UI approval; files.upload reads path, admin.import may read JSON from path. Dates are YYYY-MM-DD. Operations: '+describeOperations(),
+  description:'Post a private note, notepad note, journal entry, daily task(s), file upload, or Pi report to Hawk; check status; or call any Hawk API endpoint with action=api. A notepad note is undated and lists under Notepad; a journal entry is dated. action=check reads remote report metadata (default today) without generating or uploading anything. Uses the same approved flow as /hawk. Requires explicit UI confirmation before any manual upload unless the user allowed hawk in /perms; never bypass using shell scripts. Host paths resolve relative to the Pi working directory, outside Gondolin. Supply content or a path to a text file; note content is Markdown: prefer [text](url) links (bare URLs are wrapped as <url> automatically so they stay clickable); action=file uploads raw bytes. Ask the user if the destination or required content/path is unclear. action=api takes operation, params (path and query parameters) and body (JSON) and covers the whole Hawk API; read operations run without confirmation (using a read-only token where possible), while writes, destructive calls and saving a response to a host path (path) require UI approval (or a /perms hawk grant); files.upload reads path, admin.import may read JSON from path. Dates are YYYY-MM-DD. Operations: '+describeOperations(),
   promptSnippet:'Read, search and post Hawk notes, tasks, files and reports; call any Hawk API endpoint with approval',
   promptGuidelines:['Use the hawk tool for Hawk uploads and posting requests instead of terminal scripts, curl, or recreating authentication logic. Do not retry a failed manual write without checking with the user; a lost response may have saved successfully.'],
   annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},
