@@ -1,7 +1,7 @@
 /**
- * which-key: Ctrl+Space opens a small grid of keys; the next key runs an existing
+ * which-key: Ctrl+A opens a small grid of keys; the next key runs an existing
  * extension command (only commands that are currently registered are shown).
- * Any other key, Esc or Ctrl+Space again closes the grid without doing anything.
+ * Any other key, Esc or Ctrl+A again closes the grid without doing anything.
  */
 
 import type { ExtensionAPI, Theme } from '@earendil-works/pi-coding-agent';
@@ -9,8 +9,8 @@ import { matchesKey, truncateToWidth, visibleWidth } from '@earendil-works/pi-tu
 import { borderBands, ink } from './shared/ornament';
 import { panelChrome } from './shared/panel';
 
-export const LEADER = 'ctrl+space';
-export const LEADER_LABEL = '⌃␣';
+export const LEADER = 'ctrl+a';
+export const LEADER_LABEL = '⌃A';
 
 /** Curated key → command map. Mnemonic keys; commands that need arguments are left out. */
 export const CATALOG: { key: string; command: string; label: string }[] = [

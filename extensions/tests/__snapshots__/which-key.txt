@@ -1,6 +1,6 @@
 === which-key @ 60 ===
 ╭─────────────────────────────────────────────────────────╮
-│ which-key ⌃␣                                            │
+│ which-key ⌃A                                            │
 │  e  File explorer   u  Pulse           o  Tools         │
 │  g  Git changes     t  Tool calls      c  Settings      │
 │  m  Models          b  Side question   p  Permissions   │
@@ -10,7 +10,7 @@
 ╰─────────────────────────────────────────────────────────╯
 === which-key @ 120 ===
 ╭─────────────────────────────────────────────────────────╮
-│ which-key ⌃␣                                            │
+│ which-key ⌃A                                            │
 │  e  File explorer   u  Pulse           o  Tools         │
 │  g  Git changes     t  Tool calls      c  Settings      │
 │  m  Models          b  Side question   p  Permissions   │
@@ -20,7 +20,7 @@
 ╰─────────────────────────────────────────────────────────╯
 === which-key @ 180 ===
 ╭─────────────────────────────────────────────────────────╮
-│ which-key ⌃␣                                            │
+│ which-key ⌃A                                            │
 │  e  File explorer   u  Pulse           o  Tools         │
 │  g  Git changes     t  Tool calls      c  Settings      │
 │  m  Models          b  Side question   p  Permissions   │

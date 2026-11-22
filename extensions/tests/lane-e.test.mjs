@@ -90,7 +90,7 @@ test('which-key: only registered commands, grid fits, the next key runs the comm
 	}
 	const run = async (key, registered = ['explorer', 'm']) => {
 		let shortcut, sent = [];
-		whichKey.default({ registerShortcut: (k, s) => { assert.equal(k, 'ctrl+space'); shortcut = s; },
+		whichKey.default({ registerShortcut: (k, s) => { assert.equal(k, 'ctrl+a'); shortcut = s; },
 			getCommands: () => [...registered.map(name => ({ name, source: 'extension' })), { name: 'review', source: 'prompt' }],
 			sendUserMessage: async (text, options) => sent.push([text, options]) });
 		await shortcut.handler({ mode: 'tui', ui: { custom: (factory, options) => new Promise(resolve => {
@@ -105,7 +105,7 @@ test('which-key: only registered commands, grid fits, the next key runs the comm
 	assert.deepEqual(await run('\x1b'), [], 'Esc cancels');
 	assert.deepEqual(await run('z'), [], 'unbound key closes without running');
 	assert.deepEqual(await run('g'), [], 'unregistered command is not offered');
-	assert.deepEqual(await run('\x00'), [], 'leader again closes');
+	assert.deepEqual(await run('\x01'), [], 'leader again closes');
 });
 
 test('pulse: active time ignores idle gaps; regex scan matches entries', () => {
