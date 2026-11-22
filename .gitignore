@@ -109,6 +109,17 @@
 !/extensions/tests/__snapshots__/gate-commit.txt
 !/extensions/tests/__snapshots__/gate-danger.txt
 !/extensions/tests/__snapshots__/gate-long.txt
+!/extensions/ctx.ts
+!/extensions/which-key.ts
+!/extensions/pulse.ts
+!/extensions/splash.ts
+!/extensions/tests/lane-e.test.mjs
+!/extensions/tests/visual-lane-e.test.mjs
+!/extensions/tests/visual-lane-e-fixtures.mjs
+!/extensions/tests/__snapshots__/ctx.txt
+!/extensions/tests/__snapshots__/which-key.txt
+!/extensions/tests/__snapshots__/pulse.txt
+!/extensions/tests/__snapshots__/splash.txt
 !/extensions/yolo.ts
 !/prompts/report.md
 !/public-files.json
