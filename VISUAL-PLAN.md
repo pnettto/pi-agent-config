@@ -193,19 +193,51 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 **Handoff:** —
 
 ### Lane E: New surfaces
-**Status:** todo · **Owns:** new `extensions/ctx.ts`, `extensions/which-key.ts`,
+**Status:** done · **Owns:** new `extensions/ctx.ts`, `extensions/which-key.ts`,
 `extensions/pulse.ts`, `extensions/splash.ts`, their tests
-- [ ] **#13** `/ctx` context treemap (system / tool results / files / chat), jump to
+- [x] **#13** `/ctx` context treemap (system / tool results / files / chat), jump to
   biggest item. Tokens ≈ chars ÷ 4, computed on open.
-- [ ] **#15** which-key: leader shortcut opens an overlay grid, the next key runs an
-  existing command. **Ask the user which leader key** before wiring it.
-- [ ] **#19** `/pulse`: commit/session heatmap, today's time/sessions/cost, streak.
+- [x] **#15** which-key: leader shortcut opens an overlay grid, the next key runs an
+  existing command. **Ask the user which leader key** before wiring it. (User chose `ctrl+space`.)
+- [x] **#19** `/pulse`: commit/session heatmap, today's time/sessions/cost, streak.
   Daily cached index built in the background; never scan all sessions on open.
-- [ ] **#2** splash via `ctx.ui.setHeader` (only if confirmed public): block-letter
+- [x] **#2** splash via `ctx.ui.setHeader` (only if confirmed public): block-letter
   logo, project/branch/model/VM, last session, quick keys. Data loads async; any
   key dismisses.
 
-**Handoff:** —
+**Handoff:**
+- **Rule 10 exception (user-approved):** the new files below are already approved in this lane's `.gitignore` and
+  `public-files.json` (the pre-commit hook blocks unapproved files), inserted after the `tool-calls.txt` snapshot
+  entries; expect a small merge conflict there. Wave 3 still adds the four extensions to `resources.json`.
+- **New files:**
+  `extensions/ctx.ts`, `extensions/which-key.ts`, `extensions/pulse.ts`, `extensions/splash.ts`,
+  `extensions/tests/lane-e.test.mjs`, `extensions/tests/visual-lane-e.test.mjs`,
+  `extensions/tests/visual-lane-e-fixtures.mjs`, `extensions/tests/__snapshots__/{ctx,which-key,pulse,splash}.txt`.
+  No npm deps.
+- **New local-only file (never track; add to the AGENTS/SHARING local-only list):** `<agentDir>/pulse-index.json`
+  (the /pulse cache: per-session-file day stats + per-repo commit days).
+- **README table rows:** `/ctx` context treemap (estimate, chars ÷ 4; images 1,200 tok);
+  which-key (`Ctrl+Space`, then a key: e explorer, g changes, m models, k ctx, u pulse, t tool-calls, b btw,
+  x extensions, o tools, c conf, p perms, f footer, l time-limit, s sandbox, v gondolin; only registered commands
+  are shown; runs via `pi.sendUserMessage('/cmd', { expandPromptTemplates: true })`, which executes extension
+  commands immediately and never sends a prompt); `/pulse` heatmaps (Tab: sessions / active time / cost,
+  commits on the right when wide), today, streak, 30–60 day cost sparkline, last 7 days; splash header on
+  startup and `/new` (any key or a prompt dismisses it).
+- **Pulse index policy:** loaded at `session_start`; refreshed in the background 5 s later only if older than
+  30 min (incremental: re-reads files whose size/mtime changed, skips files older than 400 days, prunes
+  deleted ones, yields between files). Opening `/pulse` uses the index + the live current session; it only
+  builds in the background when no index exists yet. `r` refreshes on demand. Active time = gaps ≤ 5 min.
+- **Local helpers that could move into `ornament.ts`:** `xtermLuma(index)` + `clip(text, width)` in `ctx.ts`
+  (black/white label text on a band background; plain clip because `truncateToWidth`'s ellipsis inserts a
+  reset that kills the background); `allocate(sizes, total, min)` largest-remainder split in `ctx.ts`.
+- **Preview script:** lane fixtures are not in `scripts/visual-preview.mjs` (Wave 1 file). Preview with
+  `PI_NODE_MODULES=… node extensions/tests/visual-lane-e-fixtures.mjs <ctx|which-key|pulse|splash|all> [--width N] [--rows N] [--light]`;
+  Wave 3 can merge `fixtures` from that file into `visual-fixtures.mjs`/the preview script.
+- **Splash vs. other extensions:** it replaces the built-in header (logo + key hints) only until dismissed;
+  dismissed it renders nothing (it does not restore the built-in header). `splash.ts` imports `splashKeys`
+  from `which-key.ts`.
+- **Tests:** 215 pass (201 + 14 new); the same 3 sandbox-only failures as Wave 1. A real Pi 1.5.2 TUI smoke run
+  (pty) showed the splash, dismissal on a key, Ctrl+Space → `k` opening `/ctx`, and `/pulse` with git commits.
 
 ## Wave 3: Integration
 

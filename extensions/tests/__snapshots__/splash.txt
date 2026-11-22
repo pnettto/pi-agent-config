@@ -1,0 +1,27 @@
+=== splash @ 60 ===
+
+ ██████╗ ██╗    pi-agent-config  ⎇ visual/lane-e
+ ██╔══██╗██║    model   anthropic/claude-opus-5-5 · high
+ ██████╔╝██║    runs in Gondolin VM
+ ██╔═══╝ ██║    last    Fix permission gate prompt wrappi...
+ ██║     ██║
+ ╚═╝     ╚═╝    ⌃␣ which-key  ⌃F explorer  ⌃G changes  /m...
+
+=== splash @ 120 ===
+
+ ██████╗ ██╗    pi-agent-config  ⎇ visual/lane-e
+ ██╔══██╗██║    model   anthropic/claude-opus-5-5 · high
+ ██████╔╝██║    runs in Gondolin VM
+ ██╔═══╝ ██║    last    Fix permission gate prompt wrapping · 3h ago
+ ██║     ██║
+ ╚═╝     ╚═╝    ⌃␣ which-key  ⌃F explorer  ⌃G changes  /m models  /ctx context map  /pulse pulse
+
+=== splash @ 180 ===
+
+ ██████╗ ██╗    pi-agent-config  ⎇ visual/lane-e
+ ██╔══██╗██║    model   anthropic/claude-opus-5-5 · high
+ ██████╔╝██║    runs in Gondolin VM
+ ██╔═══╝ ██║    last    Fix permission gate prompt wrapping · 3h ago
+ ██║     ██║
+ ╚═╝     ╚═╝    ⌃␣ which-key  ⌃F explorer  ⌃G changes  /m models  /ctx context map  /pulse pulse
+

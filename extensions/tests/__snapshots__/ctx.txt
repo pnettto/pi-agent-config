@@ -1,0 +1,81 @@
+=== ctx @ 60 ===
+╭──────────────────────────────────────────────────────────╮
+│ Context · ≈13.4k tok                                     │
+│ ≈13,355 tokens estimated (chars ÷ 4) · reported 41.2k... │
+│ █ System 1.9k 14%   █ Tool results 2.2k 17%   █ Files... │
+│  <project…  bash: npm… ›src/loader.ts 5.6k     you: Loo… │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│  preamble…                                     compacti… │
+│                                                          │
+│                                                          │
+│                                                model: H… │
+│                                                          │
+│                                                          │
+│  <tools> …  grep: loa…  src/parser.ts 1.7k     you: Ref… │
+│                                                model: R… │
+│  tool sch…                                     model → … │
+│                                                model → … │
+│  tool sch…                                     model → … │
+│ src/loader.ts  Files · ≈5.6k tok · 42.1% · 1/2           │
+│ ←→ group · ↑↓ item · b biggest · Enter preview · Esc ... │
+╰──────────────────────────────────────────────────────────╯
+=== ctx @ 120 ===
+╭──┤ Context · ≈13.4k tok ├────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ≈13,355 tokens estimated (chars ÷ 4) · reported 41.2k / 200k (21%)                                                   │
+│ █ System 1.9k 14%   █ Tool results 2.2k 17%   █ Files 7.3k 55%   █ Chat 1.9k 15%                                     │
+│  <project_context…  bash: npm test 1.8k  ›src/loader.ts 5.6k                                      you: Looks good, … │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│  preamble 608                                                                                     compaction summar… │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                   model: Here is th… │
+│                                                                                                                      │
+│  <tools> 184                                                                                                         │
+│                     grep: loadSession 4…  src/parser.ts 1.7k                                      you: Refactor the… │
+│                                                                                                   model: Reading th… │
+│  tool schema: bas…                                                                                model → read 8     │
+│                                                                                                   model → grep 8     │
+│  tool schema: rea…                                                                                model → bash 7     │
+│ src/loader.ts  Files · ≈5.6k tok · 42.1% · 1/2                                                                       │
+│ ←→ group · ↑↓ item · b biggest · Enter preview · Esc close                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== ctx @ 180 ===
+╭──┤ Context · ≈13.4k tok ├────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ≈13,355 tokens estimated (chars ÷ 4) · reported 41.2k / 200k (21%)                                                                                                               │
+│ █ System 1.9k 14%   █ Tool results 2.2k 17%   █ Files 7.3k 55%   █ Chat 1.9k 15%                                                                                                 │
+│  <project_context> 885      bash: npm test 1.8k            ›src/loader.ts 5.6k                                                                       you: Looks good, go ahead.… │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│  preamble 608                                                                                                                                        compaction summary 420      │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                                                  │
+│                                                                                                                                                      model: Here is the plan: H… │
+│                                                                                                                                                                                  │
+│  <tools> 184                                                                                                                                                                     │
+│                             grep: loadSession 480           src/parser.ts 1.7k                                                                       you: Refactor the session … │
+│                                                                                                                                                      model: Reading the loader … │
+│  tool schema: bash 156                                                                                                                               model → read 8              │
+│                                                                                                                                                      model → grep 8              │
+│  tool schema: read 19                                                                                                                                model → bash 7              │
+│ src/loader.ts  Files · ≈5.6k tok · 42.1% · 1/2                                                                                                                                   │
+│ ←→ group · ↑↓ item · b biggest · Enter preview · Esc close                                                                                                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
