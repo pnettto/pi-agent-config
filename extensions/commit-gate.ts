@@ -5,7 +5,8 @@
  * Blocks commits outright when there is no UI (print/RPC mode).
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { GateSpec } from "./shared/gate-card.ts";
 import { grantPerm, notePermPrompt, permAllows, PERMS_HINT } from "./shared/perms.ts";
 
 // Matches `git commit`, `git -C dir commit`, `git -c k=v commit --amend`, etc.
@@ -26,11 +27,17 @@ export default function (pi: ExtensionAPI) {
 		const session = "Yes, for the rest of this session";
 		notePermPrompt(ctx, "commits");
 		pi.events?.emit("notify:attention", { source: "commit-gate" });
-		const choice = await ctx.ui.select(`Agent wants to commit:\n\n  ${command}\n\nAllow?\n${PERMS_HINT}`, [
-			"No",
-			once,
-			session,
-		]);
+		// TUI: calm card (same choices); elsewhere the plain select.
+		const options = ["No", once, session];
+		const choice = await askCard(ctx, (theme) => ({
+			tone: "calm",
+			title: "Commit",
+			subtitle: "The agent wants to run git commit",
+			body: command.split("\n").map((line) => `  ${theme.fg("text", line)}`),
+			question: "Allow?",
+			options,
+			notes: [PERMS_HINT],
+		}), `Agent wants to commit:\n\n  ${command}\n\nAllow?\n${PERMS_HINT}`, options);
 
 		if (choice === session) {
 			grantPerm(ctx, "commits");
@@ -39,4 +46,11 @@ export default function (pi: ExtensionAPI) {
 		if (choice === once) return undefined;
 		return { block: true, reason: "User declined the commit. Do not retry unless asked." };
 	});
+}
+
+// The card module needs pi-tui, so load it only for TUI prompts; other modes use the plain select.
+async function askCard(ctx: ExtensionContext, spec: (theme: any) => GateSpec, title: string, options: string[]): Promise<string | undefined> {
+	if (ctx.mode !== "tui") return ctx.ui.select(title, options);
+	const { askGate } = await import("./shared/gate-card.ts");
+	return askGate(ctx, spec, title, options);
 }

@@ -1,0 +1,12 @@
+=== footer @ 60 ===
+📁 /work/pi-agent-config ⎇ visual/lane-c ✓ · “…  ⏱ 0s · 🔧 0
+◕ ▰▰▰▰▰▰▰▱▱▱ 72% 144k/200k   ↑…  ● claude-opus-5-5 · 🧠 high
+⚠ perms: commits
+=== footer @ 120 ===
+📁 /work/pi-agent-config ⎇ visual/lane-c ✓ · “visual refresh”                                                ⏱ 0s · 🔧 0
+◕ ▰▰▰▰▰▰▰▱▱▱ 72% 144k/200k   ↑7.9k ↓3.0k ⚡98% $0.61 ▂▆█▂                                    ● claude-opus-5-5 · 🧠 high
+⚠ perms: commits
+=== footer @ 180 ===
+📁 /work/pi-agent-config ⎇ visual/lane-c ✓ · “visual refresh”                                                                                                            ⏱ 0s · 🔧 0
+◕ ▰▰▰▰▰▰▰▱▱▱ 72% 144k/200k   ↑7.9k ↓3.0k ⚡98% $0.61 ▂▆█▂                                                                                                ● claude-opus-5-5 · 🧠 high
+⚠ perms: commits
