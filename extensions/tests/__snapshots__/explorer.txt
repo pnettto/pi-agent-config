@@ -1,0 +1,93 @@
+=== explorer @ 60 ===
+
+
+╭──────────────────────────────────────╮╭──────────────────╮
+│ Explorer ·  demo-project  src  lib   ││  PREVIEW · sr... │
+│  ▾ docs/                             ││  1 │ export      │
+│  ├╴▾ images/                         ││    │ const add = │
+│  │ ├╴  notes.txt                     ││    │ (a: number, │
+│  │ └╴  sunset.png                    ││    │ b: number)  │
+│  └╴  guide.md                        ││    │ => a + b;   │
+│  ▾ src/                              ││  2 │             │
+│  ├╴▾ lib/                            ││                  │
+│  │ ├╴▾ deep/                         ││                  │
+│  │ │ └╴  inner.ts                    ││                  │
+│  │ └╴  util.ts                       ││                  │
+│  ├╴  app.ts                          ││                  │
+│  └╴  main.ts                         ││                  │
+│    package.json                      ││                  │
+│    README.md                         ││                  │
+│                                      ││                  │
+│                                      ││                  │
+│                                      ││                  │
+│                                      ││                  │
+│                                      ││                  │
+│                                      ││                  │
+│                                      ││                  │
+│  10/14                               ││  · 1–6/6         │
+│  ↑↓ browse · → read · z zen · ⏎ @    ││ → focus previ... │
+╰──────────────────────────────────────╯╰──────────────────╯
+
+
+=== explorer @ 120 ===
+
+
+╭──────────────────────────────────────╮╭──┤ PREVIEW · src/lib/util.ts ├───────────────────────────────────────────────╮
+│ Explorer ·  demo-project  src  lib   ││ Text · 2 lines · 52 B                                                        │
+│  ▾ docs/                             ││  1 │ export const add = (a: number, b: number) => a + b;                     │
+│  ├╴▾ images/                         ││  2 │                                                                         │
+│  │ ├╴  notes.txt                     ││                                                                              │
+│  │ └╴  sunset.png                    ││                                                                              │
+│  └╴  guide.md                        ││                                                                              │
+│  ▾ src/                              ││                                                                              │
+│  ├╴▾ lib/                            ││                                                                              │
+│  │ ├╴▾ deep/                         ││                                                                              │
+│  │ │ └╴  inner.ts                    ││                                                                              │
+│  │ └╴  util.ts                       ││                                                                              │
+│  ├╴  app.ts                          ││                                                                              │
+│  └╴  main.ts                         ││                                                                              │
+│    package.json                      ││                                                                              │
+│    README.md                         ││                                                                              │
+│                                      ││                                                                              │
+│                                      ││                                                                              │
+│                                      ││                                                                              │
+│                                      ││                                                                              │
+│                                      ││                                                                              │
+│                                      ││                                                                              │
+│                                      ││                                                                              │
+│  10/14                               ││  · 1–2/2                                                                     │
+│  ↑↓ browse · → read · z zen · ⏎ @    ││ → focus preview · z zen                                                      │
+╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯
+
+
+=== explorer @ 180 ===
+
+
+╭──────────────────────────────────────╮╭──┤ PREVIEW · src/lib/util.ts ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Explorer ·  demo-project  src  lib   ││ Text · 2 lines · 52 B                                                                                                                    │
+│  ▾ docs/                             ││  1 │ export const add = (a: number, b: number) => a + b;                                                                                 │
+│  ├╴▾ images/                         ││  2 │                                                                                                                                     │
+│  │ ├╴  notes.txt                     ││                                                                                                                                          │
+│  │ └╴  sunset.png                    ││                                                                                                                                          │
+│  └╴  guide.md                        ││                                                                                                                                          │
+│  ▾ src/                              ││                                                                                                                                          │
+│  ├╴▾ lib/                            ││                                                                                                                                          │
+│  │ ├╴▾ deep/                         ││                                                                                                                                          │
+│  │ │ └╴  inner.ts                    ││                                                                                                                                          │
+│  │ └╴  util.ts                       ││                                                                                                                                          │
+│  ├╴  app.ts                          ││                                                                                                                                          │
+│  └╴  main.ts                         ││                                                                                                                                          │
+│    package.json                      ││                                                                                                                                          │
+│    README.md                         ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│                                      ││                                                                                                                                          │
+│  10/14                               ││  · 1–2/2                                                                                                                                 │
+│  ↑↓ browse · → read · z zen · ⏎ @    ││ → focus preview · z zen                                                                                                                  │
+╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+

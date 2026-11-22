@@ -107,5 +107,11 @@
   "setup.sh",
   "sounds/Kalimba.mp3",
   "themes/pnetto-dark.json",
-  "themes/pnetto-light.json"
+  "themes/pnetto-light.json",
+  "extensions/shared/image-preview.ts",
+  "extensions/tests/image-preview.test.mjs",
+  "extensions/tests/visual-lane-b.test.mjs",
+  "extensions/tests/visual-lane-b-fixtures.mjs",
+  "extensions/tests/__snapshots__/explorer.txt",
+  "extensions/tests/__snapshots__/explorer-image.txt"
 ]

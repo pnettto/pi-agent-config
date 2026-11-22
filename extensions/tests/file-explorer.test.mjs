@@ -5,6 +5,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
+import * as zlib from "node:zlib";
+import { Worker } from "node:worker_threads";
 
 // Exercise the real extension with a fake terminal, clock and Git process runner.
 const source = stripTypeScriptTypes(fs.readFileSync(new URL("../file-explorer.ts", import.meta.url), "utf8"))
@@ -22,7 +24,10 @@ function bundledModules() {
 }
 
 import { panelSource as inlinePanel } from './inline-panel.mjs';
-const panelSource = inlinePanel();
+// The image helper is inlined the same way (imports dropped, `export` removed).
+const imageSource = stripTypeScriptTypes(fs.readFileSync(new URL("../shared/image-preview.ts", import.meta.url), "utf8"))
+	.replace(/^import [^;]*;\n/gm, "").replace(/export (const|function|interface|type) /g, "$1 ");
+const panelSource = inlinePanel() + "\n" + imageSource;
 function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-explorer-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -33,7 +38,7 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	const editor = {};
 	const notices = [];
 	const tui = { terminal: { rows: 30, columns: 120 }, requestRender: () => renders++, getFocusedComponent: () => editor };
-	const theme = { fg: (_c, s) => s, bg: (_c, s) => s, bold: s => s, style: s => s, underline: (s) => `<selected>${s}</selected>` };
+	const theme = tuiUtils.theme ?? { fg: (_c, s) => s, bg: (_c, s) => s, bold: s => s, style: s => s, underline: (s) => `<selected>${s}</selected>` };
 	const ctx = { cwd: root, hasUI: true, mode: "tui", ui: {
 		custom(factory, options) {
 			if (!options.onHandle) {
@@ -58,7 +63,7 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	};
 	const factory = vm.runInNewContext(panelSource + '\n' + (gitPanel ? gitSource + "\ngitChanges;" : source + "\nfileExplorer;"), {
 		fs: { ...fs, readdirSync: (...args) => { reads.push(args[0]); return fs.readdirSync(...args); } },
-		os, path, process, AbortController,
+		os, path, process, AbortController, zlib, Worker, colorToRgb: (c) => c,
 		getAgentDir: () => root, patchJson: (_path, update) => update(settings),
 		matchesKey: (data, key) => data === key,
 		replaceControlCharacters: s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, ""),
@@ -412,7 +417,8 @@ test("mouse selects files without another overlay, preview wheel is independent,
 	assert.match(h.render(), /mouse line 1/);
 	const lines = h.render().split("\n");
 	assert.ok(lines[3].indexOf("Explorer") < 40);
-	assert.ok(lines[3].indexOf("PREVIEW") >= 40);
+	assert.ok(lines[2].indexOf("PREVIEW") >= 40); // wide preview: title in the notched tab
+	assert.match(lines[3].slice(40), /Text · 100 lines · \d/); // freed row: file facts
 	assert.ok(lines[5].indexOf("b.txt") < 40);
 	assert.ok(lines[4].indexOf("mouse line 1") >= 40);
 	assert.equal(h.reader(), undefined);
@@ -906,4 +912,91 @@ test('native fullscreen selection and Markdown link clicks work in both the prev
   }
   overlay.hide();
  }
+});
+
+// ---------- Lane B: tree guides, breadcrumb ribbon, wide preview header, image preview ----------
+
+const nestedTree = (h) => {
+	fs.mkdirSync(path.join(h.root, "folder", "sub"), { recursive: true });
+	fs.writeFileSync(path.join(h.root, "folder", "sub", "deep.txt"), "deep");
+	fs.writeFileSync(path.join(h.root, "folder", "x.txt"), "x");
+};
+
+test("tree guides draw rails and corners in two columns per level; title is a breadcrumb of the selected folder", async t => {
+	const h = setup(t);
+	nestedTree(h);
+	await h.open();
+	const c = h.component();
+	c.handleInput("right"); // expand folder
+	c.handleInput("down"); c.handleInput("right"); // expand folder/sub
+	c.handleInput("down"); // folder/sub/deep.txt
+	const lines = h.render().split("\n").map(l => l.slice(0, 40));
+	const at = name => lines.find(l => l.includes(name));
+	assert.match(at("folder/"), /^│  ▾ folder\/ /);
+	assert.match(at("sub/"), /^│  ├╴▾ sub\/ /);
+	assert.match(at("deep.txt"), /^│  │ └╴  deep\.txt /, "rail continues because x.txt follows sub/");
+	assert.match(at("x.txt"), /^│  └╴  x\.txt /);
+	assert.match(at("b.txt"), /^│    b\.txt /, "top level has no guides");
+	assert.match(lines[3], /│ Explorer · pi-explorer-t.* › … › sub │/, "middle crumbs collapse, the root name shortens, the current folder stays");
+	c.handleInput("home");
+	assert.match(h.render().split("\n")[3], new RegExp(`Explorer · ${path.basename(h.root)} +│`), "root-level selection shows only the root crumb");
+	c.handleInput("down");
+	assert.match(h.render().split("\n")[3], /Explorer · pi-explorer-test\S* › folder +│/);
+});
+
+test("coloured themes step guides and ribbon through the frame bands; long paths elide the middle", async t => {
+	const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+	const { getThemeByName } = await import(`${bundledModules()}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
+	const theme = getThemeByName("dark");
+	const { matchesKey: _keys, ...rest } = utils; // keep the harness's plain key names
+	const h = setup(t, {}, { ...rest, theme });
+	const deep = path.join(h.root, "folder", "alpha-long-name", "beta-long-name", "gamma-long-name");
+	fs.mkdirSync(deep, { recursive: true });
+	fs.writeFileSync(path.join(deep, "leaf.txt"), "leaf");
+	await h.open();
+	const c = h.component();
+	for (let i = 0; i < 4; i++) { c.handleInput("right"); c.handleInput("down"); }
+	const out = c.render(120);
+	for (const line of out) assert.ok(utils.visibleWidth(line) <= 120);
+	const plain = out.map(stripAnsi);
+	const title = plain[3].slice(0, 40);
+	assert.match(title, /Explorer · .*… .*gamma-long/, title);
+	const leftTitle = out[3].slice(0, out[3].indexOf("│", out[3].indexOf("│") + 1));
+	assert.ok(!/38;2;|48;2;/.test(leftTitle), "ribbon uses xterm-256 bands only");
+	assert.ok((leftTitle.match(/48;5;\d+/g) ?? []).length >= 3, "one background band per crumb");
+	const connector = depth => out.slice(4).find(l => stripAnsi(l).slice(0, 40).includes(["alpha", "beta", "gamma", "leaf"][depth - 1]))
+		.match(/38;5;(\d+)m└╴/)[1];
+	const bands = new Set([1, 2, 3, 4].map(connector));
+	assert.equal(bands.size, 4, `guides change colour by depth: ${[...bands]}`);
+});
+
+const PNG_QUAD = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAB3RJTUUH6gsWCzUXVB4DhgAAAEBJREFUSMdjfGCgwEAKcJhAmnomklSTAUYtGLVg1IJRC0YtoAZgcRA4QJKGCwYCg8sHoxaMWjBqwagFoxZQAwAA3SkEgqFa3tMAAAAASUVORK5CYII=", "base64");
+test("PNG/JPEG files preview as half-block pictures decoded in the background; bad images explain themselves", async t => {
+	const utils = await import(`${bundledModules()}/@earendil-works/pi-tui/dist/index.js`);
+	const h = setup(t, {}, { truncateToWidth: utils.truncateToWidth, visibleWidth: utils.visibleWidth, wrapTextWithAnsi: utils.wrapTextWithAnsi, colorToRgb: utils.colorToRgb });
+	fs.writeFileSync(path.join(h.root, "c-pic.png"), PNG_QUAD);
+	fs.writeFileSync(path.join(h.root, "d-bad.jpg"), "not really a jpeg");
+	await h.open();
+	const c = h.component();
+	c.handleInput("down"); c.handleInput("down"); // folder, b.txt, c-pic.png
+	assert.match(stripAnsi(h.render()), /Decoding image…/);
+	const until = async (re) => {
+		for (let i = 0; i < 400 && !re.test(stripAnsi(h.render())); i++) await new Promise(r => setTimeout(r, 5));
+		return h.render();
+	};
+	const shown = await until(/PNG · 32×32/);
+	const plain = stripAnsi(shown);
+	assert.match(plain, /PREVIEW · c-pic\.png/);
+	assert.match(plain, /PNG · 32×32 · 140 B/);
+	assert.match(plain, /[▀▄█]{10,}/, "picture rows");
+	assert.ok(/\x1b\[38;5;\d+m/.test(shown) && !/38;2;/.test(shown), "stepped xterm-256 colour");
+	for (const line of c.render(120)) assert.ok(utils.visibleWidth(line) <= 120);
+	c.handleInput("down");
+	assert.match(stripAnsi(await until(/Image preview unavailable/)), /Image preview unavailable \(not a PNG or JPEG file\) · press o/);
+	c.handleInput("up");
+	assert.match(stripAnsi(h.render()), /PNG · 32×32/, "decoded images are cached");
+	h.tui.terminal.columns = 100; // narrow preview pane: facts move to the position row
+	assert.match(stripAnsi(c.render(100).join("\n")), /PREVIEW · c-pic\.png[\s\S]*· PNG · 32×32/);
+	c.handleInput("escape");
+	assert.equal(h.closed(), 1);
 });

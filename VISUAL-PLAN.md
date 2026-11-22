@@ -192,13 +192,38 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
   `tsc --strict` is clean for both files (one pre-existing error in `extensions-manager/index.ts`).
 
 ### Lane B: File explorer
-**Status:** todo · **Owns:** `extensions/file-explorer.ts`, its tests, new image-decoder helper files
-- [ ] **#7** depth-coloured tree guides + breadcrumb path ribbon. No file-type glyphs.
-- [ ] **#18** PNG/JPEG half-block preview. Pure-JS decoders only (no native deps:
+**Status:** done · **Owns:** `extensions/file-explorer.ts`, its tests, new image-decoder helper files
+- [x] **#7** depth-coloured tree guides + breadcrumb path ribbon. No file-type glyphs.
+- [x] **#18** PNG/JPEG half-block preview. Pure-JS decoders only (no native deps:
   must work in Gondolin). No SVG. Size cap, decode on select, cache.
   New npm deps go in Handoff (Wave 3 wires them up).
 
-**Handoff:** —
+**Handoff:**
+- **No npm deps.** Decoders are hand-written in `extensions/shared/image-preview.ts` (node:zlib + worker_threads only):
+  PNG (all colour types/depths, tRNS, Adam7, partial on truncation), baseline + progressive Huffman JPEG
+  (grey, YCbCr, RGB, Adobe CMYK/YCCK, restart markers). Arithmetic/lossless JPEG → "unavailable" message.
+  JPEGs ≥ 8×box decode DC only (1/8 scale) and skip progressive AC scans. Caps: 24 MB file, 64 MP.
+  Decoding runs in one lazy `Worker` (eval of `imagePreviewDecoder.toString()`, so the decoder must stay
+  self-contained; a test checks it), newest request wins, LRU of 16 thumbnails (≤ 200 px), worker stops when
+  the panel closes. Falls back to an async main-thread decode if workers are unavailable.
+- **Rendering:** `▀` half-blocks, xterm-256 via `ornament.xterm256`, no dithering (stepped bands), transparent pixels
+  stay on the terminal background; memoised per (file, cols, rows).
+- **Explorer changes:** tree guides `│ ├╴ └╴` keep 2 columns per level (layout/mouse rows unchanged); the title row
+  is `Explorer · ` + a background-band breadcrumb ribbon of the selected row's folder (middle crumbs → `…`, then
+  root/last shortened). Wide preview pane (≥ 68 cols) adopts the notched tab (`PREVIEW · path`) and uses the
+  freed row for file facts (`Text · N lines · size`, `PNG · W×H · size`, `Folder · open`). Keys/focus unchanged.
+- **Local helper to move into `ornament.ts`:** `depthBands(theme)` in `file-explorer.ts`: 6 stepped bands
+  accent → success → warning → accent (the frame gradient is too subtle per level), cached per theme.
+- **New files (approve in `.gitignore` + `public-files.json`; `extensions/shared` already deploys):**
+  `extensions/shared/image-preview.ts`, `extensions/tests/image-preview.test.mjs`,
+  `extensions/tests/visual-lane-b.test.mjs`, `extensions/tests/visual-lane-b-fixtures.mjs`,
+  `extensions/tests/__snapshots__/explorer.txt`, `extensions/tests/__snapshots__/explorer-image.txt`.
+- **Preview script:** add `Object.assign(fixtures, laneBFixtures)` (from `visual-lane-b-fixtures.mjs`) in
+  `visual-fixtures.mjs` so `visual-preview.mjs explorer|explorer-image` works.
+- **Tests:** `file-explorer.test.mjs` now also inlines `shared/image-preview.ts` and passes `zlib`, `Worker`,
+  `colorToRgb` into the vm; one assertion moved (`PREVIEW` is in the tab row now). Full suite: 213 pass,
+  same 3 sandbox-only failures as Wave 1.
+- **README:** mention PNG/JPEG preview + tree guides in the file-explorer row.
 
 ### Lane C: Footer & prompts
 **Status:** todo · **Owns:** `extensions/status-footer.ts`, `extensions/permission-gate.ts`,
@@ -280,3 +305,4 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 - 2026-11-22: Wave 1 done: ornament kit, panel #1/#3, snapshots, preview script, lane clones.
 - 2026-11-22: restructured into waves/lanes with "do wave N / do lane X" commands.
 - 2026-11-22: user approved local commits on visual branches (rule 8).
+- 2026-11-22: Lane B done: tree guides, breadcrumb ribbon, pure-JS PNG/JPEG half-block preview.

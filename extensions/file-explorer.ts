@@ -6,6 +6,8 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { PANEL, panelChrome, panelScreen, panelOverlay, panelViewport } from "./shared/panel";
+import { bands, borderBands, cached, ink, inkBg, palette } from "./shared/ornament";
+import { IMAGE_PREVIEW, createImagePreviewLoader, imagePreviewKind, renderImagePreview } from "./shared/image-preview";
 
 // shared with git-changes.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -42,6 +44,7 @@ function saveShowHidden(v: boolean) {
  *   .         toggle hidden files (tree and Git status auto-refresh every 3s while open)
  *   c         clear change markers
  *   Selecting files automatically previews text (rendered Markdown for .md/.markdown) to the right of the tree.
+ *   PNG/JPEG files preview as half-block pictures (decoded in a background worker, cached).
  *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
  *   z         toggle full-screen Zen reader (100 content columns); z/Esc returns to prior pane.
  * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, ←/Esc/q return to tree.
@@ -56,6 +59,9 @@ function saveShowHidden(v: boolean) {
  *
  * Files changed by the agent (write/edit tools) are marked A/M and their
  * folders are auto-expanded; git status decorations are shown when in a repo.
+ *
+ * Look: tree guides (├╴ └╴ │) step through the frame gradient by depth, and the title row is a
+ * breadcrumb ribbon (root › dir › …) of the selected row's folder in the same depth colours.
  */
 
 const ZEN_CONTENT_WIDTH = 100;
@@ -72,6 +78,8 @@ interface Row {
 	name: string;
 	depth: number;
 	isDir: boolean;
+	last?: boolean; // last entry in its folder (└╴ instead of ├╴)
+	rails?: boolean[]; // per ancestor level below the root: draw a │ continuation line
 }
 
 export default function fileExplorer(pi: ExtensionAPI) {
@@ -105,6 +113,11 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	let previewNumbers: (number | undefined)[] = [];
 	let previewNumberWidth = 2;
 	let previewMarkdown: Markdown | undefined;
+	// PNG/JPEG preview: decoded off the main thread, rendered as half-blocks (memo per size).
+	let previewImage: { key: string; abs: string; kind: "png" | "jpeg"; size: number } | undefined;
+	let imageLoader: ReturnType<typeof createImagePreviewLoader> | undefined;
+	let imageLines: { key: string; lines: string[] } | undefined;
+	let previewSize: number | undefined;
 	let renderedListWidth = PANEL_WIDTH;
 	let tuiRef: any | undefined;
 	let panelComp: any | undefined;
@@ -154,13 +167,15 @@ export default function fileExplorer(pi: ExtensionAPI) {
 	const rows = (): Row[] => {
 		if (rowsCache) return rowsCache;
 		const out: Row[] = [];
-		const walk = (dir: string, depth: number) => {
-			for (const r of listDir(dir)) {
-				out.push({ ...r, depth });
-				if (r.isDir && expanded.has(r.abs)) walk(r.abs, depth + 1);
-			}
+		const walk = (dir: string, depth: number, rails: boolean[]) => {
+			const entries = listDir(dir);
+			entries.forEach((r, i) => {
+				const last = i === entries.length - 1;
+				out.push({ ...r, depth, last, rails });
+				if (r.isDir && expanded.has(r.abs)) walk(r.abs, depth + 1, depth === 0 ? [] : [...rails, !last]);
+			});
 		};
-		walk(root, 0);
+		walk(root, 0, []);
 		rowsCache = out;
 		return out;
 	};
@@ -311,10 +326,19 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		previewKey = key;
 		previewReadable = false;
 		previewMarkdown = undefined;
+		previewImage = undefined;
+		previewSize = stat?.size;
 		previewWidth = -1;
 		if (!sameFile) previewOffset = 0;
 		previewText = !row || row.isDir ? "Select a file to preview." : !enabled ? "Text preview disabled · press o to open externally." : "Preview unavailable · press o to open externally.";
 		if (!row || row.isDir || !enabled) { viewerFocused = false; return; }
+		const imageKind = imagePreviewKind(row.name);
+		if (imageKind && stat?.isFile()) {
+			if (stat.size > IMAGE_PREVIEW.maxBytes) { previewText = "Image too large to preview · press o to open externally."; return; }
+			previewImage = { key, abs: row.abs, kind: imageKind, size: stat.size };
+			previewText = "Decoding image…";
+			return;
+		}
 		try {
 			// Bound reads and avoid devices/pipes; binary/large files stay in the browser.
 			if (!stat?.isFile() || stat.size > 2 * 1024 * 1024) return;
@@ -433,6 +457,10 @@ export default function fileExplorer(pi: ExtensionAPI) {
 						previewMarkdown = undefined;
 						previewLines = [];
 						previewNumbers = [];
+						previewImage = undefined;
+						imageLines = undefined;
+						imageLoader?.dispose(); // stops the decoder worker; reopened lazily
+						imageLoader = undefined;
 						stopPolling();
 						unpatchOutsideClick?.();
 						handle = undefined;
@@ -644,6 +672,109 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		return out;
 	};
 
+	// ---------- ornament: tree guides, breadcrumb ribbon, file facts, image body ----------
+
+	/**
+	 * Six stepped xterm-256 bands for tree levels: accent → success → warning → back toward accent.
+	 * The frame gradient (accent → success) is too subtle per level, so this widens the hue walk.
+	 * Local helper (ornament.ts is frozen); empty without concrete theme colours.
+	 */
+	const depthBands = (theme: any): number[] => !borderBands(theme).length ? [] : cached(theme, "explorer:depth", () => {
+		const p = palette(theme);
+		const walk = [...bands(p.accent, p.success, 3), ...bands(p.success, p.warning, 3).slice(1), bands(p.warning, p.accent, 3)[1]!];
+		return walk.filter((band, i) => band !== walk[i - 1]);
+	});
+	const depthBand = (level: number): number | undefined => {
+		const steps = depthBands(themeRef);
+		return steps.length ? steps[level % steps.length] : undefined;
+	};
+	const depthInk = (level: number, text: string) => {
+		const band = depthBand(level);
+		return band === undefined ? themeRef.fg("dim", text) : ink(band, text);
+	};
+
+	/** │ rails for open ancestors, then ├╴/└╴ under the parent's icon. Always 2 columns per level. */
+	const treeGuides = (r: Row): string => {
+		if (!r.depth) return "";
+		let out = "";
+		for (let i = 0; i < r.depth - 1; i++) out += r.rails?.[i] ? depthInk(i + 1, "│ ") : "  ";
+		return out + depthInk(r.depth, r.last ? "└╴" : "├╴");
+	};
+
+	/** Black or white text for an xterm-256 background band. */
+	const bandText = (index: number) => {
+		const L = [0, 95, 135, 175, 215, 255];
+		const [r, g, b] = index >= 232 ? Array(3).fill(8 + 10 * (index - 232))
+			: index >= 16 ? [L[Math.floor((index - 16) / 36)]!, L[Math.floor((index - 16) / 6) % 6]!, L[(index - 16) % 6]!]
+			: [index === 7 || index >= 9 ? 220 : 60, 60, 60];
+		return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5 ? 16 : 231;
+	};
+
+	/**
+	 * Title row: "Explorer ·" then a ribbon of the selected row's folder path (root › dir › …), one stepped
+	 * band per level matching the tree guides. Middle crumbs collapse to … when it does not fit.
+	 */
+	const titleRibbon = (row: Row | undefined, width: number): string => {
+		const th = themeRef;
+		const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
+		const rel = row ? path.relative(root, path.dirname(row.abs)) : "";
+		let crumbs = [path.basename(root) || root, ...(rel && !rel.startsWith("..") ? rel.split(path.sep) : [])].map(clean);
+		const levels = crumbs.map((_, i) => i);
+		const prefix = "Explorer · ";
+		const steps = depthBands(th);
+		// Width: coloured crumbs are padded " name ", plain ones are joined by " › ".
+		const avail = Math.max(1, width - visibleWidth(prefix));
+		const size = () => crumbs.reduce((n, c) => n + visibleWidth(c), 0) + (steps.length ? 2 * crumbs.length : 3 * (crumbs.length - 1));
+		let elided = false;
+		while (size() > avail && crumbs.length > (elided ? 3 : 2)) {
+			if (!elided) { crumbs.splice(1, 1, "…"); elided = true; }
+			else { crumbs.splice(2, 1); levels.splice(2, 1); }
+		}
+		// Still too wide: shorten the root crumb first, then the current folder.
+		for (const index of [0, crumbs.length - 1]) {
+			const over = size() - avail;
+			if (over <= 0) break;
+			crumbs[index] = truncateToWidth(crumbs[index]!, Math.max(1, visibleWidth(crumbs[index]!) - over), "…");
+		}
+		if (!steps.length) return th.bold(prefix + crumbs.join(" › "));
+		const ribbon = crumbs.map((c, i) => {
+			const band = depthBand(levels[i] ?? i)!;
+			return inkBg(band, ink(bandText(band), i === 0 ? th.bold(` ${c} `) : ` ${c} `));
+		}).join("");
+		return th.bold(prefix) + ribbon;
+	};
+
+	const formatSize = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
+	/** One-line facts for the wide preview header: kind · size · lines or pixels. */
+	const previewFacts = (row: Row | undefined, imageInfo?: string): string => {
+		const th = themeRef;
+		if (!row) return "";
+		if (row.isDir) return th.fg("muted", `${th.fg("accent", "Folder")} · ${expanded.has(row.abs) ? "open" : "closed"}`);
+		if (imageInfo) return th.fg("muted", imageInfo);
+		const size = previewSize === undefined ? "" : formatSize(previewSize);
+		if (!previewReadable) return th.fg("muted", size);
+		const kind = previewMarkdown ? "Markdown" : "Text";
+		const lines = previewText.split("\n").length;
+		return th.fg("muted", `${th.fg("accent", kind)} · ${lines} line${lines === 1 ? "" : "s"}${size ? ` · ${size}` : ""}`);
+	};
+
+	/** Half-block picture for the selected PNG/JPEG (decoded in the background), or undefined. */
+	const imageBody = (cols: number, rowsAvailable: number): { lines: string[]; info: string } | undefined => {
+		const img = previewImage;
+		if (!img) return undefined;
+		imageLoader ??= createImagePreviewLoader(() => tuiRef?.requestRender());
+		const result = imageLoader.get(img.key, img.abs);
+		const kind = img.kind.toUpperCase();
+		if (!result) return { lines: [themeRef.fg("muted", "Decoding image…")], info: `${kind} · ${formatSize(img.size)}` };
+		if (!result.ok) {
+			return { lines: [themeRef.fg("muted", `Image preview unavailable (${result.error}) · press o to open externally.`)], info: `${kind} · ${formatSize(img.size)}` };
+		}
+		const memo = `${img.key}:${cols}:${rowsAvailable}`;
+		if (imageLines?.key !== memo) imageLines = { key: memo, lines: renderImagePreview(result.image, cols, rowsAvailable) };
+		return { lines: imageLines.lines, info: `${kind} · ${result.image.width}×${result.image.height} · ${formatSize(img.size)}` };
+	};
+
 	const render = (width: number): string[] => {
 		syncPreview();
 		if (zen) return renderZen(width);
@@ -666,14 +797,13 @@ export default function fileExplorer(pi: ExtensionAPI) {
 
 		const fit = (s: string) => truncateToWidth(s, inner, "…", true);
 
-		const title = `Explorer · ${path.basename(root) || root}`;
-		const out: string[] = [chrome.border(true), chrome.frame(th.bold(title))];
+		const out: string[] = [chrome.border(true), chrome.frame(titleRibbon(list[selected], inner))];
 
 		for (let i = 0; i < h; i++) {
 			const r = list[scroll + i];
 			let line = "";
 			if (r) {
-				const indent = "  ".repeat(r.depth);
+				const indent = treeGuides(r);
 				const isRef = !r.isDir && refs.has(path.relative(root, r.abs));
 				const icon = r.isDir ? (expanded.has(r.abs) ? "▾ " : "▸ ") : isRef ? "@ " : "  ";
 				const mark = r.isDir ? (dirHasChanges(r.abs) ? "•" : "") : (markOf(r.abs) ?? "");
@@ -687,7 +817,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 								: r.isDir
 									? "accent"
 									: "text";
-				const nameW = Math.max(1, inner - visibleWidth(indent + icon) - (mark ? 2 : 0) - 1);
+				const nameW = Math.max(1, inner - 2 * r.depth - visibleWidth(icon) - (mark ? 2 : 0) - 1);
 				const label = truncateToWidth(r.name + (r.isDir ? "/" : ""), nameW, "…");
 				const pad = " ".repeat(Math.max(0, nameW - visibleWidth(label)));
 				const isSel = scroll + i === selected;
@@ -710,15 +840,20 @@ export default function fileExplorer(pi: ExtensionAPI) {
 		const frame = previewChrome.frame;
 		const row = list[selected];
 		const label = (row ? path.relative(root, row.abs) : "Preview").replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
-		const previewTitle = truncateToWidth(` ${viewerFocused ? "READER" : "PREVIEW"} · ${label} `, pw - 2);
+		const titleText = `${viewerFocused ? "READER" : "PREVIEW"} · ${label}`;
 		const hintText = viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 lines · z zen · ← browser" : "→ focus preview · z zen";
+		const image = imageBody(previewChrome.inner, h);
 		const position = previewReadable ? ` · ${previewMarkdown ? "rows " : ""}${previewOffset + 1}–${Math.min(previewLines.length, previewOffset + h)}/${previewLines.length}` : "";
+		// Wide panes carry the title in the notched tab and use the freed row for file facts.
+		const header = previewChrome.narrow
+			? [previewChrome.border(true), frame(th.bold(truncateToWidth(` ${titleText} `, pw - 2)))]
+			: [previewChrome.border(true, titleText), frame(previewFacts(row, image?.info))];
 		const preview = [
-			previewChrome.border(true), frame(th.bold(previewTitle)),
+			...header,
 			...Array.from({ length: h }, (_, i) => {
-				return frame(previewLine(previewOffset + i, gutterWidth()));
+				return frame(image ? image.lines[i] ?? "" : previewLine(previewOffset + i, gutterWidth()));
 			}),
-			frame(th.fg("muted", position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
+			frame(th.fg("muted", image && previewChrome.narrow ? ` · ${image.info}` : position)), frame(th.fg("muted", hintText)), previewChrome.border(false),
 		];
 		return panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef).finish(out.map((line, i) => chrome.fit(line, w) + preview[i]!));
 	};
