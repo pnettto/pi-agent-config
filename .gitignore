@@ -124,3 +124,9 @@
 !/extensions/sandbox/violations.ts
 !/extensions/sandbox/mask.ts
 !/extensions/tests/sandbox.test.mjs
+!/extensions/shared/image-preview.ts
+!/extensions/tests/image-preview.test.mjs
+!/extensions/tests/visual-lane-b.test.mjs
+!/extensions/tests/visual-lane-b-fixtures.mjs
+!/extensions/tests/__snapshots__/explorer.txt
+!/extensions/tests/__snapshots__/explorer-image.txt
