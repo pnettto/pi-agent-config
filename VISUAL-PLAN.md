@@ -183,14 +183,46 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 **Handoff:** —
 
 ### Lane D: Models & moods
-**Status:** todo · **Owns:** `extensions/models.ts`, `themes/` (new variants), new `extensions/moods.ts`, their tests
-- [ ] **#8** `/m` model cards: cost + context bars, ★ for In Focus, shadow on
+**Status:** done · **Owns:** `extensions/models.ts`, `themes/` (new variants), new `extensions/moods.ts`, their tests
+- [x] **#8** `/m` model cards: cost + context bars, ★ for In Focus, shadow on
   selection. No speed bar; registry data only.
-- [ ] **#20** moods (aurora / ember / tide / paper) with live preview + auto by time
+- [x] **#20** moods (aurora / ember / tide / paper) with live preview + auto by time
   of day. If [API findings](#api-findings) show no public live switch, ship static
   themes only and note it in Handoff.
 
-**Handoff:** —
+**Handoff:**
+- **New files:** `extensions/moods.ts`, `themes/aurora.json`, `themes/ember.json`, `themes/tide.json`,
+  `themes/paper.json`, `extensions/tests/visual-lane-d.test.mjs`, `extensions/tests/__snapshots__/moods.txt`.
+  The pre-commit publication hook blocks unapproved files, so with the user's OK (exception to rule 10) they are
+  **already approved** in `.gitignore` + `public-files.json` on this branch; expect small merge conflicts there.
+- **`resources.json`:** add `extensions/moods.ts` to `extensions` and the 4 theme files to `themes`
+  (themes are listed per file). `/mood` reports "not installed" until they are deployed.
+- **README:** new row `moods.ts`: `/mood` picker (Auto / Aurora / Ember / Tide / Paper), `/mood <name|auto>`
+  applies directly; Auto = tide 06–16, ember 16–21, aurora 21–06, checked on session start and prompt start
+  (no timer), paused while a non-mood theme is active. Update the `/m` row: retro model card (★/☆ title tab,
+  log-scale context/output bars, cost bars vs. the priciest listed model, drop shadow), ★ before In Focus
+  list entries. Layout line: `themes/` now also holds the 4 moods.
+- **Bug for `ornament.ts` (blocks correct colours after any theme switch):** `cached(theme, …)` keys on the
+  object it gets, but `ctx.ui.custom` passes Pi's global `theme` **Proxy**, whose identity never changes. So
+  `palette`, `borderBands`, `pulseBands` and `panelChrome().border` stay in the old colours after `/mood`,
+  Auto or `/settings` switch themes (until `/reload`). One-line fix in `cached`: key on
+  `(theme as { colors?: object }).colors ?? theme` (`Theme.colors` is a new frozen object per instance).
+  `models.ts` already does this locally; the moods panel avoids it by rendering with concrete Theme instances.
+- **Local helpers to consider moving:** `models.ts` `detailMeasure(width)` mirrors `createBrowserPanel`'s
+  detail column so the card never wraps; cleaner would be `details(item, width)` in `panel.ts`. `renderModelCard`
+  has a column-aware gradient edge (same as panel's `inkCols`) and a stepped bar (`█` fill per band, `░` track),
+  both good `ornament.ts` candidates (`bar(fraction, width, steps)`).
+- **Preview script:** add a `moods` fixture to `visual-fixtures.mjs` (`createMoodPanel` with themes from
+  `loadThemeFromPath('themes/<name>.json')`). Lane D's fixtures live in `visual-lane-d.test.mjs` only.
+- **Touched outside Owns:** `extensions/tests/panel.test.mjs` (row regex accepts the ★ prefix) and
+  `extensions/tests/__snapshots__/models.txt` (card).
+- **Decisions:** live switch is public, so moods apply live. Because the panel is full-screen, the preview is
+  the panel itself re-rendered in the highlighted mood (frame, swatches, sample chat/code/diff/tool rows);
+  Pi's theme only changes on Enter via `setTheme(name)` (persisted like `/settings`), so Esc never writes
+  settings or clobbers a `light/dark` theme pair. Auto stays dark (tide/ember/aurora): paper is a light theme
+  and the clock cannot change the terminal background, so it is manual only. Mood gradients were tuned to give
+  ≥ 4 distinct xterm-256 frame bands each (tested).
+- **Tests:** 209 pass (201 + 8 new); the same 3 sandbox-only failures as Wave 1.
 
 ### Lane E: New surfaces
 **Status:** todo · **Owns:** new `extensions/ctx.ts`, `extensions/which-key.ts`,

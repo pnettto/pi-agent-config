@@ -45,6 +45,7 @@
   "extensions/hawk-report/posting.mjs",
   "extensions/hawk-report/posting.test.mjs",
   "extensions/models.ts",
+  "extensions/moods.ts",
   "extensions/notify.ts",
   "extensions/permission-gate.ts",
   "extensions/perms.ts",
@@ -81,10 +82,12 @@
   "extensions/tests/prose-width.test.mjs",
   "extensions/tests/inline-panel.mjs",
   "extensions/tests/visual-fixtures.mjs",
+  "extensions/tests/visual-lane-d.test.mjs",
   "extensions/tests/visual.test.mjs",
   "extensions/tests/__snapshots__/browser.txt",
   "extensions/tests/__snapshots__/btw.txt",
   "extensions/tests/__snapshots__/models.txt",
+  "extensions/tests/__snapshots__/moods.txt",
   "extensions/tests/__snapshots__/page.txt",
   "extensions/tests/__snapshots__/perms.txt",
   "extensions/tests/__snapshots__/questionnaire.txt",
@@ -103,6 +106,10 @@
   "scripts/test_public.py",
   "setup.sh",
   "sounds/Kalimba.mp3",
+  "themes/aurora.json",
+  "themes/ember.json",
+  "themes/paper.json",
   "themes/pnetto-dark.json",
-  "themes/pnetto-light.json"
+  "themes/pnetto-light.json",
+  "themes/tide.json"
 ]
