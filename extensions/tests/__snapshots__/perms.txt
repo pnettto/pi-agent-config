@@ -1,0 +1,93 @@
+=== perms @ 60 ===
+
+
+╭──────────────────────────────────────────────────────────╮
+│ Session permissions                                      │
+│ / Search                                                 │
+│ Skip approval for · selected                             │
+│ Skip approval for ────────────────────────────────────── │
+│ › [ ] accounts ·                                         │
+│   [ ] commits                                            │
+│   [ ] deletions                                          │
+│   [ ] dangerous-shell ▸                                  │
+│   [ ] time-limit                                         │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│ 1 / 5 · Every approval asks                              │
+│ ↑↓ select · Enter select · → details · Tab focus · / ... │
+╰──────────────────────────────────────────────────────────╯
+
+
+=== perms @ 120 ===
+
+
+╭──┤ Session permissions ├─────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                             / Search │
+│                               │ Details                                                                              │
+│ Skip approval for ─────────── │    accounts                                                                          │
+│ › [ ] accounts ·              │    Use brokered host account credentials                                             │
+│   [ ] commits                 │                                                                                      │
+│   [ ] deletions               │    Asks each time                                                                    │
+│   [ ] dangerous-shell ▸       │    Not active: needs Gondolin                                                        │
+│   [ ] time-limit              │                                                                                      │
+│                               │    Gate                                                                              │
+│                               │    Gondolin credential broker: asks before a VM command's HTTPS request uses a host  │
+│                               │    account token.                                                                    │
+│                               │    Tokens never enter the VM either way; this only skips the question.               │
+│                               │                                                                                      │
+│                               │    Prompted 0 times this session.                                                    │
+│                               │                                                                                      │
+│                               │    Presets                                                                           │
+│                               │    n  Ask everything                                                                 │
+│                               │    t  Trusted dev: accounts, commits, time-limit                                     │
+│                               │    a  Allow all: accounts, commits, deletions, dangerous-shell, time-limit           │
+│                               │                                                                                      │
+│                               │    Grants live in memory only and end with the session. Protected paths always stay  │
+│                               │    blocked.                                                                          │
+│ 1 / 5 · Every approval asks                                                                                          │
+│ ↑↓ select · Enter select · → details · Tab focus · / search · Space toggle · e items · a all · t trusted · n ask ... │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+=== perms @ 180 ===
+
+
+╭──┤ Session permissions ├─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                         / Search │
+│                               │ Details                                                                                                                                          │
+│ Skip approval for ─────────── │    accounts                                                                                                                                      │
+│ › [ ] accounts ·              │    Use brokered host account credentials                                                                                                         │
+│   [ ] commits                 │                                                                                                                                                  │
+│   [ ] deletions               │    Asks each time                                                                                                                                │
+│   [ ] dangerous-shell ▸       │    Not active: needs Gondolin                                                                                                                    │
+│   [ ] time-limit              │                                                                                                                                                  │
+│                               │    Gate                                                                                                                                          │
+│                               │    Gondolin credential broker: asks before a VM command's HTTPS request uses a host account token.                                               │
+│                               │    Tokens never enter the VM either way; this only skips the question.                                                                           │
+│                               │                                                                                                                                                  │
+│                               │    Prompted 0 times this session.                                                                                                                │
+│                               │                                                                                                                                                  │
+│                               │    Presets                                                                                                                                       │
+│                               │    n  Ask everything                                                                                                                             │
+│                               │    t  Trusted dev: accounts, commits, time-limit                                                                                                 │
+│                               │    a  Allow all: accounts, commits, deletions, dangerous-shell, time-limit                                                                       │
+│                               │                                                                                                                                                  │
+│                               │    Grants live in memory only and end with the session. Protected paths always stay blocked.                                                     │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│ 1 / 5 · Every approval asks                                                                                                                                                      │
+│ ↑↓ select · Enter select · → details · Tab focus · / search · Space toggle · e items · a all · t trusted · n ask all · Enter apply · Esc close                                   │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+

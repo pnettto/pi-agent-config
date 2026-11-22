@@ -51,7 +51,8 @@ test('shared browser respects dimensions and both themes, including focused narr
 });
 test('shared browser search, clear, pane focus, scrolling and Escape contract', () => {
  const h = browser();
- assert.match(strip(h.panel.render(104)[1]), /Example\s+\/ Search/);
+ assert.match(strip(h.panel.render(104)[0]), /^╭──┤ Example ├─+╮$/);
+ assert.match(strip(h.panel.render(104)[1]), /^│\s+\/ Search/);
  h.panel.handleInput('/'); for (const c of 'beta') h.panel.handleInput(c);
  h.panel.handleInput('\r'); assert.match(text(h), /1 \/ 1/);
  h.panel.handleInput('\x7f'); assert.match(text(h), /1 \/ 2/);

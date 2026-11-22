@@ -70,6 +70,7 @@
 !/extensions/shared/removal-session.ts
 !/extensions/shared/report-state.mjs
 !/extensions/shared/panel.ts
+!/extensions/shared/ornament.ts
 !/extensions/shared/PANELS.md
 !/extensions/shared/perms.ts
 !/extensions/shared/perms-panel.ts
@@ -84,6 +85,17 @@
 !/extensions/tests/perms.test.mjs
 !/extensions/tests/panel.test.mjs
 !/extensions/tests/prose-width.test.mjs
+!/extensions/tests/inline-panel.mjs
+!/extensions/tests/visual-fixtures.mjs
+!/extensions/tests/visual.test.mjs
+!/extensions/tests/__snapshots__/
+!/extensions/tests/__snapshots__/browser.txt
+!/extensions/tests/__snapshots__/btw.txt
+!/extensions/tests/__snapshots__/models.txt
+!/extensions/tests/__snapshots__/page.txt
+!/extensions/tests/__snapshots__/perms.txt
+!/extensions/tests/__snapshots__/questionnaire.txt
+!/extensions/tests/__snapshots__/tool-calls.txt
 !/extensions/yolo.ts
 !/prompts/report.md
 !/public-files.json
@@ -93,6 +105,7 @@
 !/scripts/manage-pi-launcher.py
 !/scripts/test_pi_launcher.py
 !/scripts/setup.py
+!/scripts/visual-preview.mjs
 !/setup.sh
 !/scripts/test_public.py
 !/themes/pnetto-dark.json

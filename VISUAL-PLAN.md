@@ -1,6 +1,6 @@
 # Visual refresh: plan
 
-**Status: planned. Nothing implemented yet. Next: Wave 1.**
+**Status: Wave 1 done. Next: Wave 2 lanes A–E (in parallel).**
 
 ## How to use this plan (agents: read first)
 
@@ -60,7 +60,7 @@ behaviour unchanged.
 
 ## Wave 1: Foundation
 
-**Status:** todo · **Branch:** `visual-refresh` (create from `main`) · **Runs in:** main checkout
+**Status:** done · **Branch:** `visual-refresh` · **Runs in:** main checkout
 
 **Prerequisites:** rule 8 approved (done). The first commit on `visual-refresh` must
 contain exactly: `VISUAL-PLAN.md`, `AGENTS.md` (pointer), `.gitignore` +
@@ -71,35 +71,64 @@ contain exactly: `VISUAL-PLAN.md`, `AGENTS.md` (pointer), `.gitignore` +
 (snapshot helpers), `scripts/visual-preview.mjs` (new), this file.
 
 **Tasks**
-- [ ] Create branch `visual-refresh`; commit the plan + `AGENTS.md` pointer.
-- [ ] **API check** in the installed Pi docs
+- [x] Create branch `visual-refresh`; commit the plan + `AGENTS.md` pointer (6fa1891).
+- [x] **API check** in the installed Pi docs
   (`~/.pi/agent/install/releases/<version>/node_modules/@earendil-works/pi-coding-agent/docs`
   and `examples/extensions/`). Record results in [API findings](#api-findings):
   `ctx.ui.setHeader` (#2), live theme switching (#20),
   `ctx.ui.setHiddenThinkingLabel` (#16), next-key capture overlay (#15).
-- [ ] `shared/ornament.ts`: palette from the active theme, `bands(from, to, n)` stepped
+- [x] `shared/ornament.ts`: palette from the active theme, `bands(from, to, n)` stepped
   gradient, border and glyph sets, motion helper (frame timer + `requestRender`,
   auto-stop), render cache. Document its interface at the top of the file.
-- [ ] **#1** stepped-gradient border, notched title tab, focused-pane pulse, dimmed
+- [x] **#1** stepped-gradient border, notched title tab, focused-pane pulse, dimmed
   unfocused pane (in `shared/panel.ts`).
-- [ ] **#3** open/close motion (centre unfold/collapse, ~150 ms) in `panelScreen`.
+- [x] **#3** open/close motion (centre unfold/collapse, ~150 ms) in `panelScreen`.
   Input stays responsive.
-- [ ] Snapshot test helpers + snapshots for existing panels at widths 60/120/180.
-- [ ] `scripts/visual-preview.mjs <panel>`: renders a panel with mock data to
+- [x] Snapshot test helpers + snapshots for existing panels at widths 60/120/180.
+- [x] `scripts/visual-preview.mjs <panel>`: renders a panel with mock data to
   stdout so anyone can view it in Ghostty without deploying.
-- [ ] Freeze the ornament interface; commit; create lane clones (see
+- [x] Freeze the ornament interface; commit; create lane clones (see
   [Lane setup](#lane-setup)).
 
-**Handoff:** —
+**Handoff:**
+- **Frozen interface:** `extensions/shared/ornament.ts` (documented at the top): `palette`, `xterm256`,
+  `bands`, `borderBands`, `pulseBands`, `ink`, `inkBg`, `gradient`, `faint`, `GLYPH`, `createMotion`,
+  `createAmbient`, `motionEnabled`, `cached`. Motion is off under `node --test`/non-TTY;
+  tests force it with `globalThis[Symbol.for('pi.ornament.motion')] = true`.
+- **`panel.ts` additions:** `chrome.border(true, tabLabel?)` (notched tab, wide only; `chrome.title()`
+  moves its label into the tab automatically and `finish()` swaps it in); `panelPage` puts its title in
+  the tab on wide layouts (one more body row); `panelDismiss(done)` collapses the newest `panelScreen`
+  then calls `done` (input ignored while collapsing). The browser pulses its divider on a focus change
+  and dims the unfocused pane with `faint`. Panels that build their own top row (explorer, git, extensions
+  manager top) get the gradient frame but need `border(true, title)` to adopt the tab (lanes A/B).
+- **Tests:** in Gondolin, install Pi once:
+  `mkdir -p /tmp/pi && cd /tmp/pi && npm init -y && npm i --prefer-offline @earendil-works/pi-coding-agent@1.5.2 jiti`,
+  then `cd extensions && PI_NODE_MODULES=/tmp/pi/node_modules node --test tests/*.test.mjs extensions-manager/*.test.mjs`.
+  Result after Wave 1: 201 pass. 3 fail only because of the sandbox (deletion-gate: Gondolin node_modules
+  missing; permission-gate, prose-width: hard-coded `~/.pi` install path); the same 3 failed before.
+- **Snapshots:** `extensions/tests/visual.test.mjs` + `visual-fixtures.mjs` (fixtures: browser, page,
+  tool-calls, models, questionnaire, btw, perms) at 60/120/180 columns, ANSI stripped, in
+  `extensions/tests/__snapshots__/`. Update with `UPDATE_SNAPSHOTS=1`. Lanes add fixtures for their
+  own panels in a **new** file (e.g. `tests/visual-lane-a.test.mjs`, importing `visual-fixtures.mjs` and
+  its exported `matchSnapshot` helper pattern) to avoid merge conflicts, and list new files in Handoff.
+- **vm harnesses:** `conf.test.mjs` / `file-explorer.test.mjs` now inline ornament + panel through
+  `tests/inline-panel.mjs`. Code inside `panel.ts`/`ornament.ts` must stay `export const|function` only
+  (no classes/enums) so that inlining keeps working.
+- **Preview:** `PI_NODE_MODULES=/tmp/pi/node_modules node scripts/visual-preview.mjs <panel|all|list> [--width N] [--rows N] [--light]`.
+- **Touched outside Owns (needed to keep tests green):** `extensions/extensions-manager/extensions.test.mjs`
+  (title now in the tab), `extensions/shared/PANELS.md` (ornament section), `.gitignore` + `public-files.json`
+  (approved the new files). README unchanged; Wave 3 updates the table/layout.
+- **Lane clones:** `git -C .lanes/lane-x config core.hooksPath .githooks` is set so the Gitleaks hooks run.
 
 ## API findings
 
-Filled in by Wave 1. Upstream examples suggest these exist; confirm them in the installed version:
-- `ctx.ui.setHeader()` (#2): ?
-- Live theme switch (#20): ?
-- `ctx.ui.setHiddenThinkingLabel()` (#16, collapsed label only): ?
-- `ctx.ui.setWorkingIndicator()` (not in scope; noted for later): ?
-- Next-key capture via `ctx.ui.custom` overlay (#15): ?
+Checked against Pi 1.5.2 (`docs/extensions.md`, `dist/core/extensions/types.d.ts`, examples):
+- `ctx.ui.setHeader(factory | undefined)` (#2): **public** (example `custom-header.ts`).
+- Live theme switch (#20): **public**: `ctx.ui.setTheme(name | Theme)`, `getAllThemes()`, `getTheme(name)` (example `mac-system-theme.ts`).
+- `ctx.ui.setHiddenThinkingLabel(label?)` (#16): **public** (example `hidden-thinking-label.ts`).
+- `ctx.ui.setWorkingIndicator({frames, intervalMs})`: **public**.
+- Next-key capture (#15): **public**: `pi.registerShortcut` for the leader + `ctx.ui.custom(..., {overlay:true})` whose `handleInput` gets the next key; `ctx.ui.onTerminalInput` also exists.
+- Colour math for `ornament.ts`: `theme.colors` (concrete `Color` per token) plus `mixColors`, `colorToRgb`, `indexedColor` exported from `@earendil-works/pi-tui` are public (docs/tui.md "Apply themes correctly").
 
 ## Lane setup
 
@@ -112,6 +141,7 @@ cd ~/Development/pi-agent-config
 for l in a b c d e; do
   git clone -q -b visual-refresh . .lanes/lane-$l
   git -C .lanes/lane-$l switch -c visual/lane-$l
+  git -C .lanes/lane-$l config core.hooksPath .githooks
 done
 ```
 
@@ -218,5 +248,7 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 ## Progress log
 
 - 2026-11-22: plan created. No code changes yet.
+- 2026-11-22: Wave 1 started: branch + plan commit, API check done.
+- 2026-11-22: Wave 1 done: ornament kit, panel #1/#3, snapshots, preview script, lane clones.
 - 2026-11-22: restructured into waves/lanes with "do wave N / do lane X" commands.
 - 2026-11-22: user approved local commits on visual branches (rule 8).

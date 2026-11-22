@@ -21,8 +21,8 @@ function bundledModules() {
 	return path.join(releases, fs.readdirSync(releases).sort((a, b) => a.localeCompare(b, undefined, {numeric: true})).at(-1), 'node_modules');
 }
 
-const panelSource = stripTypeScriptTypes(fs.readFileSync(new URL('../shared/panel.ts', import.meta.url), 'utf8'))
- .replace(/^import .*;\n/gm, '').replace(/export (const|function) /g, '$1 ');
+import { panelSource as inlinePanel } from './inline-panel.mjs';
+const panelSource = inlinePanel();
 function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-explorer-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));

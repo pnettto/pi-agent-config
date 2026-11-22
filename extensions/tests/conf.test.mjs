@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { panelSource } from './inline-panel.mjs';
 const install = process.env.PI_TEST_INSTALL ?? join(homedir(), '.pi/agent/install');
 const root = process.env.PI_NODE_MODULES ? join(process.env.PI_NODE_MODULES, '@earendil-works') : join(install,'releases',readFileSync(join(install,'current-version'),'utf8').trim(),'node_modules/@earendil-works');
 const agent = await import(pathToFileURL(join(root,'pi-coding-agent/dist/index.js')));
@@ -16,7 +17,7 @@ agent.initTheme('dark',false);
 const strip = path => stripTypeScriptTypes(readFileSync(path,'utf8')).replace(/^import .*;\n/gm,'').replace(/export default function /g,'function ').replace(/export (function|const) /g,'$1 ');
 const preferences = vm.runInNewContext(strip(new URL('../extensions-manager/settings.ts',import.meta.url))+'\n({globalSettings,extensionSettings,getSetting,setSetting});');
 const source = strip(new URL('../conf.ts',import.meta.url));
-const panelUI = vm.runInNewContext(strip(new URL('../shared/panel.ts',import.meta.url))+'\n({PANEL,panelChrome,panelOverlay});', {...tui});
+const panelUI = vm.runInNewContext(panelSource()+'\n({PANEL,panelChrome,panelOverlay});', {...tui,process});
 function setup(settings = {}, appearance = 'dark') {
  const home = mkdtempSync(join(tmpdir(),'pi-conf-test-'));
  const path = join(home,'settings.json');
@@ -45,7 +46,8 @@ test('real Pi loader imports conf and manager before runtime initialization',asy
 });
 test('configuration shares top-right search and Tab/Escape focus behavior',()=>{
  const h=setup();
- assert.match(h.component.render(104)[1].replace(/\x1b\[[0-9;]*m/g,''),/Configuration\s+\/ Search/);
+ const top=h.component.render(104).map(l=>l.replace(/\x1b\[[0-9;]*m/g,''));
+ assert.match(top[0],/┤ Configuration ├/); assert.match(top[1],/^│\s+\/ Search/);
  h.component.handleInput('\t'); assert.match(text(h),/● Details/);
  h.component.handleInput('\x1b'); assert.equal(h.closed,false);
  h.component.handleInput('\x1b'); assert.equal(h.closed,true);

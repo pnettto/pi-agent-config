@@ -1,0 +1,93 @@
+=== models @ 60 ===
+
+
+╭──────────────────────────────────────────────────────────╮
+│ Models                                                   │
+│ / Search                                                 │
+│ Models · selected                                        │
+│ In Focus ─────────────────────────────────────────────── │
+│   gpt-6.2-sol · openai                                   │
+│ › ● claude-opus-5-5 · anthropic                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│ 2 / 2 · 2 In Focus · Session scope                       │
+│ ↑↓ select · Enter select · → details · Tab focus · / ... │
+╰──────────────────────────────────────────────────────────╯
+
+
+=== models @ 120 ===
+
+
+╭──┤ Models ├──────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                             / Search │
+│                               │ Details                                                                              │
+│ In Focus ──────────────────── │    CLAUDE-OPUS-5-5                                                                   │
+│   gpt-6.2-sol · openai        │    anthropic/claude-opus-5-5                                                         │
+│ › ● claude-opus-5-5 · anth... │    In Focus · f to unpin                                                             │
+│                               │    Active · thinking: low                                                            │
+│                               │    Architecture, tricky refactors and second opinions                                │
+│                               │                                                                                      │
+│                               │    Context window: 200,000 tokens                                                    │
+│                               │    Max output: 32,000 tokens                                                         │
+│                               │    Inputs: text                                                                      │
+│                               │    Reasoning: supported                                                              │
+│                               │                                                                                      │
+│                               │    Listed cost (USD per million tokens)                                              │
+│                               │    Input: $3 · Output: $15                                                           │
+│                               │    Cache read: $0 · Cache write: $0                                                  │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│                               │                                                                                      │
+│ 2 / 2 · 2 In Focus · Session scope                                                                                   │
+│ ↑↓ select · Enter select · → details · Tab focus · / search · f pin/unpin · Esc close                                │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+=== models @ 180 ===
+
+
+╭──┤ Models ├──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                                                                                                         / Search │
+│                               │ Details                                                                                                                                          │
+│ In Focus ──────────────────── │    CLAUDE-OPUS-5-5                                                                                                                               │
+│   gpt-6.2-sol · openai        │    anthropic/claude-opus-5-5                                                                                                                     │
+│ › ● claude-opus-5-5 · anth... │    In Focus · f to unpin                                                                                                                         │
+│                               │    Active · thinking: low                                                                                                                        │
+│                               │    Architecture, tricky refactors and second opinions                                                                                            │
+│                               │                                                                                                                                                  │
+│                               │    Context window: 200,000 tokens                                                                                                                │
+│                               │    Max output: 32,000 tokens                                                                                                                     │
+│                               │    Inputs: text                                                                                                                                  │
+│                               │    Reasoning: supported                                                                                                                          │
+│                               │                                                                                                                                                  │
+│                               │    Listed cost (USD per million tokens)                                                                                                          │
+│                               │    Input: $3 · Output: $15                                                                                                                       │
+│                               │    Cache read: $0 · Cache write: $0                                                                                                              │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│                               │                                                                                                                                                  │
+│ 2 / 2 · 2 In Focus · Session scope                                                                                                                                               │
+│ ↑↓ select · Enter select · → details · Tab focus · / search · f pin/unpin · Esc close                                                                                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
