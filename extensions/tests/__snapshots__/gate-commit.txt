@@ -1,0 +1,44 @@
+=== gate-commit @ 60 ===
+╭──────────────────────────────────────────────────────────╮
+│ ✓ Commit · The agent wants to run git commit             │
+│                                                          │
+│   git commit -m "Lane C: HUD footer and danger-coded     │
+│ prompts"                                                 │
+│                                                          │
+│ Allow?                                                   │
+│ › No                                                     │
+│   Yes, this once                                         │
+│   Yes, for the rest of this session                      │
+│                                                          │
+│ Tip: /perms manages what this session may do without     │
+│ asking.                                                  │
+│ ↑↓ select · Enter confirm · Esc cancel                   │
+╰──────────────────────────────────────────────────────────╯
+=== gate-commit @ 120 ===
+╭──┤ ✓ Commit ├────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ The agent wants to run git commit                                                                                    │
+│                                                                                                                      │
+│   git commit -m "Lane C: HUD footer and danger-coded prompts"                                                        │
+│                                                                                                                      │
+│ Allow?                                                                                                               │
+│ › No                                                                                                                 │
+│   Yes, this once                                                                                                     │
+│   Yes, for the rest of this session                                                                                  │
+│                                                                                                                      │
+│ Tip: /perms manages what this session may do without asking.                                                         │
+│ ↑↓ select · Enter confirm · Esc cancel                                                                               │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+=== gate-commit @ 180 ===
+╭──┤ ✓ Commit ├────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ The agent wants to run git commit                                                                                                                                                │
+│                                                                                                                                                                                  │
+│   git commit -m "Lane C: HUD footer and danger-coded prompts"                                                                                                                    │
+│                                                                                                                                                                                  │
+│ Allow?                                                                                                                                                                           │
+│ › No                                                                                                                                                                             │
+│   Yes, this once                                                                                                                                                                 │
+│   Yes, for the rest of this session                                                                                                                                              │
+│                                                                                                                                                                                  │
+│ Tip: /perms manages what this session may do without asking.                                                                                                                     │
+│ ↑↓ select · Enter confirm · Esc cancel                                                                                                                                           │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

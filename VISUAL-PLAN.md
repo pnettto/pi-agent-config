@@ -226,14 +226,45 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 - **README:** mention PNG/JPEG preview + tree guides in the file-explorer row.
 
 ### Lane C: Footer & prompts
-**Status:** todo · **Owns:** `extensions/status-footer.ts`, `extensions/permission-gate.ts`,
+**Status:** done · **Owns:** `extensions/status-footer.ts`, `extensions/permission-gate.ts`,
 `extensions/commit-gate.ts`, `extensions/perms.ts`, `extensions/shared/perms-panel.ts`, their tests
-- [ ] **#5** HUD footer: stepped-gradient context bar, cost sparkline. No half-moon caps.
-- [ ] **#9** danger-coded prompts: hazard-tape frame for dangerous/deletion,
+- [x] **#5** HUD footer: stepped-gradient context bar, cost sparkline. No half-moon caps.
+- [x] **#9** danger-coded prompts: hazard-tape frame for dangerous/deletion,
   calm card for routine (commit). Same choices and semantics. Move from
   `ctx.ui.select` to `ctx.ui.custom`. Keep the existing gate tests passing.
 
-**Handoff:** —
+**Handoff:**
+- **Approvals done in this lane (user OK'd, option 1):** the pre-commit hook rejects files missing from
+  `public-files.json`, so the lane added its 7 new files to `.gitignore` + `public-files.json` (pure additions
+  next to the Wave 1 entries; expect trivial merge conflicts there). `check-public.py` passes.
+- **New files (already approved in `.gitignore` + `public-files.json`, see above):**
+  `extensions/shared/gate-card.ts` (deployed via the existing `extensions/shared` resource dir; no `resources.json` change),
+  `extensions/tests/visual-lane-c.test.mjs`, `extensions/tests/visual-lane-c-fixtures.mjs`,
+  `extensions/tests/__snapshots__/{footer,gate-danger,gate-long,gate-commit}.txt`.
+- **#5 footer:** `status-footer.ts` exports `contextBar(theme, pct)` (10 `▰▱` slots; each filled slot keeps the
+  band of its position on a 6-step success → warning → error heat scale, so the bar heats up as it fills) and
+  `costSparkline(theme, costs)` (`▁…█`, last 8 prompts, cost per user prompt, stepped dim → warning, shown after
+  `$x.xx`, hidden with `showCost: false`). Both cached per theme. Pie, % colour thresholds and layout unchanged.
+- **#9 gates:** `shared/gate-card.ts` = `createGateCard` + `askGate`. TUI (`ctx.mode === "tui"`) → `ctx.ui.custom`
+  card with `blocked: { kind: "question" }` (same OSC status as select); all other modes (RPC, tests) still call
+  `ctx.ui.select` with the exact old title/options. Keys: ↑↓ / j k (wrap), Enter, Esc = cancel (→ blocked). An
+  abort of `ctx.signal` closes the card (→ blocked). "View full command" loop unchanged. Danger = ▚▞ hazard tape
+  (stepped warning → error, short ≤180 ms crawl on open) + warning rails, title "DELETION" for rm-only, else
+  "DANGEROUS COMMAND"; calm = shared `panelChrome` gradient frame with notched "✓ Commit" tab.
+  Gates load `gate-card.ts` with a dynamic import only in TUI, because `permission-gate.test.mjs` imports the gate
+  with plain Node (no pi-tui resolution). A tiny `askCard` wrapper is duplicated in both gates for that reason.
+- **Candidates for `ornament.ts` (Wave 3):** the hazard tape (`buildTape` in `gate-card.ts`) and the footer heat
+  scale (`heatBands` in `status-footer.ts`: `bands(success, warning, 3) + bands(warning, error, 4).slice(1)`).
+  Note: on the dark theme warning and error are close, so the tape shows only ~3 distinct xterm bands.
+- **Preview:** `scripts/visual-preview.mjs` only reads `visual-fixtures.mjs`. Add
+  `await import('../extensions/tests/visual-lane-c-fixtures.mjs')` before it (the file registers `footer`,
+  `gate-danger`, `gate-long`, `gate-commit` into the shared `fixtures` map).
+- **Follow-ups outside this lane:** `gondolin/deletion-gate.ts` and `gondolin/credentials.ts` still use
+  `ctx.ui.select`; they could adopt `askGate` (danger tone) later. `perms.ts` / `perms-panel.ts` unchanged
+  (already on the shared browser panel).
+- **Tests:** full suite 226 pass with `PI_TEST_INSTALL` pointing at a fake install
+  (`/tmp/piinst/current-version` = `1.5.2`, `releases/1.5.2/node_modules` → `/tmp/pi/node_modules`), which also
+  makes `permission-gate.test.mjs` runnable in Gondolin. Only `deletion-gate.test.mjs` fails (sandbox, pre-existing).
 
 ### Lane D: Models & moods
 **Status:** todo · **Owns:** `extensions/models.ts`, `themes/` (new variants), new `extensions/moods.ts`, their tests

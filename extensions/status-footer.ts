@@ -2,15 +2,18 @@
  * Status Footer — a richer, prettier status bar.
  *
  * Line 1:  📁 cwd  ⎇ branch ✚dirty ↑ahead ↓behind · session name        ⠹ editing main.ts · ⏱ 12m (active time; frozen when idle)
- * Line 2:  ◔ ▰▰▰▱▱▱▱▱▱▱ 31% 62k/200k   ↑12k ↓3.1k ⚡92% $0.42            ● claude-opus-4-8 · high
+ * Line 2:  ◔ ▰▰▰▱▱▱▱▱▱▱ 31% 62k/200k   ↑12k ↓3.1k ⚡92% $0.42 ▁▃█▂▅      ● claude-opus-4-8 · high
+ *          (HUD: the context bar heats up in stepped xterm-256 bands, success → warning → error;
+ *           the sparkline shows cost per prompt for the last few prompts)
  * Line 3:  extension statuses (only when something set one)
  *
  * /footer toggles back to the built-in footer.
  */
 
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { basename } from "node:path";
+import { GLYPH, bands, cached, ink, palette } from "./shared/ornament.ts";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const VERBS: Record<string, string> = {
@@ -40,6 +43,48 @@ const shortCwd = (cwd: string) => {
 	const home = process.env.HOME;
 	return home && cwd.startsWith(home) ? `~${cwd.slice(home.length)}` : cwd;
 };
+
+const SLOTS = 10;
+const SPARK = 8; // prompts shown in the cost sparkline
+
+const hasColors = (theme: Theme) => !!(theme as { colors?: Record<string, unknown> }).colors?.success;
+
+/** Stepped heat scale for the context bar: success → warning → error (6 xterm-256 bands). */
+const heatBands = (theme: Theme): number[] => !hasColors(theme) ? [] : cached(theme, "footer:heat", () => {
+	const p = palette(theme);
+	return [...bands(p.success, p.warning, 3), ...bands(p.warning, p.error, 4).slice(1)];
+});
+
+/** Context bar: each filled slot takes the band of its position, so the bar heats up as it fills. */
+export function contextBar(theme: Theme, pct: number | null): string {
+	const filled = pct === null ? 0 : Math.max(0, Math.min(SLOTS, Math.round((pct / 100) * SLOTS)));
+	return cached(theme, `footer:bar:${filled}`, () => {
+		const steps = heatBands(theme);
+		let out = "";
+		for (let i = 0; i < filled; i++) {
+			const band = steps[Math.min(steps.length - 1, Math.floor((i * steps.length) / SLOTS))];
+			out += band === undefined ? theme.fg(pct! > 85 ? "error" : pct! > 65 ? "warning" : "success", "▰") : ink(band, "▰");
+		}
+		return out + theme.fg("borderMuted", "▱".repeat(SLOTS - filled));
+	});
+}
+
+/** Cost sparkline (▁…█, scaled to the largest value), stepped muted → warning by height. */
+export function costSparkline(theme: Theme, costs: readonly number[]): string {
+	const values = costs.slice(-SPARK);
+	if (values.length < 2 || !values.some((v) => v > 0)) return "";
+	const max = Math.max(...values);
+	const levels = values.map((v) => (v <= 0 ? 0 : Math.max(1, Math.round((v / max) * (GLYPH.bar.length - 1)))));
+	return cached(theme, `footer:spark:${levels.join("")}`, () => {
+		const p = hasColors(theme) ? palette(theme) : undefined;
+		const steps = p ? bands(p.dim, p.warning, 4) : [];
+		return levels.map((level) => {
+			const glyph = GLYPH.bar[level]!;
+			if (!steps.length) return theme.fg(level > 5 ? "warning" : "muted", glyph);
+			return ink(steps[Math.min(steps.length - 1, Math.floor((level * steps.length) / GLYPH.bar.length))]!, glyph);
+		}).join("");
+	});
+}
 
 export default function (pi: ExtensionAPI) {
 	let enabled = true;
@@ -88,15 +133,16 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	// ---- usage totals (cached by entry count) -----------------------------
-	let usageCache: { key: string; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number; hit?: number } | undefined;
+	let usageCache: { key: string; input: number; output: number; cacheRead: number; cacheWrite: number; cost: number; hit?: number; turns: number[] } | undefined;
 	function usage(ctx: ExtensionContext) {
 		const sm = ctx.sessionManager;
 		const entries = sm.getEntries();
 		const key = `${sm.getSessionId()}:${sm.getLeafId()}:${entries.length}`;
 		if (usageCache?.key === key) return usageCache;
-		const u = { key, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, hit: undefined as number | undefined };
+		const u = { key, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0, hit: undefined as number | undefined, turns: [] as number[] };
 		const add = (x: any) => {
 			if (!x) return;
+			if (u.turns.length) u.turns[u.turns.length - 1] += x.cost?.total ?? 0;
 			u.input += x.input ?? 0;
 			u.output += x.output ?? 0;
 			u.cacheRead += x.cacheRead ?? 0;
@@ -104,6 +150,7 @@ export default function (pi: ExtensionAPI) {
 			u.cost += x.cost?.total ?? 0;
 		};
 		for (const e of entries as any[]) {
+			if (e.type === "message" && e.message.role === "user") u.turns.push(0); // cost per prompt
 			if (e.type === "usage") add(e.usage);
 			else if (e.type === "message" && e.message.role === "assistant") {
 				const m = e.message.usage;
@@ -201,11 +248,9 @@ export default function (pi: ExtensionAPI) {
 					const cu = cx.getContextUsage();
 					const pct = cu?.percent ?? null;
 					const win = cu?.contextWindow ?? cx.model?.contextWindow ?? 0;
-					const slots = 10;
-					const filled = pct === null ? 0 : Math.min(slots, Math.round((pct / 100) * slots));
 					const barColor = pct === null ? "dim" : pct > 85 ? "error" : pct > 65 ? "warning" : "success";
 					const pie = pct === null ? "◌" : pct < 12.5 ? "○" : pct < 37.5 ? "◔" : pct < 62.5 ? "◑" : pct < 87.5 ? "◕" : "●";
-					const bar = c(barColor, "▰".repeat(filled)) + c("borderMuted", "▱".repeat(slots - filled));
+					const bar = contextBar(theme, pct);
 					const pctStr = pct === null ? c("dim", "?") : c(barColor, `${pct.toFixed(0)}%`);
 					const tokStr = cu?.tokens != null ? c("dim", ` ${fmtTok(cu.tokens)}/${fmtTok(win)}`) : c("dim", ` /${fmtTok(win)}`);
 					let l2 = `${c(barColor, pie)} ${bar} ${pctStr}${tokStr}`;
@@ -216,7 +261,10 @@ export default function (pi: ExtensionAPI) {
 					if (u.hit !== undefined && (u.cacheRead || u.cacheWrite)) {
 						stats.push(c(u.hit > 70 ? "success" : u.hit > 30 ? "muted" : "warning", `⚡${u.hit.toFixed(0)}%`));
 					}
-					if (options.showCost !== false && u.cost) stats.push(c(u.cost > 5 ? "warning" : "muted", `$${u.cost.toFixed(2)}`));
+					if (options.showCost !== false && u.cost) {
+						const spark = costSparkline(theme, u.turns);
+						stats.push(c(u.cost > 5 ? "warning" : "muted", `$${u.cost.toFixed(2)}`) + (spark ? ` ${spark}` : ""));
+					}
 					if (stats.length) l2 += "   " + stats.join(" ");
 
 					const model = cx.model?.id ?? "no-model";

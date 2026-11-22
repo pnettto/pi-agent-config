@@ -74,6 +74,7 @@
 !/extensions/shared/PANELS.md
 !/extensions/shared/perms.ts
 !/extensions/shared/perms-panel.ts
+!/extensions/shared/gate-card.ts
 !/extensions/start-guard.ts
 !/extensions/status-footer.ts
 !/extensions/tool-calls.ts
@@ -89,6 +90,8 @@
 !/extensions/tests/visual-fixtures.mjs
 !/extensions/tests/visual.test.mjs
 !/extensions/tests/visual-lane-a.test.mjs
+!/extensions/tests/visual-lane-c.test.mjs
+!/extensions/tests/visual-lane-c-fixtures.mjs
 !/extensions/tests/__snapshots__/
 !/extensions/tests/__snapshots__/browser.txt
 !/extensions/tests/__snapshots__/btw.txt
@@ -99,6 +102,10 @@
 !/extensions/tests/__snapshots__/tool-calls.txt
 !/extensions/tests/__snapshots__/tool-calls-timeline.txt
 !/extensions/tests/__snapshots__/git-changes-minimap.txt
+!/extensions/tests/__snapshots__/footer.txt
+!/extensions/tests/__snapshots__/gate-commit.txt
+!/extensions/tests/__snapshots__/gate-danger.txt
+!/extensions/tests/__snapshots__/gate-long.txt
 !/extensions/yolo.ts
 !/prompts/report.md
 !/public-files.json
