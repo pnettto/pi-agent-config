@@ -96,3 +96,9 @@ test('/hawk api argument parsing',()=>{
  assert.throws(()=>parseApiArgs(['x','--body','{']),/valid JSON/);
  assert.throws(()=>parseApiArgs(['x','oops']),/key=value/);
 });
+
+test('notes.save content gets clickable links; other operations are untouched',()=>{
+ assert.equal(planRequest('notes.save',{},{id:'n',content:'go https://e.com/x now'}).body.content,'go <https://e.com/x> now');
+ assert.deepEqual(planRequest('notes.save',{},{id:'n',title:'t'}).body,{id:'n',title:'t'});
+ assert.deepEqual(planRequest('preferences.set',{},{note:'https://e.com/x'}).body,{note:'https://e.com/x'});
+});

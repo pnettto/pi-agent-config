@@ -1,6 +1,7 @@
 import {readFile,writeFile,stat} from 'node:fs/promises';
 import {homedir} from 'node:os';
 import {resolve,join,basename,extname} from 'node:path';
+import {linkifyMarkdown} from './core.mjs';
 
 // Complete catalog of the Hawk HTTP API (docs/api.md in pnettto/hawk).
 // access: public = no token, read = read-scope token suffices, full = full token.
@@ -93,7 +94,9 @@ const decodeBody=body=>{
 };
 
 export function planRequest(name,params={},rawBody){
- const body=decodeBody(rawBody);
+ let body=decodeBody(rawBody);
+ // Note bodies are Markdown: make bare URLs clickable (shown in the approval too).
+ if(name==='notes.save'&&typeof body?.content==='string')body={...body,content:linkifyMarkdown(body.content)};
  const o=operations[name];
  if(!o)throw new Error(`Unknown Hawk API operation ${name}`);
  const values={...(o.defaults??{}),...params};

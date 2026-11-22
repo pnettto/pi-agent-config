@@ -174,3 +174,17 @@ test('API failures reject rather than report success',async()=>{
  try{await assert.rejects(publish('https://example.test','bad','2026-11-16','report'),/HTTP 401/);}
  finally{globalThis.fetch=original;}
 });
+
+test('linkifyMarkdown wraps bare URLs as autolinks and leaves code, links and autolinks alone',async()=>{
+ const {linkifyMarkdown}=await import('./core.mjs');
+ const url='https://github.com/pnettto/pi-agent-config/blob/main/docs/plans/LANES-PLAN.md';
+ assert.equal(linkifyMarkdown(`Plan: ${url} (start)`),`Plan: <${url}> (start)`);
+ assert.equal(linkifyMarkdown(`See ${url}.`),`See <${url}>.`,'trailing punctuation stays outside');
+ assert.equal(linkifyMarkdown('(see https://e.com/a_(b))'),'(see <https://e.com/a_(b)>)','balanced parens kept, unbalanced trimmed');
+ for(const kept of [`[plan](${url})`,`![img](${url})`,`<${url}>`,'`https://e.com/x`','[ref]: https://e.com/x','<a href="https://e.com/x">x</a>','https://'])
+  assert.equal(linkifyMarkdown(kept),kept);
+ const fenced='```sh\ncurl https://e.com/x\n```\nafter https://e.com/y';
+ assert.equal(linkifyMarkdown(fenced),'```sh\ncurl https://e.com/x\n```\nafter <https://e.com/y>');
+ const once=linkifyMarkdown(`a ${url} b`);assert.equal(linkifyMarkdown(once),once,'idempotent');
+ assert.equal(linkifyMarkdown('no links #todo'),'no links #todo');
+});

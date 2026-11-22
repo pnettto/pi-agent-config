@@ -1,3 +1,37 @@
+// Hawk's editor does not linkify bare URLs when it loads Markdown, so wrap them as
+// CommonMark autolinks (<url>) before posting. Fenced code, inline code, existing
+// links/images, autolinks/HTML and reference definitions are left untouched.
+// Idempotent: already-wrapped URLs are skipped.
+const INLINE=/(`+)[^`]*?\1|!?\[[^\]\n]*\]\([^)\n]*\)|<[^>\n]*>|(https?:\/\/[^\s<>`]+)/g;
+const trimUrl=url=>{
+ let end=url.length;
+ for(;;){
+  const c=url[end-1];
+  if(/[.,;:!?'"*_~]/.test(c)){end--;continue;}
+  if(c===')'&&(url.slice(0,end).match(/\(/g)??[]).length<(url.slice(0,end).match(/\)/g)??[]).length){end--;continue;}
+  break;
+ }
+ return [url.slice(0,end),url.slice(end)];
+};
+const linkifyChunk=text=>text.split('\n').map(line=>/^\s{0,3}\[[^\]]+\]:\s/.test(line)?line:line.replace(INLINE,(m,_tick,url)=>{
+ if(!url)return m;
+ const [link,rest]=trimUrl(url);
+ return link.length>'https://'.length?`<${link}>${rest}`:m;
+})).join('\n');
+export function linkifyMarkdown(text){
+ if(typeof text!=='string'||!/https?:\/\//.test(text))return text;
+ const out=[];let chunk=[],fence=null;
+ const flush=()=>{if(chunk.length)out.push(linkifyChunk(chunk.join('\n')));chunk=[];};
+ for(const line of text.split('\n')){
+  const m=line.match(/^\s{0,3}(`{3,}|~{3,})/);
+  if(fence){out.push(line);if(m&&m[1][0]===fence[0]&&m[1].length>=fence.length)fence=null;continue;}
+  if(m){flush();fence=m[1];out.push(line);continue;}
+  chunk.push(line);
+ }
+ flush();
+ return out.join('\n');
+}
+
 export async function request(base,path,token,body,signal) {
   const r=await fetch(new URL(path,base),{method:body===undefined?'GET':'POST',redirect:'error',headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:signal?AbortSignal.any([signal,AbortSignal.timeout(30000)]):AbortSignal.timeout(30000)});
   if(r.status===404&&body===undefined)return null;
@@ -96,6 +130,6 @@ export async function publish(base,token,day,content,signal,user=userName(),{man
     if(!active)id=prefix+randomUUID();
   }
   const baseRev=existing?(existing.rev??existing.note?.rev??existing.revision??0):0;
-  await request(base,'/api/notes/notes',token,{id,title:noteTitle(day,user),day,content,isPublic:false,baseRev,snapshot:true},signal);
+  await request(base,'/api/notes/notes',token,{id,title:noteTitle(day,user),day,content:linkifyMarkdown(content),isPublic:false,baseRev,snapshot:true},signal);
   return {id,existing:!!existing,replacement:id!==canonical};
 }

@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {request} from './core.mjs';
+import {request,linkifyMarkdown} from './core.mjs';
 import {bounds,dayKey} from '../shared/report-state.mjs';
 
 // Tokenize command text locally: Pi does not export an argument parser.
@@ -68,7 +68,7 @@ export async function postItem(base,token,item,signal) {
  // A notepad note is an undated private note: it belongs to Notepad, not to a
  // Journal day. The daily-log notes endpoint is a legacy store the app no
  // longer renders, so it must not be used here.
- if(route==='notepad')return request(base,'/api/notes/notes',token,{id:randomUUID(),title,content,isPublic:false,baseRev:0,snapshot:true},signal);
- if(route==='note'||route==='journal')return request(base,'/api/notes/notes',token,{id:randomUUID(),title,content,isPublic:false,baseRev:0,snapshot:true,...(route==='journal'?{day:date}:{})},signal);
+ if(route==='notepad')return request(base,'/api/notes/notes',token,{id:randomUUID(),title,content:linkifyMarkdown(content),isPublic:false,baseRev:0,snapshot:true},signal);
+ if(route==='note'||route==='journal')return request(base,'/api/notes/notes',token,{id:randomUUID(),title,content:linkifyMarkdown(content),isPublic:false,baseRev:0,snapshot:true,...(route==='journal'?{day:date}:{})},signal);
  throw new Error('Unsupported posting route');
 }
