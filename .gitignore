@@ -144,6 +144,9 @@
 !/SETUP.md
 !/SANDBOX-PLAN.md
 !/VISUAL-PLAN.md
+!/docs/
+!/docs/plans/
+!/docs/plans/LANES-PLAN.md
 !/scripts/sandbox-spike.sh
 !/extensions/sandbox/
 !/extensions/sandbox/policy.ts

@@ -22,6 +22,7 @@ AGENTS.md      Agent instructions for maintaining this repo
 SETUP.md       How to set up another computer
 SHARING.md     Development and publication safety rules
 VISUAL-PLAN.md Living plan for the visual refresh (status, decisions, next steps)
+docs/plans/    Living plans; LANES-PLAN.md builds /lanes (parallel agent lanes)
 setup.sh       Preview/apply shared config as ordinary copies
 scripts/       Deployment, guarded Pi launcher, tests, and publication checks
 ```
