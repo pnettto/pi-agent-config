@@ -89,8 +89,8 @@ test('which-key: only registered commands, grid fits, the next key runs the comm
 		for (const line of whichKey.renderGrid(theme, all, w)) assert.ok(tui.visibleWidth(line) <= w);
 	}
 	const run = async (key, registered = ['explorer', 'm']) => {
-		let shortcut, sent = [];
-		whichKey.default({ registerShortcut: (k, s) => { assert.equal(k, 'ctrl+a'); shortcut = s; },
+		let shortcut, sent = []; const leaders = [];
+		whichKey.default({ registerShortcut: (k, s) => { leaders.push(k); shortcut ??= s; },
 			getCommands: () => [...registered.map(name => ({ name, source: 'extension' })), { name: 'review', source: 'prompt' }],
 			sendUserMessage: async (text, options) => sent.push([text, options]) });
 		await shortcut.handler({ mode: 'tui', ui: { custom: (factory, options) => new Promise(resolve => {
@@ -99,13 +99,14 @@ test('which-key: only registered commands, grid fits, the next key runs the comm
 			assert.ok(c.render(60).length > 3);
 			c.handleInput(key);
 		}) } });
+		assert.deepEqual(leaders, ['ctrl++', 'ctrl+shift+=']);
 		return sent;
 	};
 	assert.deepEqual(await run('e'), [['/explorer', { expandPromptTemplates: true }]]);
 	assert.deepEqual(await run('\x1b'), [], 'Esc cancels');
 	assert.deepEqual(await run('z'), [], 'unbound key closes without running');
 	assert.deepEqual(await run('g'), [], 'unregistered command is not offered');
-	assert.deepEqual(await run('\x01'), [], 'leader again closes');
+	assert.deepEqual(await run('\x1b[43;5u'), [], 'leader again closes');
 });
 
 test('pulse: active time ignores idle gaps; regex scan matches entries', () => {

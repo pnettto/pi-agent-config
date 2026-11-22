@@ -5,7 +5,7 @@
  ██████╔╝██║    runs in Gondolin VM
  ██╔═══╝ ██║    last    Fix permission gate prompt wrappi...
  ██║     ██║
- ╚═╝     ╚═╝    ⌃A which-key  ⌃F explorer  ⌃G changes  /m...
+ ╚═╝     ╚═╝    ⌃+ which-key  ⌃F explorer  ⌃G changes  /m...
 
 === splash @ 120 ===
 
@@ -14,7 +14,7 @@
  ██████╔╝██║    runs in Gondolin VM
  ██╔═══╝ ██║    last    Fix permission gate prompt wrapping · 3h ago
  ██║     ██║
- ╚═╝     ╚═╝    ⌃A which-key  ⌃F explorer  ⌃G changes  /m models  /ctx context map  /pulse pulse
+ ╚═╝     ╚═╝    ⌃+ which-key  ⌃F explorer  ⌃G changes  /m models  /ctx context map  /pulse pulse
 
 === splash @ 180 ===
 
@@ -23,5 +23,5 @@
  ██████╔╝██║    runs in Gondolin VM
  ██╔═══╝ ██║    last    Fix permission gate prompt wrapping · 3h ago
  ██║     ██║
- ╚═╝     ╚═╝    ⌃A which-key  ⌃F explorer  ⌃G changes  /m models  /ctx context map  /pulse pulse
+ ╚═╝     ╚═╝    ⌃+ which-key  ⌃F explorer  ⌃G changes  /m models  /ctx context map  /pulse pulse
 

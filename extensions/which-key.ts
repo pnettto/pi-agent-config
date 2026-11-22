@@ -1,7 +1,7 @@
 /**
- * which-key: Ctrl+A opens a small grid of keys; the next key runs an existing
+ * which-key: Ctrl+Plus opens a small grid of keys; the next key runs an existing
  * extension command (only commands that are currently registered are shown).
- * Any other key, Esc or Ctrl+A again closes the grid without doing anything.
+ * Any other key, Esc or Ctrl+Plus again closes the grid without doing anything.
  */
 
 import type { ExtensionAPI, Theme } from '@earendil-works/pi-coding-agent';
@@ -9,8 +9,12 @@ import { matchesKey, truncateToWidth, visibleWidth } from '@earendil-works/pi-tu
 import { borderBands, ink } from './shared/ornament';
 import { panelChrome } from './shared/panel';
 
-export const LEADER = 'ctrl+a';
-export const LEADER_LABEL = '⌃A';
+// Ghostty sends Ctrl+Plus as CSI 43;5u (or 61:43;6u with alternate keys, which Pi requests).
+// ctrl+shift+= covers terminals that report only the base key. Ctrl+Space never reaches
+// the terminal on macOS (input-source shortcut).
+export const LEADER = 'ctrl++';
+export const LEADER_KEYS = [LEADER, 'ctrl+shift+='] as const;
+export const LEADER_LABEL = '⌃+';
 
 /** Curated key → command map. Mnemonic keys; commands that need arguments are left out. */
 export const CATALOG: { key: string; command: string; label: string }[] = [
@@ -84,7 +88,7 @@ export function renderGrid(theme: Theme, entries: readonly { key: string; comman
 }
 
 export default function (pi: ExtensionAPI) {
-	pi.registerShortcut(LEADER, {
+	for (const leader of LEADER_KEYS) pi.registerShortcut(leader, {
 		description: 'which-key: show command keys, the next key runs one',
 		handler: async (ctx) => {
 			if (ctx.mode !== 'tui') return;
@@ -94,7 +98,7 @@ export default function (pi: ExtensionAPI) {
 			const chosen = await ctx.ui.custom<string | undefined>((tui, theme, keys, done) => (columns = tui.terminal.columns, {
 				render: (width: number) => renderGrid(theme, entries, width),
 				handleInput(data: string) {
-					if (keys.matches(data, 'tui.select.cancel') || matchesKey(data, LEADER)) return done(undefined);
+					if (keys.matches(data, 'tui.select.cancel') || LEADER_KEYS.some(k => matchesKey(data, k))) return done(undefined);
 					done(entries.find(e => data === e.key || matchesKey(data, e.key))?.command);
 				},
 				invalidate() {},

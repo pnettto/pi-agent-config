@@ -314,7 +314,7 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 - [x] **#13** `/ctx` context treemap (system / tool results / files / chat), jump to
   biggest item. Tokens ≈ chars ÷ 4, computed on open.
 - [x] **#15** which-key: leader shortcut opens an overlay grid, the next key runs an
-  existing command. **Ask the user which leader key** before wiring it. (User chose `ctrl+space`; changed to `ctrl+a` in Wave 3 because macOS takes Ctrl+Space for input sources.)
+  existing command. **Ask the user which leader key** before wiring it. (User chose `ctrl+space`; changed to `ctrl++` (Ctrl+Plus) in Wave 3 because macOS takes Ctrl+Space for input sources.)
 - [x] **#19** `/pulse`: commit/session heatmap, today's time/sessions/cost, streak.
   Daily cached index built in the background; never scan all sessions on open.
 - [x] **#2** splash via `ctx.ui.setHeader` (only if confirmed public): block-letter
@@ -390,7 +390,7 @@ work was staged but blocked by the publication hook, so Wave 3 approved its file
   fixtures still live only in `visual-lane-a.test.mjs`.
 - **Tests:** 271/272 pass (`PI_TEST_INSTALL` fake install as in lane C's note); only `deletion-gate.test.mjs` fails
   (sandbox: Gondolin node_modules missing, pre-existing). `check-public.py` clean.
-- **Leader key:** `ctrl+a` (Ctrl+Space never reached the terminal: macOS input-source shortcut). `defaults/keybindings.json` sets `tui.editor.cursorLineStart` to `home` only, so Pi shows no conflict warning.
+- **Leader key:** `ctrl++` (Ctrl+Plus; Ghostty sends `CSI 43;5u`), plus `ctrl+shift+=` for terminals that report only the base key. Ctrl+Space never reached the terminal (macOS input-source shortcut); Ctrl+A was tried and dropped. `defaults/keybindings.json` unchanged.
 - **Follow-ups (not done):** `gondolin/deletion-gate.ts` and `gondolin/credentials.ts` could adopt `askGate`.
 
 ## Not in scope
@@ -409,7 +409,7 @@ work was staged but blocked by the publication hook, so Wave 3 approved its file
 
 ## Open questions
 
-- #15 leader key: resolved, `ctrl+a`.
+- #15 leader key: resolved, `ctrl++` (Ctrl+Plus).
 
 ## Progress log
 
