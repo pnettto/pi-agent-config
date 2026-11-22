@@ -81,7 +81,19 @@ const MAX_TEXT=50000;
 const textual=type=>/^(text\/|application\/(json|xml|javascript|x-ndjson)|image\/svg)/.test(type??'');
 
 // Validates params, builds the request URL and summarizes the effect. No I/O.
-export function planRequest(name,params={},body){
+// Tool callers may pass the JSON body as a string; sending it as-is would
+// double-encode it (the server then sees a JSON string, e.g. "Missing ID").
+// Some callers encode it more than once, so unwrap a few layers.
+const decodeBody=body=>{
+ for(let i=0;i<3&&typeof body==='string';i++){
+  try{body=JSON.parse(body);}catch{throw new Error('Body must be JSON (an object or array, or a string containing one)');}
+ }
+ if(typeof body==='string')throw new Error('Body must be a JSON object or array, not a string');
+ return body;
+};
+
+export function planRequest(name,params={},rawBody){
+ const body=decodeBody(rawBody);
  const o=operations[name];
  if(!o)throw new Error(`Unknown Hawk API operation ${name}`);
  const values={...(o.defaults??{}),...params};

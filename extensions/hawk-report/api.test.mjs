@@ -37,6 +37,10 @@ test('planning validates and encodes parameters without I/O',()=>{
  assert.throws(()=>planRequest('notes.get',{nid:'x'}),/Unknown parameter nid/);
  assert.throws(()=>planRequest('notes.save',{}),/requires a body/);
  assert.throws(()=>planRequest('notes.index',{},{x:1}),/does not take a body/);
+ assert.deepEqual(planRequest('notes.save',{},'{"id":"n1","content":"x"}').body,{id:'n1',content:'x'},'JSON-string body is decoded, not double-encoded');
+ assert.deepEqual(planRequest('notes.save',{},JSON.stringify(JSON.stringify({id:'n1'}))).body,{id:'n1'},'double-encoded body is unwrapped');
+ assert.deepEqual(planRequest('notes.save',{},{id:'n1'}).body,{id:'n1'});
+ assert.throws(()=>planRequest('notes.save',{},'not json'),/Body must be JSON/);
  assert.throws(()=>planRequest('nope'),/Unknown Hawk API operation/);
 });
 const respond=(status,body,type='application/json')=>new Response(typeof body==='string'||body instanceof Uint8Array?body:JSON.stringify(body),{status,headers:{'content-type':type}});
