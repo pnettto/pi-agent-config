@@ -199,7 +199,7 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
 						const active = isActive(entry) ? [theme.fg('success', `Active · thinking: ${ctx.thinkingLevel}`)] : [];
 						const scopedLevel = thinkingLevel !== undefined ? [`Scoped thinking level: ${thinkingLevel}`] : [];
 						const measure = detailMeasure(lastWidth);
-						const card = cached((theme as { colors?: object }).colors ?? theme,
+						const card = cached(theme,
 							`models:card:${measure}:${key}:${focus}:${isActive(entry) && ctx.thinkingLevel}`, () => renderModelCard(theme, measure, {
 								title: model.name, focus, lines: [theme.fg('muted', key), status, ...active, ...(recommended.has(key) ? [recommended.get(key)!] : [])],
 								metrics: ['', { label: `Context window: ${count(model.contextWindow)} tokens`, fraction: logScale(model.contextWindow, 4096, scale.context), kind: 'context' },

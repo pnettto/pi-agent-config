@@ -13,7 +13,7 @@
 import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-coding-agent";
 import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { basename } from "node:path";
-import { GLYPH, bands, cached, ink, palette } from "./shared/ornament.ts";
+import { GLYPH, bands, cached, heatBands, ink, palette } from "./shared/ornament.ts";
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 const VERBS: Record<string, string> = {
@@ -48,12 +48,6 @@ const SLOTS = 10;
 const SPARK = 8; // prompts shown in the cost sparkline
 
 const hasColors = (theme: Theme) => !!(theme as { colors?: Record<string, unknown> }).colors?.success;
-
-/** Stepped heat scale for the context bar: success → warning → error (6 xterm-256 bands). */
-const heatBands = (theme: Theme): number[] => !hasColors(theme) ? [] : cached(theme, "footer:heat", () => {
-	const p = palette(theme);
-	return [...bands(p.success, p.warning, 3), ...bands(p.warning, p.error, 4).slice(1)];
-});
 
 /** Context bar: each filled slot takes the band of its position, so the bar heats up as it fills. */
 export function contextBar(theme: Theme, pct: number | null): string {

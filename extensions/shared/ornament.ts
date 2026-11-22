@@ -2,8 +2,8 @@ import { colorToRgb, mixColors, type Color } from '@earendil-works/pi-tui';
 import type { Theme } from '@earendil-works/pi-coding-agent';
 
 /**
- * Retro-terminal ornament kit for every panel. FROZEN after Wave 1: lanes add local
- * helpers and hand them off instead of changing this interface.
+ * Retro-terminal ornament kit for every panel. Frozen during Wave 2; Wave 3 merged
+ * the lanes' shared helpers (heatBands, depthBands, xtermLuma).
  *
  * Colour (stepped, xterm-256; never smooth truecolor):
  *   palette(theme)            Concrete theme colours: accent, border, borderAccent, borderMuted,
@@ -16,8 +16,11 @@ import type { Theme } from '@earendil-works/pi-coding-agent';
  *   faint(text)               SGR 2 dim that survives embedded resets (unfocused panes).
  *   borderBands(theme)        Frame gradient preset: accent → success, 6 bands (cached).
  *   pulseBands(theme)         Focus pulse preset: text → accent, 5 bands (bright → settled).
+ *   heatBands(theme)          Heat scale: success → warning → error, 6 bands (footer context bar).
+ *   depthBands(theme)         Tree depth walk: accent → success → warning → accent (explorer guides).
  *                             Both return [] when the theme has no concrete colours; callers then
  *                             fall back to theme.fg('accent').
+ *   xtermLuma(index)          Rough 0..1 luminance of an xterm-256 index (black/white text on a band).
  *
  * Glyphs: GLYPH.box (rounded frame), GLYPH.notch (title tab), GLYPH.shade (░▒▓█),
  *   GLYPH.bar (▁…█ sparkline), GLYPH.hazard (hazard tape), GLYPH.dot, GLYPH.star.
@@ -30,7 +33,8 @@ import type { Theme } from '@earendil-works/pi-coding-agent';
  *                     globalThis[Symbol.for('pi.ornament.motion')] is false. Not a user setting.
  *
  * Cache: cached(theme, key, build)   per-Theme memo (WeakMap, ≤ 256 entries per theme).
- *   Include width and any content in `key`; a theme change is a new Theme object.
+ *   Include width and any content in `key`. Keyed on theme.colors, so a theme switch
+ *   through Pi's global theme Proxy still gets fresh entries.
  */
 
 export interface Palette {
@@ -49,8 +53,11 @@ export const GLYPH = {
 
 const caches = new WeakMap<object, Map<string, unknown>>();
 export function cached<T>(theme: object, key: string, build: () => T): T {
-	let map = caches.get(theme);
-	if (!map) { map = new Map(); caches.set(theme, map); }
+	// Key on theme.colors: ctx.ui.custom hands panels Pi's global theme Proxy, whose identity never
+	// changes on a theme switch, while every Theme instance has its own frozen colors object.
+	const id = ((theme as { colors?: object }).colors ?? theme) as object;
+	let map = caches.get(id);
+	if (!map) { map = new Map(); caches.set(id, map); }
 	if (map.has(key)) return map.get(key) as T;
 	const value = build();
 	if (map.size >= 256) map.delete(map.keys().next().value as string);
@@ -102,6 +109,27 @@ export const pulseBands = (theme: Theme): number[] => !hasColors(theme) ? [] : c
 	const p = palette(theme);
 	return bands(p.text, p.accent, 5);
 });
+
+/** Context/heat scale: success → warning → error, 6 bands (status footer). */
+export const heatBands = (theme: Theme): number[] => !hasColors(theme) ? [] : cached(theme, 'bands:heat', () => {
+	const p = palette(theme);
+	return [...bands(p.success, p.warning, 3), ...bands(p.warning, p.error, 4).slice(1)];
+});
+/** Tree-depth walk: accent → success → warning → back toward accent, ≤ 6 distinct bands (explorer guides). */
+export const depthBands = (theme: Theme): number[] => !hasColors(theme) ? [] : cached(theme, 'bands:depth', () => {
+	const p = palette(theme);
+	const walk = [...bands(p.accent, p.success, 3), ...bands(p.success, p.warning, 3).slice(1), bands(p.warning, p.accent, 3)[1]!];
+	return walk.filter((band, i) => band !== walk[i - 1]);
+});
+
+/** Rough luminance (0..1) of an xterm-256 index, to pick black (16) or white (231) text on a band. */
+export function xtermLuma(index: number): number {
+	if (index >= 232) return (8 + (index - 232) * 10) / 255;
+	if (index < 16) return [0, .3, .3, .5, .2, .4, .4, .75, .5, .6, .7, .9, .5, .7, .8, 1][index]!;
+	const n = index - 16;
+	const r = LEVELS[Math.floor(n / 36)]!, g = LEVELS[Math.floor(n / 6) % 6]!, b = LEVELS[n % 6]!;
+	return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
 
 export const ink = (index: number, text: string) => text ? `\x1b[38;5;${index}m${text}\x1b[39m` : '';
 export const inkBg = (index: number, text: string) => text ? `\x1b[48;5;${index}m${text}\x1b[49m` : '';

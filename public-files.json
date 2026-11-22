@@ -138,5 +138,7 @@
   "extensions/tests/visual-lane-b-fixtures.mjs",
   "extensions/tests/__snapshots__/explorer.txt",
   "extensions/tests/__snapshots__/explorer-image.txt",
-  "themes/tide.json"
+  "themes/tide.json",
+  "extensions/thinking-label.ts",
+  "extensions/tests/thinking-label.test.mjs"
 ]

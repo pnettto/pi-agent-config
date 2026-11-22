@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { PANEL, panelChrome, panelScreen, panelOverlay, panelViewport } from "./shared/panel";
-import { bands, borderBands, cached, ink, inkBg, palette } from "./shared/ornament";
+import { bands, borderBands, cached, depthBands, ink, inkBg, palette } from "./shared/ornament";
 import { IMAGE_PREVIEW, createImagePreviewLoader, imagePreviewKind, renderImagePreview } from "./shared/image-preview";
 
 // shared with git-changes.ts
@@ -674,16 +674,6 @@ export default function fileExplorer(pi: ExtensionAPI) {
 
 	// ---------- ornament: tree guides, breadcrumb ribbon, file facts, image body ----------
 
-	/**
-	 * Six stepped xterm-256 bands for tree levels: accent → success → warning → back toward accent.
-	 * The frame gradient (accent → success) is too subtle per level, so this widens the hue walk.
-	 * Local helper (ornament.ts is frozen); empty without concrete theme colours.
-	 */
-	const depthBands = (theme: any): number[] => !borderBands(theme).length ? [] : cached(theme, "explorer:depth", () => {
-		const p = palette(theme);
-		const walk = [...bands(p.accent, p.success, 3), ...bands(p.success, p.warning, 3).slice(1), bands(p.warning, p.accent, 3)[1]!];
-		return walk.filter((band, i) => band !== walk[i - 1]);
-	});
 	const depthBand = (level: number): number | undefined => {
 		const steps = depthBands(themeRef);
 		return steps.length ? steps[level % steps.length] : undefined;

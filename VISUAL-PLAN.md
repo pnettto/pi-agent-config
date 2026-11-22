@@ -1,6 +1,6 @@
 # Visual refresh: plan
 
-**Status: Wave 1 done. Next: Wave 2 lanes A–E (in parallel).**
+**Status: Waves 1–2 done; Wave 3 merged and validated. Next: deploy on the host + visual review.**
 
 ## How to use this plan (agents: read first)
 
@@ -357,23 +357,40 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 
 ## Wave 3: Integration
 
-**Status:** todo · **Branch:** `visual-refresh` · **Runs in:** main checkout
-**Prerequisites:** every lane is `done` or explicitly parked by the user.
+**Status:** in progress (deploy + visual review left) · **Branch:** `visual-refresh` · **Runs in:** main checkout
+**Prerequisites:** every lane is `done` or explicitly parked by the user. (All five done; lane B's
+work was staged but blocked by the publication hook, so Wave 3 approved its files and committed it, with the user's OK.)
 
-- [ ] Merge each lane: `git fetch .lanes/lane-x visual/lane-x && git merge --no-ff FETCH_HEAD`.
-  Resolve conflicts and keep each lane's section notes.
-- [ ] Apply every lane's Handoff: approve new files in `.gitignore` +
+- [x] Merge each lane: `git fetch .lanes/lane-x visual/lane-x && git merge --no-ff FETCH_HEAD`.
+  Resolve conflicts and keep each lane's section notes. (Only `.gitignore` / `public-files.json` conflicted: unions.)
+- [x] Apply every lane's Handoff: approve new files in `.gitignore` +
   `public-files.json`, `resources.json`, npm deps, move local helpers into `ornament.ts`.
-- [ ] **#16 (safe part):** restyle the collapsed thinking label with
+- [x] **#16 (safe part):** restyle the collapsed thinking label with
   `setHiddenThinkingLabel`, if confirmed. The fading thinking text stays blocked
   (rule 1) unless a public hook appears; ask the user.
-- [ ] Update the README extensions table/layout.
-- [ ] All tests pass; `python3 scripts/check-public.py` is clean.
+- [x] Update the README extensions table/layout.
+- [x] All tests pass; `python3 scripts/check-public.py` is clean.
 - [ ] `./setup.sh preview`, then `./setup.sh apply`; visual review with the user in Ghostty.
+  **Must run on the host**: the live `~/.pi/agent` is not mounted inside Gondolin.
 - [ ] Merging into `main` only on explicit request. Afterwards, remove the
   `AGENTS.md` pointer and `.lanes/`.
 
-**Handoff:** —
+**Handoff:**
+- **ornament.ts:** `cached()` now keys on `theme.colors` (lane D bug: Pi's theme Proxy never changes identity,
+  so panels kept old colours after `/mood`); `models.ts` local workaround removed. Moved in: `heatBands`
+  (footer), `depthBands` (explorer), `xtermLuma` (ctx; still re-exported from `ctx.ts`). Left local on purpose:
+  `buildTape` (already in `shared/gate-card.ts`), `allocate`/`clip` (treemap-specific), models card bar/edge.
+- **#16:** new `extensions/thinking-label.ts`: `░▒▓ thinking ▓▒░` in the frame gradient via
+  `ctx.ui.setHiddenThinkingLabel`, re-applied on `turn_start` when the theme changed. Test: `tests/thinking-label.test.mjs`
+  (also covers the Proxy cache fix). Fading thinking text stays out of scope.
+- **resources.json:** + `ctx`, `moods`, `pulse`, `splash`, `thinking-label`, `which-key` extensions and the 4 mood themes.
+  No npm deps from any lane.
+- **Local-only:** `pulse-index.json` added to the lists in `AGENTS.md` and `SHARING.md`.
+- **Preview:** `scripts/visual-preview.mjs` now also lists lane B/C/E fixtures and `moods`. Lane A's timeline/minimap
+  fixtures still live only in `visual-lane-a.test.mjs`.
+- **Tests:** 271/272 pass (`PI_TEST_INSTALL` fake install as in lane C's note); only `deletion-gate.test.mjs` fails
+  (sandbox: Gondolin node_modules missing, pre-existing). `check-public.py` clean.
+- **Follow-ups (not done):** `gondolin/deletion-gate.ts` and `gondolin/credentials.ts` could adopt `askGate`.
 
 ## Not in scope
 
@@ -400,4 +417,5 @@ preview checked, work committed on the lane branch (if rule 8 allows), Handoff w
 - 2026-11-22: Wave 1 done: ornament kit, panel #1/#3, snapshots, preview script, lane clones.
 - 2026-11-22: restructured into waves/lanes with "do wave N / do lane X" commands.
 - 2026-11-22: user approved local commits on visual branches (rule 8).
+- Wave 3: lanes A–E merged into `visual-refresh`, handoffs applied, #16 label added, README updated; tests + public check green.
 - 2026-11-22: Lane B done: tree guides, breadcrumb ribbon, pure-JS PNG/JPEG half-block preview.

@@ -8,7 +8,8 @@
 
 import type { ExtensionAPI, ExtensionContext, Theme } from '@earendil-works/pi-coding-agent';
 import { matchesKey, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
-import { bands, cached, ink, inkBg, palette, xterm256, GLYPH } from './shared/ornament';
+import { bands, cached, ink, inkBg, palette, xterm256, xtermLuma, GLYPH } from './shared/ornament';
+export { xtermLuma };
 import { panelChrome, panelDismiss, panelKey, panelOverlay, panelScreen } from './shared/panel';
 
 export const IMAGE_TOKENS = 1200;
@@ -112,15 +113,6 @@ export function allocate(sizes: readonly number[], total: number, min = 1): numb
 	return out;
 }
 
-// xterm-256 index → rough luminance, to pick black or white label text on a band.
-// Lane E local helper (candidate for ornament.ts in Wave 3).
-export function xtermLuma(index: number) {
-	if (index >= 232) { const v = 8 + (index - 232) * 10; return v / 255; }
-	if (index < 16) return [0, .3, .3, .5, .2, .4, .4, .75, .5, .6, .7, .9, .5, .7, .8, 1][index]!;
-	const n = index - 16, lv = [0, 95, 135, 175, 215, 255];
-	const r = lv[Math.floor(n / 36)]!, g = lv[Math.floor(n / 6) % 6]!, b = lv[n % 6]!;
-	return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
 /** Plain-text clip with an ellipsis (truncateToWidth inserts resets, which would break the block background). */
 export function clip(text: string, width: number) {
 	if (visibleWidth(text) <= width) return text;

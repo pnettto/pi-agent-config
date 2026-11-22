@@ -45,4 +45,4 @@ refers to `VISUAL-PLAN.md` in this repo: read it fully and follow only that sect
 
 Completed work does not require a commit or push. The explicit-approval rules above apply to all repository changes, including documentation.
 
-Never track or publish local-only files: `auth.json`, `settings.json`, live `models.json`, `mcp.json`, `sessions/`, `reports/`, `hawk-reports/`, `side-panels.json`, `models-store.json`, `sandbox.json`, `bin/`, `install/`, `setup-backups/`, or any credentials/tokens.
+Never track or publish local-only files: `auth.json`, `settings.json`, live `models.json`, `mcp.json`, `sessions/`, `reports/`, `hawk-reports/`, `side-panels.json`, `models-store.json`, `sandbox.json`, `pulse-index.json`, `bin/`, `install/`, `setup-backups/`, or any credentials/tokens.
