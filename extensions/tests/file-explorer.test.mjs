@@ -496,7 +496,7 @@ test('Git attached preview follows keyboard selection and mouse clicks, files st
 	assert.ok(h.calls.at(-1).args.includes('b.txt'));
 	h.calls.at(-1).callback(null, patch('first diff')); await settle();
 	const lines = h.render().split('\n');
-	assert.ok(lines[3].indexOf('PREVIEW') >= 40);
+	assert.ok(lines[2].indexOf('PREVIEW') >= 40); // in the preview's title tab
 	assert.ok(lines[5].indexOf('b.txt') < 40);
 	assert.match(h.render(), /first diff/);
 	assert.equal(h.reader(), undefined);

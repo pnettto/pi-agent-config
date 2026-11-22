@@ -6,6 +6,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { patchJson } from "./extensions-manager/index";
 import { PANEL, panelChrome, panelScreen, panelOverlay, panelViewport } from "./shared/panel";
+import { borderBands, cached, ink, inkBg, palette, xterm256 } from "./shared/ornament";
 
 // shared with file-explorer.ts
 const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
@@ -87,6 +88,43 @@ function splitDiff(lines: DiffLine[]): DiffRow[] {
 		}
 	}
 	return rows;
+}
+
+// ---------- diff minimap (#6) ----------
+
+/** 0 none · 1 hunk header · 2 added · 3 deleted · 4 added + deleted. */
+type MapMark = 0 | 1 | 2 | 3 | 4;
+
+/** Bucket the displayed diff rows onto `height` minimap rows (stretched when the diff is short). */
+function minimapMarks(rows: DiffRow[], height: number): MapMark[] {
+	const n = rows.length, out: MapMark[] = [];
+	for (let i = 0; i < height; i++) {
+		const from = Math.floor((i * n) / height), to = Math.max(from + 1, Math.floor(((i + 1) * n) / height));
+		let add = false, del = false, hunk = false;
+		for (let r = from; r < Math.min(n, to); r++) {
+			const row = rows[r]!;
+			for (const line of [row.line, row.left, row.right]) {
+				if (line?.kind === "add") add = true;
+				else if (line?.kind === "del") del = true;
+				else if (line?.kind === "hunk") hunk = true;
+			}
+		}
+		out.push(add && del ? 4 : add ? 2 : del ? 3 : hunk ? 1 : 0);
+	}
+	return out;
+}
+
+/** Minimap rows [first, last] covered by the viewport [top, top + height) of `n` diff rows. */
+function minimapThumb(n: number, top: number, height: number): [number, number] {
+	if (n <= height) return [0, height - 1];
+	const first = Math.min(height - 1, Math.floor((top * height) / n));
+	return [first, Math.min(height - 1, Math.max(first, Math.ceil(((top + height) * height) / n) - 1))];
+}
+
+/** Diff row to show at the top when the minimap row `y` is clicked/dragged (centres the viewport on it). */
+function minimapJump(n: number, y: number, height: number): number {
+	const row = Math.max(0, Math.min(height - 1, y));
+	return Math.max(0, Math.min(Math.max(0, n - height), Math.round(((row + 0.5) * n) / height - height / 2)));
 }
 
 const GROUP_LABEL: Record<Group, string> = { merge: "MERGE CHANGES", staged: "STAGED CHANGES", changes: "CHANGES", ignored: "IGNORED" };
@@ -229,6 +267,22 @@ export default function gitChanges(pi: ExtensionAPI) {
 	let cachedLines: DiffLine[] | undefined;
 	let cachedSplit = false;
 	let cachedRows: DiffRow[] = [];
+	// Minimap marks are cached per displayed diff and height; only the thumb is recomputed per frame.
+	let mapRowsKey: DiffRow[] | undefined;
+	let mapHeight = 0;
+	let mapMarks: MapMark[] = [];
+	let mapX = -1; // body-local column of the minimap, -1 when hidden
+	let mapDragging = false;
+	let countsKey: DiffLine[] | undefined;
+	let counts = "";
+	const marksFor = (display: DiffRow[], height: number) => {
+		if (mapRowsKey !== display || mapHeight !== height) {
+			mapRowsKey = display;
+			mapHeight = height;
+			mapMarks = minimapMarks(display, height);
+		}
+		return mapMarks;
+	};
 	const viewRows = (): DiffRow[] => {
 		if (cachedLines !== previewLines || cachedSplit !== previewSplit) {
 			cachedLines = previewLines;
@@ -524,6 +578,9 @@ export default function gitChanges(pi: ExtensionAPI) {
 						previewLines = [];
 						cachedLines = undefined;
 						cachedRows = [];
+						mapRowsKey = undefined;
+						mapMarks = [];
+						mapX = -1;
 						previewSplit = false;
 						if (timer) clearInterval(timer);
 						timer = undefined;
@@ -655,6 +712,16 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const handleMouse = (ev: any) => {
 		const h = panelHeight();
+		// Minimap doubles as a scrollbar: press/drag/click jumps the diff there (keyboard focus unchanged).
+		if (ev.type === "release" && mapDragging) { mapDragging = false; return { handled: true, render: false }; }
+		const onMap = mapX >= 0 && (ev.x ?? -1) >= mapX - 1 && (ev.x ?? -1) <= mapX + 2 && ev.y >= 2 && ev.y < h + 2;
+		if (ev.button === "left" && ((onMap && (ev.type === "press" || ev.type === "click")) || (mapDragging && ev.type === "drag"))) {
+			if (ev.type === "press") mapDragging = true;
+			previewTop = minimapJump(viewRows().length, (ev.y ?? 2) - 2, h);
+			clampPreview();
+			tuiRef?.requestRender();
+			return { handled: true, capture: ev.type === "press" };
+		}
 		if ((ev.x ?? 0) >= renderedListWidth) {
 			if (ev.type === "wheel") { previewTop += ev.wheelDelta ?? 0; clampPreview(); }
 			tuiRef?.requestRender();
@@ -768,7 +835,27 @@ export default function gitChanges(pi: ExtensionAPI) {
 		const numberWidth = previewLines.reduce((width, line) => Math.max(width,
 			String(line.old ?? "").length, String(line.nw ?? "").length), 4);
 		const num = (v?: number) => (v === undefined ? "" : String(v)).padStart(numberWidth);
-		const cellWidth = Math.max(1, Math.floor((pc.inner - 3) / 2));
+		// Minimap on the right edge: one column (plus a gap) inside the frame, for real diffs only.
+		const showMap = pc.inner >= 24 && previewLines.some(line => line.kind === "add" || line.kind === "del" || line.kind === "hunk");
+		const ci = showMap ? pc.inner - 2 : pc.inner;
+		mapX = showMap ? renderedListWidth + 2 + ci + 1 : -1;
+		const marks = showMap ? marksFor(display, h) : [];
+		const [thumbFrom, thumbTo] = minimapThumb(display.length, previewTop, h);
+		const mapCell = (row: number) => {
+			const mark = marks[row] ?? 0, inThumb = row >= thumbFrom && row <= thumbTo;
+			const glyph = mark === 0 ? (inThumb ? "┃" : "│") : mark === 1 ? (inThumb ? "━" : "─") : inThumb ? "█" : "▐";
+			const role = ([inThumb ? "accent" : "borderMuted", "accent", "success", "error", "warning"] as const)[mark];
+			if (!borderBands(th).length) return th.fg(role, glyph);
+			const colors = cached(th, "git-changes:minimap", () => {
+				const p = palette(th);
+				return { accent: xterm256(p.accent), borderMuted: xterm256(p.borderMuted), success: xterm256(p.success),
+					error: xterm256(p.error), warning: xterm256(p.warning), thumb: xterm256(p.selectedBg) };
+			});
+			const cell = ink(colors[role], glyph);
+			return inThumb ? inkBg(colors.thumb, cell) : cell;
+		};
+		const frameRow = (text: string, row: number) => pc.frame(showMap ? pc.fit(text, ci) + " " + mapCell(row) : text);
+		const cellWidth = Math.max(1, Math.floor((ci - 3) / 2));
 		const cell = (line: DiffLine | undefined, old: boolean, width: number) => {
 			if (!line) return pc.fit("", width);
 			const color = line.kind === "del" ? "toolDiffRemoved" : line.kind === "add" ? "toolDiffAdded" : "toolDiffContext";
@@ -777,15 +864,22 @@ export default function gitChanges(pi: ExtensionAPI) {
 		};
 		const content = Array.from({ length: h }, (_, i) => {
 			const item = display[previewTop + i];
-			if (previewSplit && item && !item.line) return pc.frame(cell(item.left, true, cellWidth) + th.fg("dim", " │ ") + cell(item.right, false, pc.inner - cellWidth - 3));
+			if (previewSplit && item && !item.line) return frameRow(cell(item.left, true, cellWidth) + th.fg("dim", " │ ") + cell(item.right, false, ci - cellWidth - 3), i);
 			const line = item?.line;
-			if (!line) return pc.frame("");
+			if (!line) return frameRow("", i);
 			const gutter = hasGutter && line.kind !== "hunk" && line.kind !== "meta" ? th.fg("dim", `${num(line.old)} ${num(line.nw)} │`) : "";
 			const color = line.kind === "add" ? "toolDiffAdded" : line.kind === "del" ? "toolDiffRemoved" : line.kind === "ctx" ? "toolDiffContext" : line.kind === "hunk" ? "accent" : "dim";
 			const prefix = hasGutter ? line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "ctx" ? " " : "" : "";
-			return pc.frame(gutter + th.fg(color, prefix + line.text));
+			return frameRow(gutter + th.fg(color, prefix + line.text), i);
 		});
-		const preview = [pc.border(true), pc.frame(th.bold(`${viewerFocused ? "DIFF" : "PREVIEW"} · ${replaceControlCharacters(label)}`)),
+		// Wide previews carry the heading in the notched title tab; the freed row shows the hunk/line counts.
+		const heading = `${viewerFocused ? "DIFF" : "PREVIEW"} · ${replaceControlCharacters(label)}`;
+		if (countsKey !== previewLines) {
+			countsKey = previewLines;
+			const n = (kind: DiffLine["kind"]) => previewLines.filter(line => line.kind === kind).length;
+			counts = n("hunk") ? `${n("hunk")} hunk${n("hunk") === 1 ? "" : "s"} · +${n("add")} −${n("del")}` : "";
+		}
+		const preview = [...(pc.narrow ? [pc.border(true), pc.frame(th.bold(heading))] : [pc.border(true, heading), pc.frame(th.fg("muted", counts))]),
 			...content, pc.frame(th.fg("muted", ` ${mode} · d layout · ${previewTop + 1}–${Math.min(display.length, previewTop + h)}/${display.length}`)),
 			pc.frame(th.fg("muted", viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 · [ ] hunk · ←/Esc list" : "→/Enter focus diff · wheel scroll")), pc.border(false)];
 		const full = panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);

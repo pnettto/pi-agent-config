@@ -56,7 +56,7 @@
 │                               │                                                                                      │
 │                               │                                                                                      │
 │ 1 / 3 · 3 calls · 1 errors                                                                                           │
-│ ↑↓ select · → details · Tab focus · / search · e errors · x export · Esc close                                       │
+│ ↑↓ select · → details · Tab focus · / search · e errors · t timeline · x export · Esc close                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
@@ -87,7 +87,7 @@
 │                               │                                                                                                                                                  │
 │                               │                                                                                                                                                  │
 │ 1 / 3 · 3 calls · 1 errors                                                                                                                                                       │
-│ ↑↓ select · → details · Tab focus · / search · e errors · x export · Esc close                                                                                                   │
+│ ↑↓ select · → details · Tab focus · / search · e errors · t timeline · x export · Esc close                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
