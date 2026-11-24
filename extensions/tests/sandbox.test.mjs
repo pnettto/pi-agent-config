@@ -308,3 +308,83 @@ test("loadSecrets reads approved files and directories, caches by mtime", (t) =>
 	assert.deepEqual(loadSecrets([join(base, ".env"), join(base, "ssh"), join(base, "missing")], cache).map((s) => s.label), ["KEY", "id_rsa"]);
 	assert.equal(cache.size, 2);
 });
+
+test("/perms sandbox items: each opens only its own places, secrets and sensitive files stay asked", async () => {
+	const { SANDBOX_ITEMS } = await import("../sandbox/policy.ts");
+	const input = { root, home, tmpDirs: [] };
+	const with_ = (items) => (op, path) => decide(op, path, buildRules(input, items), none);
+	const cases = {
+		toolchains: [
+			"/opt/homebrew/Cellar/python@3.15/3.15.2/lib/python3.15/__pycache__/csv.cpython-315.pyc.123",
+			"/opt/homebrew/.git/index.lock",
+			"/opt/homebrew/var/homebrew/locks/x.lock",
+			`${home}/.local/share/uv/tools/.lock`,
+			`${home}/.pi/agent/settings.json.lock`,
+			`${home}/.pi/agent/install/update.lock`,
+		],
+		plugins: [`${home}/Library/Audio/Plug-Ins/VST3/My.vst3`, `${home}/Library/Audio/Plug-Ins/Components/My.component`, `${home}/Music/Ableton/User Library/x.adv`],
+		"nested-git": [`${root}/plugins/.git`, `${root}/plugins/JUCE/.git/config`, `${root}/plugins/JUCE/.git/hooks/pre-commit`, `${root}/plugins/JUCE/AGENTS.md`, `${root}/a/.gitmodules`],
+		"outside-writes": [`${home}/Documents/x`, "/usr/local/bin/tool", `${home}/.cargo/env`],
+	};
+	for (const [item, paths] of Object.entries(cases)) {
+		for (const path of paths) {
+			assert.equal(write(path), "ask", `base: ${path}`);
+			assert.equal(with_([item])("write", path), "allow", `${item}: ${path}`);
+		}
+	}
+	assert.equal(with_(["toolchains"])("write", `${home}/Library/Audio/Plug-Ins/x`), "ask");
+	assert.equal(with_(["plugins"])("write", "/opt/homebrew/x"), "ask");
+
+	const all = with_(SANDBOX_ITEMS.map((i) => i.id));
+	for (const path of [
+		`${root}/.git`,
+		`${root}/.git/hooks/pre-commit`,
+		`${root}/.git/config`,
+		`${root}/AGENTS.md`,
+		`${root}/.pi/settings.json`,
+		`${home}/.zshrc`,
+		`${home}/.ssh/authorized_keys`,
+		`${home}/.pi/agent/extensions/evil.ts`,
+		`${home}/.pi/agent/sandbox.json`,
+		`${home}/.config/gh/hosts.yml`,
+		`${home}/Library/LaunchAgents/x.plist`,
+		"/private/etc/hosts",
+	]) assert.equal(all("write", path), "ask", path);
+	for (const path of [`${root}/.env`, `${home}/.ssh/id_ed25519`, `${home}/.config/gh/hosts.yml`]) assert.equal(all("read", path), "ask", path);
+
+	const profile = buildProfile(buildRules(input, ["nested-git", "toolchains"]), none, "t");
+	assert.ok(profile.lastIndexOf("(allow file-write*") > profile.lastIndexOf("(deny file-write*"), "overrides come after protection");
+	for (const r of [...buildRules(input, SANDBOX_ITEMS.map((i) => i.id)).writeOverride]) assert.doesNotMatch(r.re ?? "", /\\[dDwWsSbB]|\(\?|["\n]/);
+});
+
+test("protection never covers the project itself (Pi started inside ~/.pi)", () => {
+	const r = buildRules({ root: `${home}/.pi/agent`, home, tmpDirs: [] });
+	assert.equal(decide("write", `${home}/.pi/agent/extensions/x.ts`, r, none), "allow");
+	assert.equal(decide("write", `${home}/.pi/other`, r, none), "ask");
+});
+
+test("session grants widen outside writes to a safe folder, otherwise stay exact", async () => {
+	const { sessionGrantPath, coveringItems } = await import("../sandbox/policy.ts");
+	const input = { root, home, tmpDirs: [] };
+	const g = (path, op = "write") => sessionGrantPath(op, path, input);
+	assert.equal(g(`${home}/Library/Audio/Plug-Ins/VST3`), `${home}/Library/Audio/Plug-Ins`);
+	assert.equal(g(`${home}/.local/share/uv/tools/.tmpcA4c7t`), `${home}/.local/share/uv/tools`);
+	assert.equal(g("/opt/homebrew/.git/index.lock"), "/opt/homebrew/.git");
+	for (const path of [
+		`${home}/.zshrc`, // parent is $HOME
+		`${home}/Library/x`, // parent is a direct child of $HOME
+		"/opt/x", // top-level
+		`${home}/.pi/agent/settings.json.lock`, // protected folder
+		`${home}/.config/gh/hosts.yml`,
+		`${home}/dev/other`, // parent contains the project
+		`${root}/AGENTS.md`, // inside the project
+	]) assert.equal(g(path), path, path);
+	assert.equal(g(`${home}/Documents/a/.env`, "read"), `${home}/Documents/a/.env`);
+
+	assert.deepEqual(coveringItems([{ op: "write", path: "/opt/homebrew/x" }, { op: "write", path: `${home}/Library/Audio/Plug-Ins/VST3` }], input), ["toolchains", "plugins"]);
+	assert.deepEqual(coveringItems([{ op: "write", path: `${root}/plugins/JUCE/.git` }], input), ["nested-git"]);
+	assert.deepEqual(coveringItems([{ op: "write", path: `${home}/Documents/x` }], input), ["outside-writes"]);
+	assert.equal(coveringItems([{ op: "write", path: `${root}/AGENTS.md` }], input), undefined);
+	assert.equal(coveringItems([{ op: "write", path: `${home}/.zshrc` }], input), undefined);
+	assert.equal(coveringItems([{ op: "read", path: `${home}/.ssh/id_rsa` }], input), undefined);
+});

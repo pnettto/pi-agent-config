@@ -3,9 +3,10 @@
  *
  * Seatbelt applies the last matching rule, so the order below mirrors decide():
  * default deny for writes, allowed places, protected paths inside them, then
- * grants on top. Reads are allowed except secrets (contents only; stat/ls still
- * work so existence checks don't trigger prompts). Every deny carries `tag` so
- * violations in the system log can be attributed to one command.
+ * grants and enabled /perms overrides on top. Reads are allowed except secrets
+ * (contents only; stat/ls still work so existence checks don't trigger prompts).
+ * Every deny carries `tag` so violations in the system log can be attributed to
+ * one command.
  */
 
 import type { Grants, Rule, Rules } from "./policy.ts";
@@ -43,7 +44,7 @@ export function buildProfile(rules: Rules, grants: Grants, tag: string): string 
 		`(deny file-write* (with message ${quote(tag)}))`,
 		...rule("allow", "file-write*", rules.writeAllow),
 		...rule("deny", "file-write*", rules.writeProtect, tag),
-		...rule("allow", "file-write*", subpaths(grants.write)),
+		...rule("allow", "file-write*", [...rules.writeOverride, ...subpaths(grants.write)]),
 		...rule("deny", "file-read-data", rules.readProtect, tag),
 		...rule("allow", "file-read-data", [...rules.readExceptions, ...subpaths(grants.read)]),
 		"",

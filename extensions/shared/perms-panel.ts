@@ -28,6 +28,11 @@ const gates: Record<PermCategory, string[]> = {
 		"hawk-report: asks before /hawk or the hawk tool posts notes, tasks, files or reports, calls a Hawk API write, or saves a response to a host file.",
 		"Reads never ask. Destructive API calls (delete, empty trash, day.set, import) are a separate item.",
 	],
+	sandbox: [
+		"Host sandbox (--no-vm): skips the prompt for bash and file-tool writes in the chosen places for this session.",
+		"Items: toolchains (Homebrew, uv…), plugins (audio plug-in folders, Ableton library), nested-git, outside-writes (anything else outside the project).",
+		"Never covers secret reads, shell rc files, ~/.pi, keys or launch agents.",
+	],
 	"time-limit": ["session-time-limit: per-prompt wall-clock budget. Allowing turns the budget off for this session (not saved)."],
 };
 
@@ -41,6 +46,7 @@ function inactiveNote(ctx: ExtensionContext, category: PermCategory): string | u
 	if (category === "accounts" && !permItems("accounts").length) return "Not active: needs Gondolin";
 	if (category === "deletions" && removalSession(ctx).sandboxed) return "Sandboxed: removals never prompt here";
 	if (category === "hawk" && !permItems("hawk").length) return "Not active: needs hawk-report";
+	if (category === "sandbox" && !permItems("sandbox").length) return "Not active: needs the host sandbox (--no-vm)";
 	return undefined;
 }
 

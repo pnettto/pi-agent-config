@@ -144,7 +144,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors; bare URLs in posted notes/reports are wrapped as `<url>` so Hawk renders them as links; `/hawk api` and the tool's `action: "api"` cover the full Hawk API (reads without prompts, writes/destructive calls confirmed) |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; `build-image.sh` builds the guest image (Alpine packages plus Playwright and a pinned Gitleaks); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
-| `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. `/sandbox` shows approvals. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
+| `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. “Allow for this session” on an outside write grants its folder unless that is too broad or sensitive, and prompts offer the matching `/perms sandbox:<item>`; bash sets `PYTHONDONTWRITEBYTECODE=1`. `/sandbox` shows approvals and enabled items. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
 
 ### Parallel web search
 
@@ -257,7 +257,7 @@ opens the same panel at startup (before the Gondolin VM boots). Space toggles,
 Allow all / Trusted dev (accounts, commits, time-limit) / Ask everything
 presets, Enter applies, Escape discards. The details pane shows what each gate
 covers and how often it prompted this session.
-`pi --perms-allow=accounts,commits,time-limit` skips the picker. If starting
+`pi --perms-allow=accounts,commits,time-limit` (items too, e.g. `sandbox:toolchains`) skips the picker. If starting
 with an initial prompt, use `--perms-allow=` to open the picker without Pi
 consuming the prompt as a flag value. In a session, `/perms commits
 -accounts dangerous-shell:sudo`, `/perms all`, `/perms reset` and
@@ -270,6 +270,7 @@ consuming the prompt as a flag value. In a session, `/perms commits
 | `deletions` | Skips both shell removal preflight and the VM's unlink/rmdir/rename prompts on host-backed mounts. These changes affect real host files. |
 | `dangerous-shell` | Skips other flagged shell commands, such as force-push, deployment and package publication. |
 | `hawk` | Skips `/hawk` and hawk-tool write confirmations (posts, uploads, reports, API writes, saving responses to host files). Items: `hawk:writes`, `hawk:destructive` (delete, empty trash, `day.set`, import). Reads never ask. |
+| `sandbox` | Host sandbox (`--no-vm`) only: skips write prompts in chosen places. Items: `sandbox:toolchains` (Homebrew, uv, pyenv, rustup, Pi lock files), `sandbox:plugins` (audio plug-in folders, `~/Music/Ableton`), `sandbox:nested-git` (`.git`, `.gitmodules`, `AGENTS.md` of repos nested below the project), `sandbox:outside-writes` (anything outside the project). Never covers secret reads, the project's own protected config, shell rc files, `~/.pi`, keys, launch agents or `/etc`. |
 | `time-limit` | Turns off the per-prompt time budget for the session. |
 
 Every gate's “Allow for this session” answer writes to the same registry, so

@@ -134,6 +134,8 @@ test("startup list supports bare, empty and explicit flags and rejects invalid l
 	assert.throws(() => parsePermsAllow(["--perms-allow=commits,tools"]), /Unknown/);
 	assert.throws(() => parsePermsAllow(["--perms-allow=accounts,"]), /Unknown/);
 	assert.throws(() => parsePermsAllow(["--perms-allow", "--perms-allow=accounts"]), /only once/);
+	assert.deepEqual(parsePermsAllow(["--perms-allow=sandbox:toolchains,commits"]), ["sandbox:toolchains", "commits"]);
+	assert.throws(() => parsePermsAllow(["--perms-allow=sandbox:"]), /Unknown/);
 });
 
 test("startup allowances never bypass the other half of a mixed-danger command", async () => {

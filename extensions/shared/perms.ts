@@ -17,6 +17,7 @@ export const permCategories = {
 	deletions: "Remove or rename entries on host-backed mounts",
 	"dangerous-shell": "Run other flagged shell commands (e.g. force-push or deploy)",
 	hawk: "Post to or change Hawk data (notes, tasks, files, reports, API writes)",
+	sandbox: "Host sandbox (--no-vm): write outside the project without asking (secret reads still ask)",
 	"time-limit": "Turn off the per-prompt time limit",
 } as const;
 export type PermCategory = keyof typeof permCategories;
@@ -155,7 +156,7 @@ export const permsFlagPresent = (argv: readonly string[]) => argv.some((arg) => 
 
 // Pi's string flags require a value. Register as boolean so a bare flag works,
 // then recover the optional value from argv after Pi recognizes the flag.
-export function parsePermsAllow(argv: readonly string[]): PermCategory[] | undefined {
+export function parsePermsAllow(argv: readonly string[]): string[] | undefined {
 	const option = `--${PERMS_FLAG}`;
 	const matches = argv.flatMap((arg, i) => {
 		if (arg.startsWith(`${option}=`)) return [arg.slice(option.length + 1)];
@@ -170,11 +171,19 @@ export function parsePermsAllow(argv: readonly string[]): PermCategory[] | undef
 	const value = matches[0]?.trim();
 	if (!value) return undefined;
 	const names = value.split(",").map((name) => name.trim());
-	const unknown = names.filter((name) => !isPermCategory(name));
+	// CATEGORY or CATEGORY:ITEM (items are checked when the owning extension registered them).
+	const unknown = names.filter((name) => {
+		const category = grantCategory(name);
+		if (!isPermCategory(category)) return true;
+		if (!name.includes(":")) return false;
+		const item = name.slice(name.indexOf(":") + 1);
+		const known = permItems(category);
+		return !item || (known.length > 0 && !known.some((entry) => entry.id === item));
+	});
 	if (unknown.length) {
 		throw new Error(`Unknown ${option} categories: ${unknown.map((name) => JSON.stringify(name)).join(", ")}. Choose from ${permNames.join(", ")}.`);
 	}
-	return [...new Set(names)] as PermCategory[];
+	return [...new Set(names)];
 }
 
 /** Appended to approval dialogs so the panel is discoverable. */

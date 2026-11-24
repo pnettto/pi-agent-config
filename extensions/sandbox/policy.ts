@@ -25,6 +25,7 @@ export interface Grants {
 export interface Rules {
 	writeAllow: Rule[];
 	writeProtect: Rule[]; // inside writeAllow, but still ask
+	writeOverride: Rule[]; // allowed even when protected (enabled /perms sandbox items)
 	readProtect: Rule[];
 	readExceptions: Rule[]; // inside readProtect, but allowed
 }
@@ -95,6 +96,37 @@ export const HOME_SECRET_PATHS = [
 	"Library/Keychains",
 ];
 
+/**
+ * Outside X: never writable through a /perms sandbox item (they change what runs
+ * later or hold credentials). Explicit per-path approvals still can.
+ */
+export const HOME_WRITE_PROTECT = [
+	...HOME_SECRET_PATHS,
+	".pi",
+	"Library/LaunchAgents",
+	".config/git",
+	".config/fish",
+	".gitconfig",
+	".zshrc",
+	".zshenv",
+	".zprofile",
+	".zlogin",
+	".bashrc",
+	".bash_profile",
+	".profile",
+];
+export const SYSTEM_WRITE_PROTECT = ["/Library/LaunchAgents", "/Library/LaunchDaemons", "/etc", "/private/etc"];
+
+/** Session-only `/perms sandbox:<item>` switches (host sandbox only). Secret reads are never covered. */
+export const SANDBOX_ITEMS = [
+	{ id: "toolchains", label: "Homebrew, uv, pyenv, rustup and Pi lock files" },
+	{ id: "plugins", label: "audio plug-in folders and the Ableton library" },
+	{ id: "nested-git", label: ".git, .gitmodules and AGENTS.md of repos nested below the project" },
+	{ id: "outside-writes", label: "any write outside the project (shell rc, ~/.pi, keys and launch agents excepted)" },
+] as const;
+export type SandboxItem = (typeof SANDBOX_ITEMS)[number]["id"];
+export const isSandboxItem = (id: string): id is SandboxItem => SANDBOX_ITEMS.some((item) => item.id === id);
+
 export function escapeRegex(path: string): string {
 	return path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -105,10 +137,44 @@ function anyDepth(bases: string[], name: string, dir: boolean): Rule {
 	return { kind: "regex", re: `^${prefix}/(.*/)?${name}${dir ? "(/|$)" : "$"}` };
 }
 
-export function buildRules({ root, home, tmpDirs }: PolicyInput): Rules {
+/** A first path segment below X that is not `.git` (Seatbelt regexes have no lookahead). */
+const NOT_GIT_SEGMENT = "([^./][^/]*|\\.[^g/][^/]*|\\.g[^i/][^/]*|\\.gi[^t/][^/]*|\\.git[^/][^/]*|\\.|\\.g|\\.gi)";
+
+function itemRules(item: SandboxItem, { root, home }: PolicyInput): { allow: Rule[]; override: Rule[] } {
+	const sub = (path: string): Rule => ({ kind: "subpath", path });
+	const nested = `^${escapeRegex(root)}/${NOT_GIT_SEGMENT}/(.*/)?`;
+	switch (item) {
+		case "toolchains":
+			return {
+				allow: [
+					...["/opt/homebrew", "/usr/local/Homebrew", "/usr/local/Cellar", "/usr/local/var/homebrew"].map(sub),
+					...[".local/share/uv", ".local/bin", ".pyenv", ".rustup", ".cargo/bin"].map((rel) => sub(`${home}/${rel}`)),
+				],
+				// Lock files next to Pi's settings (inside protected ~/.pi), nothing else there.
+				override: [{ kind: "regex", re: `^${escapeRegex(`${home}/.pi/agent`)}/(install/)?[^/]*\\.lock(/|$)` }],
+			};
+		case "plugins":
+			return { allow: [`${home}/Library/Audio/Plug-Ins`, "/Library/Audio/Plug-Ins", `${home}/Music/Ableton`].map(sub), override: [] };
+		case "nested-git":
+			return {
+				allow: [],
+				override: [
+					{ kind: "regex", re: `${nested}\\.git(/|$)` },
+					{ kind: "regex", re: `${nested}(\\.gitmodules|AGENTS\\.md)$` },
+				],
+			};
+		case "outside-writes":
+			return { allow: [{ kind: "regex", re: "^/" }], override: [] };
+	}
+}
+
+export function buildRules(input: PolicyInput, items: readonly SandboxItem[] = []): Rules {
+	const { root, home, tmpDirs } = input;
 	const secretBases = root.startsWith(home + "/") || root === home ? [home] : [root, home];
+	const extra = items.map((item) => itemRules(item, input));
 	return {
 		writeAllow: [
+			...extra.flatMap((e) => e.allow),
 			{ kind: "subpath", path: root },
 			...[...SYSTEM_WRITE_DIRS, ...tmpDirs].map((path): Rule => ({ kind: "subpath", path })),
 			...HOME_WRITE_DIRS.map((rel): Rule => ({ kind: "subpath", path: `${home}/${rel}` })),
@@ -119,7 +185,11 @@ export function buildRules({ root, home, tmpDirs }: PolicyInput): Rules {
 		writeProtect: [
 			...PROTECTED_DIRS.map((rel) => anyDepth([root], escapeRegex(rel), true)),
 			...PROTECTED_FILES.map((rel) => anyDepth([root], escapeRegex(rel), false)),
+			...[...HOME_WRITE_PROTECT.map((rel) => `${home}/${rel}`), ...SYSTEM_WRITE_PROTECT]
+				.filter((path) => !within(root, path)) // never protect the whole project
+				.map((path): Rule => ({ kind: "subpath", path })),
 		],
+		writeOverride: extra.flatMap((e) => e.override),
 		readProtect: [
 			...SECRET_NAMES.map((name) => anyDepth(secretBases, name, false)),
 			...HOME_SECRET_PATHS.map((rel): Rule => ({ kind: "subpath", path: `${home}/${rel}` })),
@@ -140,12 +210,50 @@ export function matches(rule: Rule, path: string): boolean {
 }
 
 const any = (rules: Rule[], path: string) => rules.some((rule) => matches(rule, path));
+/** Is `path` equal to or below `dir`? */
+export const within = (path: string, dir: string) => path === dir || path.startsWith(dir === "/" ? "/" : dir + "/");
+
+/**
+ * What "Allow for this session" grants for a write outside X: the parent folder,
+ * so tools that create many files there (installers, caches with random names)
+ * ask once. Falls back to the exact path when the folder would be too broad
+ * (/, top-level dirs, $HOME and its direct children), contains X, or touches a
+ * protected location. Reads and paths inside X stay exact.
+ */
+export function sessionGrantPath(op: Op, path: string, input: PolicyInput): string {
+	const { root, home } = input;
+	if (op === "read" || within(path, root)) return path;
+	const dir = dirname(path);
+	const depth = (p: string) => p.split("/").filter(Boolean).length;
+	const broad = within(dir, home) ? depth(dir) - depth(home) < 2 : depth(dir) < 3;
+	const protectedPaths = [...HOME_WRITE_PROTECT.map((rel) => `${home}/${rel}`), ...SYSTEM_WRITE_PROTECT];
+	if (broad || within(root, dir) || protectedPaths.some((p) => within(dir, p) || within(p, dir))) return path;
+	return dir;
+}
+
+/**
+ * The /perms sandbox items that would allow every request (writes only), or
+ * undefined when some request is a read or not covered. Most specific first.
+ */
+export function coveringItems(requests: readonly { op: Op; path: string }[], input: PolicyInput): SandboxItem[] | undefined {
+	if (requests.length === 0) return undefined;
+	const picked = new Set<SandboxItem>();
+	const none: Grants = { read: [], write: [] };
+	for (const { op, path } of requests) {
+		if (op !== "write") return undefined;
+		const item = SANDBOX_ITEMS.find(({ id }) => decide("write", path, buildRules(input, [id]), none) === "allow");
+		if (!item) return undefined;
+		picked.add(item.id);
+	}
+	return [...picked];
+}
+
 const granted = (paths: string[], path: string) => paths.some((g) => path === g || path.startsWith(g + "/"));
 
 /** Same precedence as the generated profile: grants > protect > allow > default. */
 export function decide(op: Op, path: string, rules: Rules, grants: Grants): Decision {
 	if (op === "write") {
-		if (granted(grants.write, path)) return "allow";
+		if (granted(grants.write, path) || any(rules.writeOverride, path)) return "allow";
 		if (any(rules.writeProtect, path)) return "ask";
 		return any(rules.writeAllow, path) ? "allow" : "ask";
 	}

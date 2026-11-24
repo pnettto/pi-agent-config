@@ -8,6 +8,10 @@
  * what happened and decides (the first run may have partly completed).
  * `pi` (Gondolin) is unaffected; `--no-sandbox` opts out; user `!` commands are
  * not sandboxed. Design: SANDBOX-PLAN.md.
+ *
+ * "Allow for this session" on an outside write grants its folder (sessionGrantPath),
+ * and `/perms sandbox:<item>` (toolchains, plugins, nested-git, outside-writes)
+ * opens whole groups of write locations until the session ends.
  */
 
 import { execFileSync } from "node:child_process";
@@ -17,13 +21,17 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createBashToolDefinition, createGrepToolDefinition, getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { resetRemovalSession } from "../shared/removal-session.ts";
-import { buildRules, canonical, decide, decideFileTool, type Grants, hideSecretLines, type Op } from "./policy.ts";
+import { grantPerm, permAllows, registerPermItems } from "../shared/perms.ts";
+import {
+	buildRules, canonical, coveringItems, decide, decideFileTool, type Grants, hideSecretLines, type Op, SANDBOX_ITEMS,
+	type SandboxItem, sessionGrantPath,
+} from "./policy.ts";
 import { loadSecrets, maskDeep, type SecretCache } from "./mask.ts";
 import { buildProfile, SANDBOX_EXEC, wrapCommand } from "./profile.ts";
 import { describeViolations, startViolationLog, type ViolationLog } from "./violations.ts";
 
 type Request = { op: Op; path: string };
-type Choice = "deny" | "session" | "always" | "unsandboxed";
+type Choice = "deny" | "session" | "perms" | "always" | "unsandboxed";
 
 const CHOICES: Record<string, Choice> = {
 	Deny: "deny",
@@ -91,7 +99,15 @@ export default function (pi: ExtensionAPI) {
 			),
 		),
 	];
-	const rules = buildRules({ root, home, tmpDirs });
+	const input = { root, home, tmpDirs };
+	const rules = buildRules(input);
+	registerPermItems("sandbox", SANDBOX_ITEMS.map(({ id, label }) => ({ id, label })));
+	/** Write rules including the /perms sandbox items enabled for this session. */
+	const enabledItems = (ctx: ExtensionContext): SandboxItem[] => SANDBOX_ITEMS.filter(({ id }) => permAllows(ctx, "sandbox", id)).map(({ id }) => id);
+	const rulesFor = (ctx: ExtensionContext) => {
+		const items = enabledItems(ctx);
+		return items.length ? buildRules(input, items) : rules;
+	};
 	const alwaysFile = join(getAgentDir(), "sandbox.json");
 	const session: Grants = { read: [], write: [] };
 	let always = loadAlways(alwaysFile, root);
@@ -113,21 +129,44 @@ export default function (pi: ExtensionAPI) {
 	};
 	const list = (requests: Request[]) => requests.map((r) => `  ${r.op} ${tilde(r.path)}`).join("\n");
 
-	function grant(choice: Choice, requests: Request[]): void {
+	function grant(ctx: ExtensionContext, choice: Choice, requests: Request[]): void {
+		if (choice === "perms") {
+			for (const item of coveringItems(requests, input) ?? []) grantPerm(ctx, "sandbox", item);
+			return;
+		}
 		if (choice !== "session" && choice !== "always") return;
 		const target = choice === "always" ? always : session;
-		for (const { op, path } of requests) if (!target[op].includes(path)) target[op].push(path);
+		for (const { op, path: requested } of requests) {
+			const path = choice === "session" ? sessionGrantPath(op, requested, input) : requested;
+			if (!target[op].includes(path)) target[op].push(path);
+		}
 		if (choice === "always") saveAlways(alwaysFile, root, always);
 	}
 
 	async function ask(ctx: ExtensionContext, title: string, requests: Request[], offerUnsandboxed: boolean): Promise<Choice> {
 		if (!ctx.hasUI || ctx.signal?.aborted) return "deny";
 		pi.events?.emit("notify:attention", { source: "sandbox" });
-		const options = Object.keys(CHOICES).filter((label) => offerUnsandboxed || CHOICES[label] !== "unsandboxed");
+		const labels: Record<string, Choice> = {};
+		for (const [label, choice] of Object.entries(CHOICES)) {
+			if (choice === "unsandboxed" && !offerUnsandboxed) continue;
+			if (choice === "session") {
+				const targets = [...new Set(requests.map(({ op, path }) => sessionGrantPath(op, path, input)))];
+				const folders = targets.filter((path) => !requests.some((r) => r.path === path));
+				labels[folders.length ? `Allow for this session (folder${targets.length > 1 ? "s" : ""}: ${targets.map(tilde).join(", ")})` : label] = choice;
+				const items = coveringItems(requests, input);
+				if (items) labels[`Allow ${items.map((id) => `sandbox:${id}`).join(" + ")} for this session (/perms)`] = "perms";
+				continue;
+			}
+			labels[label] = choice;
+		}
 		try {
 			const masking = requests.some((r) => r.op === "read") ? "\n\nSecret values from approved files are masked in tool output (best effort)." : "";
-			const picked = await ctx.ui.select(`${title}\n\n${list(requests)}${masking}`, options);
-			return ctx.signal?.aborted ? "deny" : (CHOICES[picked ?? ""] ?? "deny");
+			const items = coveringItems(requests, input);
+			const help = items
+				? `\n\nsandbox:${items.join(", sandbox:")} covers ${items.map((id) => SANDBOX_ITEMS.find((item) => item.id === id)!.label).join("; ")}.`
+				: "";
+			const picked = await ctx.ui.select(`${title}\n\n${list(requests)}${masking}${help}`, Object.keys(labels));
+			return ctx.signal?.aborted ? "deny" : (labels[picked ?? ""] ?? "deny");
 		} catch {
 			return "deny";
 		}
@@ -165,8 +204,11 @@ export default function (pi: ExtensionAPI) {
 			if (unsandboxedOnce.delete(params.command)) return baseBash.execute(id, params, signal, onUpdate, ctx);
 
 			const tag = `${sessionId}-${++commands}`;
-			const profile = buildProfile(rules, grants(), tag);
-			const tool = createBashToolDefinition(root, { spawnHook: (spawn) => ({ ...spawn, command: wrapCommand(spawn.command, profile) }) });
+			const profile = buildProfile(rulesFor(ctx), grants(), tag);
+			// Python would otherwise try to write bytecode next to Homebrew's stdlib on every run.
+			const tool = createBashToolDefinition(root, {
+				spawnHook: (spawn) => ({ ...spawn, env: { PYTHONDONTWRITEBYTECODE: "1", ...spawn.env }, command: wrapCommand(spawn.command, profile) }),
+			});
 			let result: Awaited<ReturnType<typeof tool.execute>> | undefined;
 			let failure: unknown;
 			try {
@@ -180,11 +222,12 @@ export default function (pi: ExtensionAPI) {
 			if (note && !signal?.aborted) {
 				const requests = violations.map(({ op, path }) => ({ op, path }));
 				const choice = await ask(ctx, "Sandbox blocked this command from:", requests, true);
-				grant(choice, requests);
+				grant(ctx, choice, requests);
 				if (choice === "unsandboxed") unsandboxedOnce.add(params.command);
 				note += {
 					deny: "\nThe user denied this access. Do not work around the sandbox; continue without it or explain what you need.",
 					session: "\nThe user has now allowed these paths. Rerun only what is still needed; the first run may have partly completed.",
+					perms: "\nThe user has now allowed these paths. Rerun only what is still needed; the first run may have partly completed.",
 					always: "\nThe user has now allowed these paths. Rerun only what is still needed; the first run may have partly completed.",
 					unsandboxed: "\nThe user approved running this exact command once without the sandbox. Rerun it unchanged only if repeating it is safe; the first run may have partly completed.",
 				}[choice];
@@ -233,10 +276,10 @@ export default function (pi: ExtensionAPI) {
 		} catch (error) {
 			return { block: true, reason: `Sandbox: cannot resolve ${raw} (${(error as Error).message}).` };
 		}
-		if (decideFileTool(op, path, root, rules, grants()) === "allow") return undefined;
+		if (decideFileTool(op, path, root, rulesFor(ctx), grants()) === "allow") return undefined;
 		const choice = await ask(ctx, `Sandbox: allow ${event.toolName}?`, [{ op, path }], false);
 		if (choice !== "deny") {
-			grant(choice, [{ op, path }]); // also applies to bash from the next command on
+			grant(ctx, choice, [{ op, path }]); // also applies to bash from the next command on
 			return undefined;
 		}
 		return { block: true, reason: `Sandbox: the user did not allow ${event.toolName} ${tilde(path)}. Do not work around the sandbox with other tools; tell the user what you need and why.` };
@@ -266,7 +309,12 @@ export default function (pi: ExtensionAPI) {
 			const show = (label: string, g: Grants) =>
 				`${label}:\n${list([...g.write.map((path) => ({ op: "write" as Op, path })), ...g.read.map((path) => ({ op: "read" as Op, path }))]) || "  (none)"}`;
 			ctx.ui.notify(
-				[`Sandbox: ${unavailable ? `UNAVAILABLE (${unavailable})` : "active"} for ${tilde(root)}`, show("Session approvals", session), show(`Always (${tilde(alwaysFile)})`, always)].join("\n\n"),
+				[
+					`Sandbox: ${unavailable ? `UNAVAILABLE (${unavailable})` : "active"} for ${tilde(root)}`,
+					`/perms sandbox items: ${enabledItems(ctx).map((id) => `sandbox:${id}`).join(", ") || "(none)"}`,
+					show("Session approvals", session),
+					show(`Always (${tilde(alwaysFile)})`, always),
+				].join("\n\n"),
 				"info",
 			);
 		},

@@ -11,6 +11,7 @@
 │   [ ] deletions                                          │
 │   [ ] dangerous-shell ▸                                  │
 │   [ ] hawk ·                                             │
+│   [ ] sandbox ·                                          │
 │   [ ] time-limit                                         │
 │                                                          │
 │                                                          │
@@ -23,8 +24,7 @@
 │                                                          │
 │                                                          │
 │                                                          │
-│                                                          │
-│ 1 / 6 · Every approval asks                              │
+│ 1 / 7 · Every approval asks                              │
 │ ↑↓ select · Enter select · → details · Tab focus · / ... │
 ╰──────────────────────────────────────────────────────────╯
 
@@ -41,8 +41,8 @@
 │   [ ] deletions               │    Asks each time                                                                    │
 │   [ ] dangerous-shell ▸       │    Not active: needs Gondolin                                                        │
 │   [ ] hawk ·                  │                                                                                      │
-│   [ ] time-limit              │    Gate                                                                              │
-│                               │    Gondolin credential broker: asks before a VM command's HTTPS request uses a host  │
+│   [ ] sandbox ·               │    Gate                                                                              │
+│   [ ] time-limit              │    Gondolin credential broker: asks before a VM command's HTTPS request uses a host  │
 │                               │    account token.                                                                    │
 │                               │    Tokens never enter the VM either way; this only skips the question.               │
 │                               │                                                                                      │
@@ -51,11 +51,11 @@
 │                               │    Presets                                                                           │
 │                               │    n  Ask everything                                                                 │
 │                               │    t  Trusted dev: accounts, commits, time-limit                                     │
-│                               │    a  Allow all: accounts, commits, deletions, dangerous-shell, hawk, time-limit     │
+│                               │    a  Allow all: accounts, commits, deletions, dangerous-shell, hawk, sandbox,       │
+│                               │    time-limit                                                                        │
 │                               │                                                                                      │
 │                               │    Grants live in memory only and end with the session. Protected paths always stay  │
-│                               │    blocked.                                                                          │
-│ 1 / 6 · Every approval asks                                                                                          │
+│ 1 / 7 · Every approval asks                                                                                          │
 │ ↑↓ select · Enter select · → details · Tab focus · / search · Space toggle · e items · a all · t trusted · n ask ... │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
@@ -72,8 +72,8 @@
 │   [ ] deletions               │    Asks each time                                                                                                                                │
 │   [ ] dangerous-shell ▸       │    Not active: needs Gondolin                                                                                                                    │
 │   [ ] hawk ·                  │                                                                                                                                                  │
-│   [ ] time-limit              │    Gate                                                                                                                                          │
-│                               │    Gondolin credential broker: asks before a VM command's HTTPS request uses a host account token.                                               │
+│   [ ] sandbox ·               │    Gate                                                                                                                                          │
+│   [ ] time-limit              │    Gondolin credential broker: asks before a VM command's HTTPS request uses a host account token.                                               │
 │                               │    Tokens never enter the VM either way; this only skips the question.                                                                           │
 │                               │                                                                                                                                                  │
 │                               │    Prompted 0 times this session.                                                                                                                │
@@ -81,12 +81,12 @@
 │                               │    Presets                                                                                                                                       │
 │                               │    n  Ask everything                                                                                                                             │
 │                               │    t  Trusted dev: accounts, commits, time-limit                                                                                                 │
-│                               │    a  Allow all: accounts, commits, deletions, dangerous-shell, hawk, time-limit                                                                 │
+│                               │    a  Allow all: accounts, commits, deletions, dangerous-shell, hawk, sandbox, time-limit                                                        │
 │                               │                                                                                                                                                  │
 │                               │    Grants live in memory only and end with the session. Protected paths always stay blocked.                                                     │
 │                               │                                                                                                                                                  │
 │                               │                                                                                                                                                  │
-│ 1 / 6 · Every approval asks                                                                                                                                                      │
+│ 1 / 7 · Every approval asks                                                                                                                                                      │
 │ ↑↓ select · Enter select · → details · Tab focus · / search · Space toggle · e items · a all · t trusted · n ask all · Enter apply · Esc close                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
