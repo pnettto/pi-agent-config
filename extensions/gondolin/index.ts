@@ -34,6 +34,7 @@ import { type CredentialBroker, createCredentialBroker, SERVICES } from "./crede
 import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
 import { findNativeBindings, guestInstallScript, type NativeBinding } from "./native-bindings.ts";
+import { matchesToolGlob } from "./glob.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 import { clearPerms } from "../shared/perms.ts";
 import { configureStartupPerms } from "../shared/perms-panel.ts";
@@ -183,17 +184,6 @@ async function walkGuestFiles(
 	};
 
 	return walkDirectory(root, "");
-}
-
-function matchesToolGlob(relativePath: string, pattern: string): boolean {
-	const normalizedPattern = toPosix(pattern);
-	if (normalizedPattern.includes("/")) {
-		return (
-			path.posix.matchesGlob(relativePath, normalizedPattern) ||
-			path.posix.matchesGlob(relativePath, `**/${normalizedPattern}`)
-		);
-	}
-	return path.posix.matchesGlob(path.posix.basename(relativePath), normalizedPattern);
 }
 
 function createGondolinFindOps(vm: VM, localCwd: string): FindOperations {

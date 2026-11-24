@@ -40,6 +40,7 @@
 !/extensions/gondolin/attachments.ts
 !/extensions/gondolin/build-image.sh
 !/extensions/gondolin/credentials.ts
+!/extensions/gondolin/glob.ts
 !/extensions/gondolin/deletion-gate.ts
 !/extensions/gondolin/image-config.json
 !/extensions/gondolin/index.ts
@@ -82,6 +83,7 @@
 !/extensions/tests/attachments.test.mjs
 !/extensions/tests/conf.test.mjs
 !/extensions/tests/deletion-gate.test.mjs
+!/extensions/tests/gondolin-glob.test.mjs
 !/extensions/tests/file-explorer.test.mjs
 !/extensions/tests/permission-gate.test.mjs
 !/extensions/tests/perms.test.mjs
