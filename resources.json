@@ -5,7 +5,7 @@
     "extensions/commit-gate.ts",
     "extensions/conf.ts",
     "extensions/ctx.ts",
-    "extensions/deepseek-web.ts",
+    "extensions/parallel-web.ts",
     "extensions/extensions-manager",
     "extensions/file-explorer.ts",
     "extensions/git-changes.ts",

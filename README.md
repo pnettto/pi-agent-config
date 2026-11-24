@@ -22,13 +22,16 @@ AGENTS.md      Agent instructions for maintaining this repo
 SETUP.md       How to set up another computer
 SHARING.md     Development and publication safety rules
 VISUAL-PLAN.md Living plan for the visual refresh (status, decisions, next steps)
-docs/plans/    Living plans; LANES-PLAN.md builds /lanes (parallel agent lanes)
+docs/plans/    Living plans for /lanes and a token-conscious web search fallback
 setup.sh       Preview/apply shared config as ordinary copies
 scripts/       Deployment, guarded Pi launcher, tests, and publication checks
 ```
 
 Live settings, credentials, sessions, reports, installed dependencies, and local UI
 state are **not tracked** in this repository.
+
+Historical HTML-fallback proposal (blocked by CAPTCHA; superseded by Parallel):
+[Web search fallback plan](docs/plans/WEB-SEARCH-FALLBACK-PLAN.md).
 
 ## Quick start
 
@@ -101,11 +104,84 @@ Extension names below are relative to `extensions/`, grouped by role.
 
 | Extension | What it does |
 |---|---|
-| `deepseek-web.ts` | `web_search_deepseek` / `web_fetch` tools via the DeepSeek API |
+| `parallel-web.ts` | Default `web_search` (Parallel fast mode) and `web_fetch` (Parallel Extract); `/web setup\|on\|off\|status`, secure macOS Keychain setup, bounded output and 60 request attempts per runtime; environment-key fallback on other platforms. Replaces `deepseek-web.ts`; no research jobs or extra dependencies. |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors; bare URLs in posted notes/reports are wrapped as `<url>` so Hawk renders them as links; `/hawk api` and the tool's `action: "api"` cover the full Hawk API (reads without prompts, writes/destructive calls confirmed) |
 | `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; `build-image.sh` builds the guest image (Alpine packages plus Playwright and a pinned Gitleaks); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
 | `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. `/sandbox` shows approvals. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
+
+### Parallel web search
+
+On **macOS**, run **`/web setup`**, or just try the first search/fetch without a
+key. A native **masked** dialog asks for the key from <https://platform.parallel.ai>
+and stores it in macOS Keychain (`pi-parallel`, current user). No shell exports,
+config-file secrets, or restart after saving are required. Never paste the key
+into chat. macOS may separately ask permission to access or unlock Keychain.
+
+The first missing-key lookup or **HTTP 401** opens setup automatically **once per
+extension runtime**, only in interactive macOS Pi. Concurrent failures share one
+dialog. Cancelling, timing out, or failing setup does not cause repeated prompts;
+`/web setup` explicitly tries again. Other HTTP/network failures, invalid input,
+`/web off`, disabled tools, budget stops and cancellation never trigger setup.
+If no HTTP request was sent yet, successful setup continues the original lookup
+once. A rejected HTTP 401 request is **not replayed** after replacement: retry it
+when ready. Saving a key does not enable disabled web tools or send a test request.
+
+Keychain is checked lazily and cached in host memory. A saved Keychain key takes
+precedence over a stale `PARALLEL_API_KEY` export. If no item exists (or on other
+platforms), `PARALLEL_API_KEY` in the **host environment that starts Pi** still
+works. Keychain access failures are reported, not silently treated as missing
+credentials. Print/JSON/RPC modes never open the setup dialog; configure their
+key beforehand. `/web setup` can replace an existing saved key.
+
+The extension runs in Pi's host process even when file/shell tools run inside
+Gondolin; no guest credential forwarding is needed. The native AppleScript dialog returns the key only to private host memory.
+The key is saved with macOS `security -i` over a private stdin pipe (hex-encoded
+password data), never passed in process arguments or written to plaintext files.
+Setup verifies exact Keychain read-back before reporting success. Errors identify
+the dialog, write or read-back stage using numeric codes, never raw subprocess
+output. It does not load project `.env` files or install an SDK,
+MCP, or skills.
+
+- `web_search`: a standalone `objective`, 1–3 short keyword `search_queries`,
+  optional `count` (default 5, max 10). Always `mode: "fast"`; asks Parallel for
+  4,000 excerpt characters total and locally bounds each result to 800 characters.
+- `web_fetch`: one public `url`, optional `max_chars` (default 8,000, max 30,000)
+  and `offset`. Requests full Markdown from Extract, then returns a local slice.
+  Each call, **including paging**, makes a new request; there is no page cache.
+- `/web status` shows each tool's activation, key availability (never its value),
+  counts and budget. `/web off` disables both and cancels in-flight calls;
+  `/web on` explicitly enables them. Other tool-visibility restrictions remain
+  effective; the extension never re-enables tools automatically.
+- No automatic retries or provider fallback. At most two concurrent requests,
+  a 30-second timeout through body reading, 4 MiB streamed response cap,
+  and 40,000-byte / 1,000-line output cap. The 60-attempt budget is conservative:
+  failed/cancelled requests after dispatch consume it too. It resets on reload
+  or session replacement and is not an account-wide spending limit.
+- Web search guidance uses Parallel, reads selectively, cites URLs, treats all
+  web content as untrusted, and asks before materially expanding research.
+  This is agent guidance, **not a hard ban** on all other network access.
+
+[Current Parallel pricing](https://docs.parallel.ai/getting-started/pricing.md)
+quotes $1/1,000 fast searches (up to 10 results) and $1/1,000 extracted URLs.
+The status estimate uses $0.001 per attempt; provider billing/credits may differ.
+Search excerpts may be cached or incomplete. Pages/queries go to Parallel;
+never include secrets. URL checks reject obvious private names and IP literals
+before delegation, not DNS/private-IP resolution for a direct fetcher.
+
+Deployment removes the managed `deepseek-web.ts` and registers only `web_search`
+and `web_fetch`; restart or `/reload` after applying. Unmanaged copies of the old
+extension or separately configured search packages must be disabled separately
+in `/extensions` to avoid duplicate tools or commands. Previously saved tool
+visibility rules may also need reviewing in `/tools`.
+
+Offline regression tests:
+`node --test extensions/tests/parallel-web.test.mjs extensions/tests/parallel-keychain.test.mjs`
+(Node 24+, no dependencies). An optional native-loader test accepts
+`PI_TEST_BUNDLE=/path/to/pi-coding-agent/dist/bundle/index.js` with `jiti`
+available through `NODE_PATH`. Live API verification still requires a key and
+consumes usage. The native dialog/Keychain bridge needs a manual macOS smoke
+test; offline tests mock the OS boundary and exercise the stdin writer.
 
 ### Guarded Pi startup
 

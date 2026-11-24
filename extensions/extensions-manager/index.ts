@@ -37,7 +37,7 @@ const descriptions: Record<string, string> = {
 	'git-changes': 'Shows diffs and supports staging and unstaging changes.',
 	'session-time-limit': 'Sets a per-prompt time limit.',
 	'status-footer': 'Shows Git status, context usage, cost, and model information in the footer.',
-	'deepseek-web': 'Searches the web and reads public pages through DeepSeek. Requests count toward a session budget.',
+	'parallel-web': 'Default Parallel search and page reading. Secure macOS Keychain setup, fast mode, bounded output and a request budget.',
 	'questionnaire': 'Asks multiple-choice questions, including multi-question forms.',
 	'btw': 'Answers side questions in a full-screen panel without adding them to the conversation context.',
 	'models': 'Browses available models, pins favorites in In Focus, and saves model and effort choices as startup defaults.',
@@ -48,7 +48,7 @@ const usage: Record<string, string[]> = {
 	'file-explorer': ['Ctrl+F opens the file tree. The . key toggles hidden files.', 'Selecting a file in the left-hand tree automatically previews it on the right. → focuses the preview; ←/Esc/q returns to the browser. ↑↓ scroll, Shift+↑↓ jumps 5 lines. z toggles a full-screen, centered Zen reader (100 content columns); z/Esc returns to the previous pane. Enter adds @path to chat; o explicitly opens unsupported files externally.'],
 	'git-changes': ['Ctrl+G opens source control; . toggles ignored files; s/u stages/unstages. Press d in either pane to toggle and save inline/side-by-side diffs, or change Diff layout in Settings. Side-by-side shows old text left and new text right; narrow previews and combined merge diffs fall back to inline.', 'Select/click files on the left to preview their diff on the right. Enter/Right focuses the diff; Up/Down scrolls, Shift+Up/Down jumps 5 lines, [ / ] jumps hunks. Left/Esc/q returns to the list; Tab switches panes. Ctrl+G closes both.'],
 	'session-time-limit': ['/time-limit opens the clock settings.', '/time-limit 10m sets ten minutes per prompt.', '/time-limit off removes the limit for this session.'],
-	'deepseek-web': ['/web status shows usage and budget.', '/web on or /web off switches the web tools.'],
+	'parallel-web': ['/web setup saves a key through a masked native macOS dialog, without putting it in chat or config files.', 'The first missing key or HTTP 401 opens setup once in interactive macOS Pi. Other errors do not prompt.', '/web status shows activation, key source, usage and request budget. /web on or /web off switches the tools.', 'Keychain is preferred; PARALLEL_API_KEY remains a fallback.'],
 	'status-footer': ['/footer switches between the custom footer and the built-in footer.'],
 	'models': ['/m opens the model picker. Press / to search both sections, f to pin or unpin the highlighted model, and Enter to switch.'],
 };

@@ -8,6 +8,7 @@
   "SANDBOX-PLAN.md",
   "VISUAL-PLAN.md",
   "docs/plans/LANES-PLAN.md",
+  "docs/plans/WEB-SEARCH-FALLBACK-PLAN.md",
   "SETUP.md",
   "SHARING.md",
   "defaults/keybindings.json",
@@ -17,7 +18,7 @@
   "extensions/clear-on-quit.ts",
   "extensions/commit-gate.ts",
   "extensions/conf.ts",
-  "extensions/deepseek-web.ts",
+  "extensions/parallel-web.ts",
   "extensions/extensions-manager/README.md",
   "extensions/extensions-manager/extensions.test.mjs",
   "extensions/extensions-manager/index.ts",
@@ -141,5 +142,8 @@
   "extensions/tests/__snapshots__/explorer-image.txt",
   "themes/tide.json",
   "extensions/thinking-label.ts",
-  "extensions/tests/thinking-label.test.mjs"
+  "extensions/tests/thinking-label.test.mjs",
+  "extensions/tests/parallel-web.test.mjs",
+  "extensions/shared/parallel-keychain.ts",
+  "extensions/tests/parallel-keychain.test.mjs"
 ]

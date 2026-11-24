@@ -77,7 +77,7 @@ const summary = (c: Call) => {
 		case "find": return `Find ${oneLine(a.pattern)}${path ? ` in ${path}` : ""}`;
 		case "ls": return `List ${path || "."}`;
 		case "web_search":
-		case "web_search_deepseek": return a.query ? `Search web: ${oneLine(a.query)}` : "Search the web";
+		case "web_search_deepseek": return (a.objective ?? a.query) ? `Search web: ${oneLine(a.objective ?? a.query)}` : "Search the web";
 		case "web_fetch": return a.url ? `Fetch ${oneLine(a.url)}` : "Read web page";
 	}
 	const preview = a.command ?? a.path ?? a.pattern ?? a.query ?? a.url ?? a.action;

@@ -40,11 +40,17 @@ class PublicTests(unittest.TestCase):
     def test_private_and_unknown_paths_are_ignored(self):
         paths = ['auth.json', 'settings.json', 'sessions/private.jsonl',
                  'hawk-reports/state.json', 'models-store.json', 'install/file',
-                 'extensions/new-unreviewed.ts', 'prompts/private.md',
+                 'extensions/new-unreviewed.ts', 'extensions/deepseek-web.ts', 'prompts/private.md',
                  'extensions/gondolin/node_modules/private.txt']
         result = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '--no-index', *paths],
                                 capture_output=True, text=True, check=True)
         self.assertEqual(set(result.stdout.splitlines()), set(paths))
+
+    def test_parallel_replaces_deepseek_deployment_resource(self):
+        files = setup.source_files(ROOT)
+        self.assertIn('extensions/parallel-web.ts', files)
+        self.assertNotIn('extensions/deepseek-web.ts', files)
+        self.assertIn('extensions/deepseek-web.ts', check.HISTORICAL_PATHS)
 
     def test_source_allowlist_is_not_ignored(self):
         paths = json.loads((ROOT/'public-files.json').read_text())
@@ -86,6 +92,25 @@ class DeploymentTests(unittest.TestCase):
             self.deploy(apply=True)
         self.root.rename(self.root.with_name('moved'))
         self.assertEqual(self.target.read_text(), 'old')
+
+    def test_web_provider_migration_prunes_old_entrypoint(self):
+        old = 'extensions/deepseek-web.ts'
+        new = 'extensions/parallel-web.ts'
+        (self.root/old).write_text('legacy provider')
+        (self.root/'resources.json').write_text(json.dumps({'extensions': [old]}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', old]))
+        self.deploy(apply=True)
+        self.assertTrue((self.agent/old).exists())
+        (self.root/new).write_text('replacement provider')
+        (self.root/old).unlink()
+        (self.root/'resources.json').write_text(json.dumps({'extensions': [new]}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', new]))
+        self.deploy()  # Preview doesn't remove the old tool or create the new one.
+        self.assertTrue((self.agent/old).exists())
+        self.assertFalse((self.agent/new).exists())
+        self.deploy(apply=True)
+        self.assertFalse((self.agent/old).exists())
+        self.assertEqual((self.agent/new).read_text(), 'replacement provider')
 
     def test_adopt_upgrade_and_prune_preserving_local_file(self):
         self.target.parent.mkdir(parents=True)

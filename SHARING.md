@@ -7,6 +7,16 @@ archived and points here.
 ## Layout and privacy
 
 - `extensions/`: reusable extension source, helpers, and tests.
+- `extensions/parallel-web.ts`: default Parallel search/extract, replacing
+  `deepseek-web.ts`. `/web setup` uses a masked macOS dialog to save the key in
+  Keychain (`pi-parallel`, current user); it is preferred to an environment key.
+  `extensions/shared/parallel-keychain.ts` keeps secret-bearing subprocess output
+  private. A standard AppleScript masked dialog collects the key; `security -i`
+  saves it through private stdin, not plaintext files or secret-bearing process
+  arguments. Exact read-back is verified. `PARALLEL_API_KEY` remains a host-only fallback. Keys never
+  go in chat, tracked files or guest credential configuration. The first missing
+  key or HTTP 401 can open setup once in interactive macOS Pi; no automatic API
+  replay after HTTP failure. Queries and page URLs are sent to Parallel.
 - `extensions/shared/panel.ts`: shared full-screen panel UI with centered content; `shared/PANELS.md` documents
   its design contract. These helpers use the existing shared resource, not separate
   auto-loaded extension entrypoints.
