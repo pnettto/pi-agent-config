@@ -100,7 +100,8 @@ export async function openPermsPanel(ctx: ExtensionContext, options: { title?: s
 				const count = draft.size;
 				return count ? theme.fg("warning", `${count} allowed without asking`) : "Every approval asks";
 			},
-			help: "Space toggle · e items · a all · t trusted · n ask all · Enter apply",
+			help: "Space toggle · e items · a/t/n presets · ⏎ apply",
+			detailTitle: (row) => row.item ? `${row.category} › ${row.item.label}` : row.category,
 			details: (row) => {
 				const { category, item } = row;
 				const note = inactiveNote(ctx, category);

@@ -21,6 +21,7 @@
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { grantPerm, onPermsChange, permAllows, revokePerm } from "./shared/perms.ts";
+import { panelInput, panelSelect } from "./shared/dialogs.ts";
 
 const EXT = "session-time-limit";
 const STATUS_KEY = EXT;
@@ -306,7 +307,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 
 	async function askForCustomLimit(ctx: ExtensionContext): Promise<number | undefined> {
 		for (let attempt = 0; attempt < 3; attempt += 1) {
-			const raw = await ctx.ui.input(
+			const raw = await panelInput(ctx, 
 				`New time limit for this session (e.g. 10m, 90s, 1h) — current ${formatLimit(limitMs)}`,
 				formatLimit(limitMs),
 			);
@@ -329,7 +330,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 		}
 
 		const moreOption = `${formatLimit(limitMs)} more (just this run)`;
-		const choice = await ctx.ui.select(title, [moreOption, OPTION_SESSION, OPTION_CUSTOM, OPTION_STOP]);
+		const choice = await panelSelect(ctx, title, [moreOption, OPTION_SESSION, OPTION_CUSTOM, OPTION_STOP]);
 		if (choice === undefined || choice === OPTION_STOP) return;
 
 		if (choice === moreOption) {
@@ -458,7 +459,7 @@ export default function sessionTimeLimit(pi: ExtensionAPI): void {
 					ctx.ui.notify(describeState(), "info");
 					return;
 				}
-				const choice = await ctx.ui.select(describeState(), [
+				const choice = await panelSelect(ctx, describeState(), [
 					`Keep ${formatLimit(limitMs)} and restart the clock`,
 					OPTION_SESSION,
 					"Use the default limit",

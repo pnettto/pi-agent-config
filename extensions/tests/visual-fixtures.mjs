@@ -97,6 +97,16 @@ export const fixtures = {
 		return capture(async resolve => { commands.get('perms').handler('', { mode: 'tui', hasUI: true, sessionManager: { getSessionId: () => 'visual' },
 			ui: { theme, notify() {}, setStatus() {}, custom: factory => new Promise(() => resolve(factory(host, theme, keys, () => {}))) } }); });
 	},
+	dialog: async (host, theme) => {
+		const { panelSelect } = await jiti.import('../shared/panel-dialog.ts');
+		return capture(async resolve => { panelSelect({ mode: 'tui', hasUI: true, ui: { custom: factory => new Promise(() => resolve(factory(host, theme, keys, () => {}))) } },
+			'Restore code state?\n\nThe fork point has a git checkpoint. Restoring applies it on top of the working tree.', ['Yes, restore code to that point', 'No, keep current code']); });
+	},
+	'dialog-input': async (host, theme) => {
+		const { panelInput } = await jiti.import('../shared/panel-dialog.ts');
+		return capture(async resolve => { panelInput({ mode: 'tui', hasUI: true, ui: { custom: factory => new Promise(() => resolve(factory(host, theme, keys, () => {}))) } },
+			'New time limit for this session (e.g. 10m, 90s, 1h) — current 5m', '5m'); });
+	},
 };
 
 /** Render a fixture body (no motion) at the given width/rows. */

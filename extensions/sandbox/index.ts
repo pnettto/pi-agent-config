@@ -29,6 +29,7 @@ import {
 import { loadSecrets, maskDeep, type SecretCache } from "./mask.ts";
 import { buildProfile, SANDBOX_EXEC, wrapCommand } from "./profile.ts";
 import { describeViolations, startViolationLog, type ViolationLog } from "./violations.ts";
+import { panelSelect } from "../shared/dialogs.ts";
 
 type Request = { op: Op; path: string };
 type Choice = "deny" | "session" | "perms" | "always" | "unsandboxed";
@@ -165,7 +166,7 @@ export default function (pi: ExtensionAPI) {
 			const help = items
 				? `\n\nsandbox:${items.join(", sandbox:")} covers ${items.map((id) => SANDBOX_ITEMS.find((item) => item.id === id)!.label).join("; ")}.`
 				: "";
-			const picked = await ctx.ui.select(`${title}\n\n${list(requests)}${masking}${help}`, Object.keys(labels));
+			const picked = await panelSelect(ctx, `${title}\n\n${list(requests)}${masking}${help}`, Object.keys(labels));
 			return ctx.signal?.aborted ? "deny" : (labels[picked ?? ""] ?? "deny");
 		} catch {
 			return "deny";

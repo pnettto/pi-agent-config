@@ -72,6 +72,8 @@
   "extensions/shared/perms.ts",
   "extensions/shared/perms-panel.ts",
   "extensions/shared/gate-card.ts",
+  "extensions/shared/dialogs.ts",
+  "extensions/shared/panel-dialog.ts",
   "extensions/start-guard.ts",
   "extensions/status-footer.ts",
   "extensions/tests/sandbox.test.mjs",

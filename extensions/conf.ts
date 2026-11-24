@@ -13,11 +13,11 @@
 	* live preview (terminal appearance detection is not exposed to extensions).
 	*/
 import { type ExtensionAPI, type ExtensionContext, SettingsManager, SettingsSelectorComponent, getAgentDir } from '@earendil-works/pi-coding-agent';
-import { Input, matchesKey, wrapTextWithAnsi } from '@earendil-works/pi-tui';
+import { Input, matchesKey, truncateToWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { join } from 'node:path';
 import { extensionSettings, globalSettings, getSetting, setSetting } from './extensions-manager/settings';
 import { patchJson } from './extensions-manager/index';
-import { PANEL, panelChrome, panelScreen, panelOverlay } from './shared/panel';
+import { panelScreen, panelOverlay, renderSplit, splitHeading, splitItem, splitLayout } from './shared/panel';
 
 // Apply only changed leaves to fresh global settings, preserving project-only values
 // and unrelated concurrent edits. Object keys (including model IDs) stay literal.
@@ -140,40 +140,45 @@ export function createConf(pi: ExtensionAPI, ctx: ExtensionContext, done: () => 
 		get focused() { return focused; },
 		set focused(value: boolean) { focused = value; search.focused = value && searching; },
 		render(width: number) {
-			const chrome = panelChrome(theme, width, terminal.rows, host);
-			const { inner, narrow, height, fit, paint, frame } = chrome;
-			viewport = Math.max(1,height-(narrow ? 7 : 6));
-			const lw = Math.min(PANEL.listWidth,Math.max(22,Math.floor(inner*.32)));
-			const rw = Math.max(1,narrow ? inner : inner-lw-3);
+			const L = splitLayout(width, host, terminal.rows);
+			viewport = L.body;
+			const measure = Math.max(1, L.rightInner - 1);
 			const filtered = items(); selected = Math.max(0,Math.min(selected,filtered.length-1));
 			const item = current();
 			const details: string[] = [];
-			const add = (text: string) => details.push(...wrapTextWithAnsi(text,Math.max(1,rw-2)));
+			const add = (text: string) => details.push(...wrapTextWithAnsi(text,measure));
 			if (item) {
-				add(theme.bold(item.label)); details.push('');
 				add(item.description || 'No description supplied by this Pi version.'); details.push('');
-				add(`Current value: ${item.currentValue}`); details.push('');
-				if (submenu) details.push(...submenu.render(Math.max(1,rw-2)));
+				add(`${theme.fg('muted','Current value:')} ${theme.bold(theme.fg('accent',String(item.currentValue)))}`); details.push('');
+				if (submenu) details.push(...submenu.render(measure));
 				else {
-					if (item.values) { add(`Choices: ${item.values.join(' · ')}`); details.push(''); }
-					add(item.submenu ? 'Enter or Space opens the editor.' : 'Enter or Space changes the value.');
-					details.push(''); add('Saved globally. Run /reload to apply. Project settings may override this value.');
+					if (item.values) { add(`${theme.fg('muted','Choices:')} ${item.values.join(' · ')}`); details.push(''); }
+					add(theme.fg('muted', item.submenu ? 'Enter or Space opens the editor.' : 'Enter or Space changes the value.'));
+					add(theme.fg('muted', 'Saved globally. Run /reload to apply. Project settings may override this value.'));
 				}
 			} else add('No matching settings. Backspace clears the filter.');
 			detailLength = details.length;
 			detailOffset = Math.min(detailOffset,Math.max(0,details.length-viewport));
 			const start = Math.max(0,Math.min(selected-Math.floor(viewport/2),filtered.length-viewport));
-			const lines = [chrome.border(true),frame(chrome.title('Configuration',search,searching)),...(narrow ? [chrome.searchRow(search,searching)] : []),frame(narrow ? paint(detailsFocused ? '● Details' : '● Settings','accent') : paint(fit(detailsFocused ? 'Settings' : '● Settings',lw),detailsFocused ? 'muted' : 'accent')+paint(' │ ','accent')+paint(detailsFocused ? '● Details' : 'Details','accent'))];
-			for (let row=0;row<viewport;row++) {
+			const value = (entry: any) => theme.fg('muted', truncateToWidth(String(entry.currentValue ?? ''), 12));
+			const rows = Array.from({ length: viewport }, (_, row) => {
 				const index = start+row, entry = filtered[index];
-				const leftWidth = narrow ? inner : lw;
-				let left = fit(entry ? `${index===selected ? '›' : ' '} ${entry.label}` : '',leftWidth);
-				if (entry && index===selected && !detailsFocused) left = theme.style(left,{fg:'text',bg:'userMessageBg'});
-				const right = ' '+fit(details[row+detailOffset] ?? '',Math.max(0,rw-1));
-				lines.push(frame(narrow ? (detailsFocused ? right : left) : left+paint(' │ ','accent')+right));
-			}
-			lines.push(frame(paint(status || `${filtered.length ? selected+1 : 0} / ${filtered.length} · saved globally · reload to apply`,'muted')),frame(paint(submenu ? '↑↓ select · Enter change · Esc back' : detailsFocused ? '↑↓ read · Enter/Space edit · ← list · Esc back' : '↑↓ select · → details · Space edit · Tab focus · / search · Esc close','muted')),chrome.border(false));
-			return chrome.finish(lines);
+				if (!entry) return row === 0 && !filtered.length ? theme.fg('dim',' (no matches)') : '';
+				return splitItem(theme, L.leftInner, entry.label, index===selected, !detailsFocused, value(entry));
+			});
+			const end = Math.min(details.length, detailOffset+viewport);
+			return renderSplit(theme, width, host, {
+				heading: splitHeading(theme, L.leftInner, 'Configuration', search, searching),
+				rows,
+				status: status || `${filtered.length ? selected+1 : 0}/${filtered.length} · reload to apply`,
+				help: detailsFocused ? '← list · Tab focus · esc back' : '↑↓ browse · → details · Space edit',
+			}, {
+				tab: `${detailsFocused ? '● ' : ''}${submenu ? 'EDIT' : 'SETTING'}${item ? ` · ${item.label}` : ''}`,
+				heading: item ? theme.fg('muted', ` ${item.id.startsWith('conf:') ? 'Extension preference' : 'Pi setting'} · saved globally`) : '',
+				rows: details.slice(detailOffset, detailOffset+viewport).map(line => ' '+line),
+				status: details.length > viewport ? `${detailOffset+1}–${end}/${details.length}` : '',
+				help: submenu ? '↑↓ select · ⏎ change · esc back' : detailsFocused ? '↑↓ read · ⏎/Space edit · ← list · esc back' : 'Tab focus · / search · esc close',
+			}, detailsFocused ? 'right' : 'left', terminal.rows);
 		},
 		invalidate() { selector.invalidate(); search.invalidate(); submenu?.invalidate?.(); },
 		handleInput(data: string) {

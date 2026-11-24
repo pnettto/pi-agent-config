@@ -109,7 +109,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `ctx.ts` | `/ctx`: context treemap (system / tool results / files / chat), estimated at chars ÷ 4 (images ≈ 1,200 tokens), computed on open; jump to the biggest item. |
 | `pulse.ts` | `/pulse`: activity heatmaps (Tab: sessions / active time / cost; commits on the right when wide), today's time/sessions/cost, streak, cost sparkline and last 7 days. Uses a background-refreshed local index (`pulse-index.json`, local-only); `r` refreshes. |
 | `moods.ts` | `/mood` previews 21 selected moods; Enter applies, Esc leaves the theme unchanged; Tab opens a scrollable preview even on narrow terminals. Names or full labels work directly. Auto uses Ocean Depths 06–16, Amber Terminal 16–21, Green Phosphor 21–06; light moods are manual. Session-scoped OSC 10/11 foreground/background sync (`shared/mood-terminal.ts`) covers the input editor, unstyled text and entire terminal background, follows native theme previews/switches, and restores configured colors on non-mood themes or shutdown/reload (OSC 110/111). Explicit syntax/error/accent styling is unchanged. Display-only passive tool-call frames preserve renderer caches and sandbox execution; interactive/self-shell renderers keep their geometry. A reversible Markdown adapter paints conversation/thinking backgrounds and frames using the active mood's parsed background color; regression tests cover user/assistant rows across all moods, cached repaints, theme switches, and prose-width composition. HTML prototype layouts are adapted per block, not literal cross-tool dashboards. |
-| `which-key.ts` | `Ctrl+Plus` (`ctrl++`, also `ctrl+shift+=`) opens a key grid; the next key runs a command (e explorer, g changes, m models, k ctx, u pulse, t tool-calls, b btw, x extensions, o tools, c conf, p perms, …). Only registered commands are shown. |
+| `which-key.ts` | `Ctrl+Plus` (`ctrl++`, also `ctrl+shift+=`) opens a key grid; the next key runs a command (e explorer, g changes, m models, k ctx, u pulse, t tool-calls, b btw, x extensions, o tools, c conf, d mood, p perms, v gondolin, …). Only registered commands are shown. |
 | `splash.ts` | Startup and `/new` header: block-letter logo, project/branch, model, VM, last session and quick keys. Details load async; any key or a prompt dismisses it. |
 | `tool-calls.ts` | `/tool-calls` uses the shared full-screen `/extensions`-style browser (centered body capped at 180 columns, top/bottom padding, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. `t` swaps in a **session timeline** with you / model / tools swimlanes: ←→ scrub (Shift ×5), Home/End, `[` `]` turns, `e` next error, click a cell to jump; the detail follows the cursor, `t`/Esc returns to the list. Descriptions are looked up when opened, without model requests or execution hooks. |
 
@@ -299,14 +299,32 @@ scrolling and dismissal remain unchanged. The explorer’s `z` still hides its t
 and narrows the document to 100 content columns. All interactive custom panels
 share the kit; the non-interactive timer overlay is intentionally separate. Framework changes
 propagate to adopters after `/reload`, not to panels that still use their own UI.
+**One look for list + detail panels.** `/extensions`, `/tools`, `/conf`, `/m`,
+`/tool-calls`, `/perms` and `/ctx` use the same split layout as the explorer and Git
+changes (`renderSplit` in `panel.ts`): a 40-column list box (title row with `/ search`
+on its right, rows, status, short help) beside a detail box whose title sits in the
+notched top-border tab, followed by a muted facts row, the content, status and help.
+The selected row is highlighted in the focused box and underlined otherwise; narrow
+terminals show only the focused box.
+
+**Dialogs are panels too.** Extension prompts that used Pi's inline dialog above the
+input (sandbox, time limit, Gondolin deletion/credentials, git-checkpoint, `/hawk`,
+the permission gate's full-command view) now use
+[`extensions/shared/dialogs.ts`](extensions/shared/dialogs.ts): `panelSelect`,
+`panelConfirm`, `panelInput`, `panelEditor`, `panelView` (or the `panelUi(ctx)`
+facade). Each opens a compact card (≤ 96 columns) centred in a full-screen panel;
+long bodies scroll with PgUp/PgDn while the choices stay visible, and timeouts show
+a countdown. The permission/commit approval cards open the same way. Outside the TUI
+they fall back to Pi's native dialogs. Pi's own dialogs and which-key are unchanged.
+
 [`extensions/shared/ornament.ts`](extensions/shared/ornament.ts) is the retro styling kit used by every panel: stepped xterm-256 gradients from the active theme, glyph sets, short motion bursts (open/close unfold, focus pulse) and a per-theme render cache. Preview any panel without deploying: `node scripts/visual-preview.mjs <panel|all|list>`.
 See [the panel design contract and authoring guide](extensions/shared/PANELS.md).
 The existing `extensions/shared` resource includes these helpers automatically.
 
 ## Configuration panel
 
-Run `/reload`, then `/conf` to open a centered settings browser in the same
-style as `/extensions`. Keep `extensions/extensions-manager/index.ts` installed:
+Run `/reload`, then `/conf` to open a centered settings browser in the shared
+split layout (settings with their current values on the left, details on the right). Keep `extensions/extensions-manager/index.ts` installed:
 `/conf` imports its safe JSON writer. Extension factories only register handlers;
 runtime settings and tool preferences are read after startup, not during loading. Select settings on the left; their description,
 current value and available choices appear on the right. On narrow terminals,

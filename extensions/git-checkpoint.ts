@@ -6,6 +6,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { panelSelect } from "./shared/dialogs.ts";
 
 export default function (pi: ExtensionAPI) {
 	const checkpoints = new Map<string, string>();
@@ -39,7 +40,7 @@ export default function (pi: ExtensionAPI) {
 			return;
 		}
 
-		const choice = await ctx.ui.select("Restore code state?", [
+		const choice = await panelSelect(ctx, "Restore code state?", [
 			"Yes, restore code to that point",
 			"No, keep current code",
 		]);

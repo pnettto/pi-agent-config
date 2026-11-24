@@ -18,7 +18,7 @@ import { mixColors, truncateToWidth, visibleWidth, wrapTextWithAnsi, type Color 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { patchJson } from './extensions-manager/index';
-import { PANEL, createBrowserPanel, panelScreen, panelOverlay, type panelViewport } from './shared/panel';
+import { PANEL, createBrowserPanel, splitLayout, panelScreen, panelOverlay, type panelViewport } from './shared/panel';
 import { GLYPH, bands, cached, ink, xterm256 } from './shared/ornament';
 
 type Choice = ExtensionContext['scopedModels'][number];
@@ -40,10 +40,7 @@ const recommended = new Map([
 // ── Model card (local helpers; candidates for shared/ornament.ts in Wave 3) ──
 // Mirrors createBrowserPanel's detail column so the card never wraps.
 export function detailMeasure(width: number) {
-	const w = Math.max(1, Math.min(PANEL.width, width)), inner = Math.max(0, w - 4);
-	if (w < PANEL.narrowAt) return Math.max(1, inner - 3);
-	const lw = Math.min(PANEL.listWidth, Math.max(22, Math.floor(inner * .32)));
-	return Math.max(1, inner - lw - 6);
+	return Math.max(1, splitLayout(width).rightInner - 1);
 }
 type Tones = { frame: number[]; context: number[]; cost: number[]; track: number; shadow: number; star: number };
 // Keyed on theme.colors (a new object per theme instance), so live theme switches repaint.
@@ -189,6 +186,8 @@ export function registerModelPicker(pi: ExtensionAPI, settingsPath: string) {
 					initialSelection: entry => isActive(entry) && (!focusedCount || inFocus(entry)),
 					searchText: ({ model }) => `${reference(model)} ${model.name}`,
 					label: entry => `${isActive(entry) ? '● ' : ''}${inFocus(entry) ? GLYPH.star + ' ' : ''}${entry.model.id} · ${entry.model.provider}`,
+					detailTitle: entry => entry.model.id,
+					facts: entry => `${entry.model.provider} · ${isActive(entry) ? 'active' : inFocus(entry) ? 'in focus' : 'available'}`,
 					status: () => `${focusedCount} In Focus${scoped ? ' · Session scope' : ''}`,
 					help: 'f pin/unpin',
 					details: entry => {

@@ -51,13 +51,13 @@ test('shared browser respects dimensions and both themes, including focused narr
 });
 test('shared browser search, clear, pane focus, scrolling and Escape contract', () => {
  const h = browser();
- assert.match(strip(h.panel.render(104)[0]), /^╭──┤ Example ├─+╮$/);
- assert.match(strip(h.panel.render(104)[1]), /^│\s+\/ Search/);
+ assert.match(strip(h.panel.render(104)[0]), /^╭─+╮╭──┤ DETAILS · alpha ├─+╮$/);
+ assert.match(strip(h.panel.render(104)[1]), /^│ Example\s+\/ search │/);
  h.panel.handleInput('/'); for (const c of 'beta') h.panel.handleInput(c);
  h.panel.handleInput('\r'); assert.match(text(h), /1 \/ 1/);
  h.panel.handleInput('\x7f'); assert.match(text(h), /1 \/ 2/);
  h.panel.handleInput('\t'); const before = text(h);
- assert.match(before, /● Details/);
+ assert.match(before, /● DETAILS/);
  h.panel.handleInput('\x1b[1;2B'); assert.notEqual(text(h), before);
  h.panel.handleInput('\x1b'); assert.equal(h.closed, false);
  h.panel.handleInput('\x1b'); assert.equal(h.closed, true);
@@ -120,7 +120,7 @@ test('/m selects the active model initially and saves a scoped model with pinned
  const h = modelPicker();
  const result = h.open();
  assert.equal(h.options.overlayOptions.anchor, 'top-left');
- assert.match(text(h), /2 \/ 2 · 2 In Focus · Session scope/);
+ assert.match(text(h), /2 \/ 2[\s\S]*2 In Focus · Session scope/);
  assert.match(text(h), /Active · thinking: low/);
  assert.doesNotMatch(text(h), /deepseek/);
  h.panel.handleInput('/');
@@ -143,25 +143,25 @@ test('/m groups all available models and pins or unpins in place without changin
  h.writeSettings({ extensionPreferences: { unrelated: { keep: true } } });
  const sections = () => text(h).split('\n')
   .map(line => line.split('│')[1]?.trim() ?? '')
-  .filter(line => /──|claude-opus|gpt-6\.2|gpt-4 |deepseek-v4/.test(line))
-  .map(line => line.replace(/ [─]+$/, '').replace(/^[›●★ ]+/, '').split(' · ')[0]);
+  .filter(line => /^(In Focus|Other models)$|claude-opus|gpt-6\.2|gpt-4 |deepseek-v4/.test(line))
+  .map(line => line.replace(/^[›●★ ]+/, '').split(' · ')[0]);
  let result = h.open();
  assert.deepEqual(sections(), [
   'In Focus', 'claude-opus-5-5', 'gpt-6.2-sol', 'deepseek-v4-pro',
   'Other models', 'gpt-4',
  ]);
- assert.match(text(h), /1 \/ 4 · 3 In Focus/);
- assert.match(strip(h.panel.render(104).join('\n')), /Enter select · → details · Tab focus · \/ search · f pin\/unpin · Esc close/);
+ assert.match(text(h), /1 \/ 4[\s\S]*3 In Focus/);
+ assert.match(strip(h.panel.render(104).join('\n')), /⏎ pick · → details[\s\S]*f pin\/unpin · Tab focus · esc close/);
  for (let i = 0; i < 3; i++) h.panel.handleInput('\x1b[B');
  h.panel.handleInput('f');
- assert.match(text(h), /3 \/ 4 · 4 In Focus/);
+ assert.match(text(h), /3 \/ 4[\s\S]*4 In Focus/);
  assert.match(text(h), /openai\/gpt-4/); // selection follows its row when it moves
  assert.doesNotMatch(text(h), /Other models/);
  h.panel.handleInput('/');
  for (const c of 'claude-opus') h.panel.handleInput(c);
  h.panel.handleInput('\r');
  h.panel.handleInput('f');
- assert.match(text(h), /1 \/ 1 · 3 In Focus/);
+ assert.match(text(h), /1 \/ 1[\s\S]*3 In Focus/);
  assert.match(text(h), /Other models · f to pin/);
  h.panel.handleInput('\x1b');
  await result;

@@ -1,9 +1,9 @@
 import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import type { Theme } from '@earendil-works/pi-coding-agent';
-import { GLYPH, borderBands, cached, createMotion, faint, ink, motionEnabled, pulseBands } from './ornament';
+import { GLYPH, borderBands, cached, createMotion, ink, motionEnabled } from './ornament';
 
 // One source of truth for centered panel chrome. Keep extension data/actions outside it.
-export const PANEL = { width: 180, narrowAt: 68, listWidth: 29, gap: 2 };
+export const PANEL = { width: 180, narrowAt: 68, listWidth: 40, gap: 2, cardWidth: 96 };
 type PanelHost = { terminal: { rows: number; columns?: number }; children?: { render(width: number): string[] }[]; requestRender?(): void };
 // A full-screen surface with a centered, width-capped body and vertical breathing room.
 export function panelViewport(host?: PanelHost, rows = host?.terminal.rows ?? 30) {
@@ -115,9 +115,9 @@ export function panelChrome(theme: Theme, width: number, terminalRows: number, h
 	const sideR = last === undefined ? paint(` ${GLYPH.box.v}`, 'accent') : ink(last, ` ${GLYPH.box.v}`);
 	const frame = (text: string) => sideL + fit(text, inner) + sideR;
 	// Optional notched tab in the top border: ╭──┤ Title ├──────╮ (wide layouts only).
-	const border = (top: boolean, tab?: string) => cached(theme, `border:${w}:${top}:${tab ?? ''}`, () => {
+	const border = (top: boolean, tab?: string, force = false) => cached(theme, `border:${w}:${top}:${tab ?? ''}:${force}`, () => {
 		const b = GLYPH.box, line = Math.max(0, w - 2);
-		const label = tab && !narrow ? truncateToWidth(tab, Math.max(0, w - 12)) : '';
+		const label = tab && (!narrow || (force && w >= 20)) ? truncateToWidth(tab, Math.max(0, w - 12)) : '';
 		if (!top || !label) return inkCols(`${top ? b.tl : b.bl}${b.h.repeat(line)}${top ? b.tr : b.br}`, 0);
 		const lw = visibleWidth(label), head = `${b.tl}${b.h.repeat(2)}${GLYPH.notch.left}`;
 		const tail = `${GLYPH.notch.right}${b.h.repeat(Math.max(0, w - 4 - lw - 2 - 2))}${b.tr}`;
@@ -141,6 +141,89 @@ export function panelChrome(theme: Theme, width: number, terminalRows: number, h
 		return lines.slice(0, height).map(line => truncateToWidth(line, w));
 	};
 	return { w, inner, narrow, height, paint, fit, frame, border, title, searchRow, finish };
+}
+
+// ── Split layout: the explorer / Git changes look, shared by every list + details panel ──
+// Two framed boxes side by side: a list box (title row, rows, status, help) and a detail box
+// whose title sits in the notched top-border tab, followed by a muted facts row. Narrow
+// terminals show only the focused box at full width.
+export type SplitPane = {
+	/** Notched tab title (detail box). Narrow boxes show it as a bold first row instead. */
+	tab?: string;
+	/** First content row: the list box's title/search row, or the detail box's facts row. */
+	heading?: string;
+	rows: string[];
+	status?: string;
+	help?: string;
+};
+export function splitLayout(width: number, host?: PanelHost, terminalRows = host?.terminal.rows ?? 30) {
+	const total = Math.max(1, Math.min(PANEL.width, width));
+	const narrow = total < PANEL.narrowAt;
+	const left = narrow ? total : Math.max(24, Math.min(PANEL.listWidth, Math.floor(total * .34)));
+	const right = narrow ? total : total - left;
+	const height = panelViewport(host, terminalRows).height;
+	return { total, narrow, left, right, leftInner: Math.max(1, left - 4), rightInner: Math.max(1, right - 4), height, body: Math.max(1, height - 5) };
+}
+function splitBox(theme: Theme, width: number, rows: number, host: PanelHost | undefined, pane: SplitPane, body: number, single: boolean) {
+	const c = panelChrome(theme, width, rows, host);
+	const muted = (text?: string) => c.frame(theme.fg('muted', text ? ` ${text.trimStart()}` : ''));
+	const head = pane.tab === undefined ? [c.border(true), c.frame(pane.heading ?? '')]
+		: single && c.narrow ? [c.border(true), c.frame(theme.bold(theme.fg('accent', pane.tab)))]
+		: [c.border(true, pane.tab, true), c.frame(pane.heading ?? '')];
+	return [...head, ...Array.from({ length: body }, (_, i) => c.frame(pane.rows[i] ?? '')),
+		muted(pane.status), muted(pane.help), c.border(false)];
+}
+/** Render list + detail boxes. `focus` picks the box shown on narrow terminals. */
+export function renderSplit(theme: Theme, width: number, host: PanelHost | undefined, left: SplitPane, right: SplitPane,
+	focus: 'left' | 'right' = 'left', terminalRows = host?.terminal.rows ?? 30) {
+	const L = splitLayout(width, host, terminalRows);
+	const full = panelChrome(theme, L.total, terminalRows, host);
+	if (L.narrow) return full.finish(splitBox(theme, L.total, terminalRows, host, focus === 'left' ? left : right, L.body, true));
+	const a = splitBox(theme, L.left, terminalRows, host, left, L.body, false), b = splitBox(theme, L.right, terminalRows, host, right, L.body, false);
+	return full.finish(a.map((line, i) => full.fit(line, L.left) + (b[i] ?? '')));
+}
+/** List-box title row: bold title on the left, search hint / live filter on the right. */
+export function splitHeading(theme: Theme, inner: number, title: string, search?: Input, searching = false) {
+	if (search && searching) return theme.fg('accent', '/ ') + (search.render(Math.max(1, inner - 2))[0] ?? '');
+	const hint = !search ? '' : search.getValue() ? `filter: ${search.getValue()}` : '/ search';
+	const room = Math.max(0, inner - visibleWidth(hint) - 2);
+	const label = truncateToWidth(title, room);
+	return `${theme.bold(label)}${' '.repeat(Math.max(1, inner - visibleWidth(label) - visibleWidth(hint)))}${theme.fg(search?.getValue() ? 'accent' : 'muted', hint)}`;
+}
+/** One list row: highlighted when selected in the focused box, underlined when the box is unfocused. */
+export function splitItem(theme: Theme, inner: number, text: string, selected = false, focused = true, suffix = '') {
+	const room = Math.max(1, inner - 1 - visibleWidth(suffix) - (suffix ? 1 : 0));
+	let label = truncateToWidth(text, room);
+	if (selected && !focused) label = theme.underline(label);
+	const line = ` ${label}${' '.repeat(Math.max(0, room - visibleWidth(label)))}${suffix ? ' ' + suffix : ''}`;
+	return selected && focused ? theme.style(truncateToWidth(line, inner) + ' '.repeat(Math.max(0, inner - visibleWidth(line))), { fg: 'text', bg: 'userMessageBg' }) : line;
+}
+/** Section label inside a list box (Git changes' group style). */
+export const splitSection = (theme: Theme, label: string, count?: string | number, inner = 0) => {
+	const text = ` ${theme.bold(theme.fg('muted', label))}`;
+	if (count === undefined) return text;
+	const tail = String(count);
+	return text + ' '.repeat(Math.max(1, inner - visibleWidth(text) - tail.length)) + theme.fg('dim', tail);
+};
+
+/** Centre a compact card (dialogs, approval gates) inside a full-screen panel. The wrapped
+ *  component renders at `maxWidth` columns and receives the available height as a 2nd argument. */
+export function panelCard<T extends { render(width: number, maxHeight?: number): string[] }>(component: T,
+	host: () => PanelHost | undefined, maxWidth = PANEL.cardWidth) {
+	return new Proxy(component, {
+		get(target, key) {
+			if (key === 'render') return (width: number) => {
+				const h = host(), height = panelViewport(h, h?.terminal.rows ?? 30).height;
+				const cw = Math.max(1, Math.min(width, maxWidth));
+				const lines = target.render(cw, height).slice(0, height);
+				const top = Math.max(0, Math.floor((height - lines.length) / 2.5));
+				const left = ' '.repeat(Math.max(0, Math.floor((width - cw) / 2)));
+				return [...Array(top).fill(''), ...lines.map(line => left + line)];
+			};
+			const value = Reflect.get(target, key, target);
+			return typeof value === 'function' ? value.bind(target) : value;
+		},
+	});
 }
 
 /** Conversation/form surface with a bounded body and pinned status/input/help rows. */
@@ -183,6 +266,10 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
 	// Adjacent items with the same section share a non-selectable heading.
 	section?(item: T): string;
 	itemAction?(data: string, item: T): boolean;
+	/** Detail tab label (defaults to the plain list label). */
+	detailTitle?(item: T): string;
+	/** Muted facts row under the detail tab. */
+	facts?(item: T): string;
 }) {
 	const search = new Input();
 	const confirmHelp = config.confirm ? ' · Enter select' : '';
@@ -191,24 +278,12 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
 	let available = 1, detailLength = 0;
 	const items = () => config.items().filter(item => config.searchText(item).toLowerCase().includes(search.getValue().toLowerCase()));
 	const refresh = () => tui.requestRender();
-	// Focused-pane pulse: the divider/heading flash bright and settle on accent after a focus change.
-	const pulse = createMotion(refresh, { duration: 180 });
-	const divider = () => {
-		if (!pulse.active) return theme.fg(detailsFocused ? 'accent' : 'border', ' │ ');
-		const steps = pulseBands(theme);
-		if (!steps.length) return theme.fg('accent', ' │ ');
-		return ink(steps[Math.min(steps.length - 1, Math.floor(pulse.progress * steps.length))]!, ' │ ');
-	};
 	return {
 		get focused() { return focused; },
 		set focused(value: boolean) { focused = value; search.focused = value && searching; },
 		capturesViewportInput: true,
 		invalidate() { search.invalidate(); },
-		handleInput(data: string) {
-			const wasDetails = detailsFocused;
-			this.handleKey(data);
-			if (wasDetails !== detailsFocused) pulse.start();
-		},
+		handleInput(data: string) { this.handleKey(data); },
 		handleKey(data: string) {
 			const key = panelKey(data, keys);
 			if (searching) {
@@ -217,7 +292,7 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
 				selected = 0; detailOffset = 0; refresh(); return;
 			}
 			if (key === 'cancel' || data === 'q') {
-				if (detailsFocused) detailsFocused = false; else { pulse.stop(); panelDismiss(done); return; }
+				if (detailsFocused) detailsFocused = false; else { panelDismiss(done); return; }
 			} else if (key === 'focus') detailsFocused = !detailsFocused;
 			else if (key === 'left') detailsFocused = false;
 			else if (key === 'confirm' && config.confirm) {
@@ -244,13 +319,12 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
 			refresh();
 		},
 		render(width: number) {
-			const c = panelChrome(theme, width, tui.terminal.rows, tui);
-			const { inner, narrow, paint, fit, frame } = c;
-			available = Math.max(1, c.height - (narrow ? 7 : 6));
+			const L = splitLayout(width, tui as PanelHost);
+			available = L.body;
 			const list = items(); selected = Math.max(0, Math.min(selected, list.length - 1));
-			const lw = Math.min(PANEL.listWidth, Math.max(22, Math.floor(inner * .32)));
-			const rw = Math.max(1, narrow ? inner : inner - lw - 3), measure = Math.max(1, rw - 3);
-			const detail = list[selected] ? config.details(list[selected]).flatMap(line => wrapTextWithAnsi(line, measure)) : ['No matches. Backspace clears the filter.'];
+			const item = list[selected];
+			const measure = Math.max(1, L.rightInner - 1);
+			const detail = item !== undefined ? config.details(item).flatMap(line => line ? wrapTextWithAnsi(line, measure) : ['']) : ['No matches. Backspace clears the filter.'];
 			detailLength = detail.length; detailOffset = Math.min(detailOffset, Math.max(0, detail.length - available));
 			const rows: (number | string)[] = [];
 			let previousSection: string | undefined;
@@ -260,28 +334,34 @@ export function createBrowserPanel<T>(tui: { terminal: { rows: number }; request
 				previousSection = section;
 				rows.push(index);
 			}
-			const fixedHeading = !config.section && available > 1;
-			const listHeight = available - Number(fixedHeading);
 			const selectedRow = rows.indexOf(selected);
-			const start = Math.max(0, Math.min(selectedRow - Math.floor((listHeight - 1) / 2), rows.length - listHeight));
-			const lines = [c.border(true), frame(c.title(config.title, search, searching)),
-				...(narrow ? [c.searchRow(search, searching)] : []),
-				frame(narrow ? paint(detailsFocused ? 'Details · selected' : `${config.group} · selected`, 'accent')
-					: fit('', lw) + divider() + paint(detailsFocused ? '● Details · selected' : 'Details', detailsFocused ? 'accent' : 'muted'))];
-			for (let row = 0; row < available; row++) {
-				const entry = fixedHeading && row === 0 ? config.group : rows[start + row - Number(fixedHeading)];
-				const item = typeof entry === 'number' ? list[entry] : undefined, listWidth = narrow ? inner : lw;
-				const left = typeof entry === 'string' ? paint(theme.bold(entry), 'accent') + paint(' ' + '─'.repeat(Math.max(0, listWidth - visibleWidth(entry) - 1)), 'border')
-					: item !== undefined ? paint(fit(`${entry === selected ? '›' : ' '} ${config.label(item)}`, listWidth), 'text', entry === selected) : '';
-				const right = '   ' + fit(detail[row + detailOffset] ?? '', Math.max(0, rw - 3));
-				// Dim the unfocused pane on wide layouts.
-				lines.push(frame(narrow ? (detailsFocused ? right : left)
-					: (detailsFocused ? faint(fit(left, lw)) : fit(left, lw)) + divider() + (detailsFocused ? right : faint(right))));
-			}
-			lines.push(frame(paint(`${list.length ? selected + 1 : 0} / ${list.length}${config.status ? ` · ${config.status()}` : ''}`, 'muted')),
-				frame(paint(detailsFocused ? `↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page${confirmHelp} · ← list · Esc back`
-					: `↑↓ select${confirmHelp} · → details · Tab focus · / search${config.help ? ` · ${config.help}` : ''} · Esc close`, 'muted')), c.border(false));
-			return c.finish(lines);
+			const start = Math.max(0, Math.min(selectedRow - Math.floor((available - 1) / 2), rows.length - available));
+			const listFocused = !detailsFocused;
+			const leftRows = Array.from({ length: available }, (_, row) => {
+				const entry = rows[start + row];
+				if (typeof entry === 'string') return splitSection(theme, entry);
+				if (entry === undefined) return row === 0 && !list.length ? theme.fg('dim', ' (no matches)') : '';
+				return splitItem(theme, L.leftInner, config.label(list[entry]!), entry === selected, listFocused);
+			});
+			const rightRows = detail.slice(detailOffset, detailOffset + available).map(line => ' ' + line);
+			const tabName = item !== undefined ? (config.detailTitle?.(item) ?? config.label(item)).replace(/\x1b\[[0-9;]*m/g, '').trim() : '';
+			const narrowHelp = L.narrow && config.help ? ` · ${config.help}` : '';
+			const left: SplitPane = {
+				heading: splitHeading(theme, L.leftInner, config.title, search, searching),
+				rows: leftRows,
+				status: L.narrow && config.status ? `${list.length ? selected + 1 : 0} / ${list.length} · ${config.status()}` : `${list.length ? selected + 1 : 0} / ${list.length}`,
+				help: listFocused ? `↑↓ browse${config.confirm ? ' · ⏎ pick' : ''} · → details${narrowHelp}${L.narrow ? ' · esc close' : ''}` : '← list · esc back',
+			};
+			const end = Math.min(detail.length, detailOffset + available);
+			const right: SplitPane = {
+				tab: `${detailsFocused ? '● ' : ''}${tabName ? `DETAILS · ${tabName}` : 'DETAILS'}`,
+				heading: item !== undefined && config.facts ? theme.fg('muted', ` ${config.facts(item)}`) : '',
+				rows: rightRows,
+				status: [config.status?.(), detail.length > available ? `${detailOffset + 1}–${end}/${detail.length}` : ''].filter(Boolean).join(' · '),
+				help: detailsFocused ? `↑↓ scroll · Shift+↑↓ 5 · PgUp/PgDn${confirmHelp} · ← list`
+					: [config.help, 'Tab focus', 'esc close'].filter(Boolean).join(' · '),
+			};
+			return renderSplit(theme, width, tui as PanelHost, left, right, detailsFocused ? 'right' : 'left');
 		},
 	};
 }

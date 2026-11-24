@@ -17,7 +17,7 @@ agent.initTheme('dark',false);
 const strip = path => stripTypeScriptTypes(readFileSync(path,'utf8')).replace(/^import .*;\n/gm,'').replace(/export default function /g,'function ').replace(/export (function|const) /g,'$1 ');
 const preferences = vm.runInNewContext(strip(new URL('../extensions-manager/settings.ts',import.meta.url))+'\n({globalSettings,extensionSettings,getSetting,setSetting});');
 const source = strip(new URL('../conf.ts',import.meta.url));
-const panelUI = vm.runInNewContext(panelSource()+'\n({PANEL,panelChrome,panelOverlay});', {...tui,process});
+const panelUI = vm.runInNewContext(panelSource()+'\n({PANEL,panelChrome,panelOverlay,panelScreen,renderSplit,splitHeading,splitItem,splitLayout,splitSection});', {...tui,process});
 function setup(settings = {}, appearance = 'dark') {
  const home = mkdtempSync(join(tmpdir(),'pi-conf-test-'));
  const path = join(home,'settings.json');
@@ -47,8 +47,8 @@ test('real Pi loader imports conf and manager before runtime initialization',asy
 test('configuration shares top-right search and Tab/Escape focus behavior',()=>{
  const h=setup();
  const top=h.component.render(104).map(l=>l.replace(/\x1b\[[0-9;]*m/g,''));
- assert.match(top[0],/┤ Configuration ├/); assert.match(top[1],/^│\s+\/ Search/);
- h.component.handleInput('\t'); assert.match(text(h),/● Details/);
+ assert.match(top[0],/┤ SETTING · /); assert.match(top[1],/^│ Configuration\s+\/ search │/);
+ h.component.handleInput('\t'); assert.match(text(h),/● SETTING/);
  h.component.handleInput('\x1b'); assert.equal(h.closed,false);
  h.component.handleInput('\x1b'); assert.equal(h.closed,true);
 });
@@ -106,7 +106,7 @@ test('search finds prose width with its description and cycles the value',()=>{
 });
 test('details focus and Escape return to list before closing',()=>{
  const h=setup(); filter(h,'prose width');
- h.component.handleInput('\x1b[C'); assert.match(text(h),/● Details/);
+ h.component.handleInput('\x1b[C'); assert.match(text(h),/● SETTING/);
  h.component.handleInput('\r'); assert.equal(h.read().extensionPreferences['prose-width'].columns,100);
  h.component.handleInput('\x1b'); assert.equal(h.closed,false);
  h.component.handleInput('\x1b'); assert.equal(h.closed,true);

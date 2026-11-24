@@ -92,9 +92,9 @@ test('timeline: t toggles views, ←→ scrubs and the detail follows, list keys
 	assert.match(h.text(), /You · turn 2/); assert.match(h.text(), /Fix it/);
 	h.panel.handleInput(ESC); // back to the list, not closed
 	assert.equal(h.closed(), 0);
-	assert.match(h.text(), /Calls ─/);
+	assert.match(h.text(), /│ Tool calls\s+\/ search │/);
 	h.panel.handleInput('t'); assert.match(h.text(), /You · turn 2/, 'cursor kept between toggles');
-	h.panel.handleInput('t'); assert.match(h.text(), /Calls ─/);
+	h.panel.handleInput('t'); assert.match(h.text(), /│ Tool calls\s+\/ search │/);
 	h.panel.handleInput('/'); h.panel.handleInput('t'); // typed into search, not a view switch
 	assert.match(h.text(), /\/ > t/);
 	assert.doesNotMatch(h.text(), /swimlane|› you|  you /);

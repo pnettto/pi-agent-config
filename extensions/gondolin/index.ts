@@ -38,6 +38,7 @@ import { matchesToolGlob } from "./glob.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 import { clearPerms } from "../shared/perms.ts";
 import { configureStartupPerms } from "../shared/perms-panel.ts";
+import { panelView } from "../shared/dialogs.ts";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	type BashOperations,
@@ -721,17 +722,16 @@ export default function (pi: ExtensionAPI) {
 		description: "Show Gondolin VM status",
 		handler: async (_args, ctx) => {
 			const activeVm = await ensureVm(ctx);
-			ctx.ui.notify(
-				[
-					`Gondolin VM: ${activeVm.id}`,
-					`Host workspace: ${localCwd}`,
-					`Guest workspace: ${GUEST_WORKSPACE}`,
-					`Shell: ${shellPath}`,
-					`Package caches: ${CACHE_ROOT} -> ${GUEST_NPM_CACHE}, ${GUEST_DENO_SHARED}`,
-					`Linux native bindings (${BINDINGS_CACHE}): ${bindings.length ? bindings.map((b) => b.workspacePath).join(", ") : "none needed"}`,
-				].join("\n"),
-				"info",
-			);
+			const status = [
+				`Gondolin VM: ${activeVm.id}`,
+				`Host workspace: ${localCwd}`,
+				`Guest workspace: ${GUEST_WORKSPACE}`,
+				`Shell: ${shellPath}`,
+				`Package caches: ${CACHE_ROOT} -> ${GUEST_NPM_CACHE}, ${GUEST_DENO_SHARED}`,
+				`Linux native bindings (${BINDINGS_CACHE}): ${bindings.length ? bindings.map((b) => b.workspacePath).join(", ") : "none needed"}`,
+			].join("\n");
+			if (ctx.mode === "tui" && ctx.hasUI) await panelView(ctx, "Gondolin VM status", status);
+			else ctx.ui.notify(status, "info");
 		},
 	});
 

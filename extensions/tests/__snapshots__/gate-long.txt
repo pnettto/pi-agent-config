@@ -1,4 +1,7 @@
 === gate-long @ 60 ===
+
+
+
 ▚▞▚ ⚠ DANGEROUS COMMAND · force push ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
 ▌   … 29 lines …                                           ▐
 ▌   30 │ echo step 28                                      ▐
@@ -21,45 +24,70 @@
 ▌ asking.                                                  ▐
 ▌ ↑↓ select · Enter confirm · Esc cancel                   ▐
 ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
 === gate-long @ 120 ===
-▚▞▚ ⚠ DANGEROUS COMMAND · force push ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
-▌   … 29 lines …                                                                                                       ▐
-▌   30 │ echo step 28                                                                                                  ▐
-▌   31 │ echo step 29                                                                                                  ▐
-▌ ▶ 32 │ git push --force origin visual/lane-c                                                                         ▐
-▌   33 │ echo step 31                                                                                                  ▐
-▌   34 │ echo step 32                                                                                                  ▐
-▌   … 29 more lines …                                                                                                  ▐
-▌   (63 lines, 827 chars; 1 flagged)                                                                                   ▐
-▌                                                                                                                      ▐
-▌ Allow?                                                                                                               ▐
-▌ › No                                                                                                                 ▐
-▌   Yes, run it                                                                                                        ▐
-▌   Allow in this session                                                                                              ▐
-▌   View full command                                                                                                  ▐
-▌                                                                                                                      ▐
-▌ Session approval covers force push for the rest of this session.                                                     ▐
-▌ Tip: /perms manages what this session may do without asking.                                                         ▐
-▌ ↑↓ select · Enter confirm · Esc cancel                                                                               ▐
-▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+            ▚▞▚ ⚠ DANGEROUS COMMAND · force push ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
+            ▌   … 29 lines …                                                                               ▐
+            ▌   30 │ echo step 28                                                                          ▐
+            ▌   31 │ echo step 29                                                                          ▐
+            ▌ ▶ 32 │ git push --force origin visual/lane-c                                                 ▐
+            ▌   33 │ echo step 31                                                                          ▐
+            ▌   34 │ echo step 32                                                                          ▐
+            ▌   … 29 more lines …                                                                          ▐
+            ▌   (63 lines, 827 chars; 1 flagged)                                                           ▐
+            ▌                                                                                              ▐
+            ▌ Allow?                                                                                       ▐
+            ▌ › No                                                                                         ▐
+            ▌   Yes, run it                                                                                ▐
+            ▌   Allow in this session                                                                      ▐
+            ▌   View full command                                                                          ▐
+            ▌                                                                                              ▐
+            ▌ Session approval covers force push for the rest of this session.                             ▐
+            ▌ Tip: /perms manages what this session may do without asking.                                 ▐
+            ▌ ↑↓ select · Enter confirm · Esc cancel                                                       ▐
+            ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+
 === gate-long @ 180 ===
-▚▞▚ ⚠ DANGEROUS COMMAND · force push ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
-▌   … 29 lines …                                                                                                                                                                   ▐
-▌   30 │ echo step 28                                                                                                                                                              ▐
-▌   31 │ echo step 29                                                                                                                                                              ▐
-▌ ▶ 32 │ git push --force origin visual/lane-c                                                                                                                                     ▐
-▌   33 │ echo step 31                                                                                                                                                              ▐
-▌   34 │ echo step 32                                                                                                                                                              ▐
-▌   … 29 more lines …                                                                                                                                                              ▐
-▌   (63 lines, 827 chars; 1 flagged)                                                                                                                                               ▐
-▌                                                                                                                                                                                  ▐
-▌ Allow?                                                                                                                                                                           ▐
-▌ › No                                                                                                                                                                             ▐
-▌   Yes, run it                                                                                                                                                                    ▐
-▌   Allow in this session                                                                                                                                                          ▐
-▌   View full command                                                                                                                                                              ▐
-▌                                                                                                                                                                                  ▐
-▌ Session approval covers force push for the rest of this session.                                                                                                                 ▐
-▌ Tip: /perms manages what this session may do without asking.                                                                                                                     ▐
-▌ ↑↓ select · Enter confirm · Esc cancel                                                                                                                                           ▐
-▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+                                          ▚▞▚ ⚠ DANGEROUS COMMAND · force push ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
+                                          ▌   … 29 lines …                                                                               ▐
+                                          ▌   30 │ echo step 28                                                                          ▐
+                                          ▌   31 │ echo step 29                                                                          ▐
+                                          ▌ ▶ 32 │ git push --force origin visual/lane-c                                                 ▐
+                                          ▌   33 │ echo step 31                                                                          ▐
+                                          ▌   34 │ echo step 32                                                                          ▐
+                                          ▌   … 29 more lines …                                                                          ▐
+                                          ▌   (63 lines, 827 chars; 1 flagged)                                                           ▐
+                                          ▌                                                                                              ▐
+                                          ▌ Allow?                                                                                       ▐
+                                          ▌ › No                                                                                         ▐
+                                          ▌   Yes, run it                                                                                ▐
+                                          ▌   Allow in this session                                                                      ▐
+                                          ▌   View full command                                                                          ▐
+                                          ▌                                                                                              ▐
+                                          ▌ Session approval covers force push for the rest of this session.                             ▐
+                                          ▌ Tip: /perms manages what this session may do without asking.                                 ▐
+                                          ▌ ↑↓ select · Enter confirm · Esc cancel                                                       ▐
+                                          ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+

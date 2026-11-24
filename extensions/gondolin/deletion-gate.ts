@@ -3,6 +3,7 @@ import { SandboxVfsProvider, type VirtualProvider } from "@earendil-works/gondol
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { removalSession } from "../shared/removal-session.ts";
 import { grantPerm, notePermPrompt, permAllows, PERMS_HINT } from "../shared/perms.ts";
+import { panelSelect } from "../shared/dialogs.ts";
 
 type Removal = { op: "unlink" | "rmdir" | "rename"; mount: string; source: string; destination?: string };
 type ApproveRemoval = (request: Removal) => Promise<void>;
@@ -32,7 +33,7 @@ export function createRemovalApprover(getContext: () => ExtensionContext | undef
 			try {
 				attention();
 				notePermPrompt(ctx, "deletions");
-				choice = await ctx.ui.select(
+				choice = await panelSelect(ctx, 
 					`Host filesystem ${request.op}\n\n${JSON.stringify(source)}${destination === undefined ? "" : `\n→ ${JSON.stringify(destination)}`}\n\nAllow this operation?\nSession approval covers removals on all host-backed mounts.\n${PERMS_HINT}`,
 					["No", "Yes, this operation", "Allow in this session"],
 				);

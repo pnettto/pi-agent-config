@@ -1,4 +1,10 @@
 === gate-danger @ 60 ===
+
+
+
+
+
+
 ▚▞▚ ⚠ DANGEROUS COMMAND · rm deletion, sudo, git re... ▞▚▞▚▞
 ▌   git reset --hard origin/main && sudo rm -rf build/     ▐
 ▌                                                          ▐
@@ -14,30 +20,74 @@
 ▌ asking.                                                  ▐
 ▌ ↑↓ select · Enter confirm · Esc cancel                   ▐
 ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+
+
+
+
 === gate-danger @ 120 ===
-▚▞▚ ⚠ DANGEROUS COMMAND · rm deletion, sudo, git reset --hard ▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
-▌   git reset --hard origin/main && sudo rm -rf build/                                                                 ▐
-▌                                                                                                                      ▐
-▌ Allow?                                                                                                               ▐
-▌ › No                                                                                                                 ▐
-▌   Yes, run it                                                                                                        ▐
-▌   Allow in this session                                                                                              ▐
-▌                                                                                                                      ▐
-▌ Session approval covers rm deletion, sudo, git reset --hard for the rest of this session, including removals on all  ▐
-▌ host-backed mounts.                                                                                                  ▐
-▌ Tip: /perms manages what this session may do without asking.                                                         ▐
-▌ ↑↓ select · Enter confirm · Esc cancel                                                                               ▐
-▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+
+
+            ▚▞▚ ⚠ DANGEROUS COMMAND · rm deletion, sudo, git reset --hard ▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
+            ▌   git reset --hard origin/main && sudo rm -rf build/                                         ▐
+            ▌                                                                                              ▐
+            ▌ Allow?                                                                                       ▐
+            ▌ › No                                                                                         ▐
+            ▌   Yes, run it                                                                                ▐
+            ▌   Allow in this session                                                                      ▐
+            ▌                                                                                              ▐
+            ▌ Session approval covers rm deletion, sudo, git reset --hard for the rest of this session,    ▐
+            ▌ including removals on all host-backed mounts.                                                ▐
+            ▌ Tip: /perms manages what this session may do without asking.                                 ▐
+            ▌ ↑↓ select · Enter confirm · Esc cancel                                                       ▐
+            ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+
+
+
+
+
 === gate-danger @ 180 ===
-▚▞▚ ⚠ DANGEROUS COMMAND · rm deletion, sudo, git reset --hard ▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
-▌   git reset --hard origin/main && sudo rm -rf build/                                                                                                                             ▐
-▌                                                                                                                                                                                  ▐
-▌ Allow?                                                                                                                                                                           ▐
-▌ › No                                                                                                                                                                             ▐
-▌   Yes, run it                                                                                                                                                                    ▐
-▌   Allow in this session                                                                                                                                                          ▐
-▌                                                                                                                                                                                  ▐
-▌ Session approval covers rm deletion, sudo, git reset --hard for the rest of this session, including removals on all host-backed mounts.                                          ▐
-▌ Tip: /perms manages what this session may do without asking.                                                                                                                     ▐
-▌ ↑↓ select · Enter confirm · Esc cancel                                                                                                                                           ▐
-▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+
+
+                                          ▚▞▚ ⚠ DANGEROUS COMMAND · rm deletion, sudo, git reset --hard ▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞
+                                          ▌   git reset --hard origin/main && sudo rm -rf build/                                         ▐
+                                          ▌                                                                                              ▐
+                                          ▌ Allow?                                                                                       ▐
+                                          ▌ › No                                                                                         ▐
+                                          ▌   Yes, run it                                                                                ▐
+                                          ▌   Allow in this session                                                                      ▐
+                                          ▌                                                                                              ▐
+                                          ▌ Session approval covers rm deletion, sudo, git reset --hard for the rest of this session,    ▐
+                                          ▌ including removals on all host-backed mounts.                                                ▐
+                                          ▌ Tip: /perms manages what this session may do without asking.                                 ▐
+                                          ▌ ↑↓ select · Enter confirm · Esc cancel                                                       ▐
+                                          ▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚▞▚
+
+
+
+
+
+
+
+
+
+

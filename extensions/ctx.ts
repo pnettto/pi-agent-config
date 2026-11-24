@@ -10,7 +10,7 @@ import type { ExtensionAPI, ExtensionContext, Theme } from '@earendil-works/pi-c
 import { matchesKey, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { bands, cached, ink, inkBg, palette, xterm256, xtermLuma, GLYPH } from './shared/ornament';
 export { xtermLuma };
-import { panelChrome, panelDismiss, panelKey, panelOverlay, panelScreen } from './shared/panel';
+import { panelDismiss, panelKey, panelOverlay, panelScreen, renderSplit, splitItem, splitLayout, splitSection } from './shared/panel';
 
 export const IMAGE_TOKENS = 1200;
 export const tokens = (chars: number) => Math.ceil(chars / 4);
@@ -145,31 +145,46 @@ export function jumpBiggest(model: Model) {
 /** Render the panel body (pure: model + view + size → lines). */
 export function renderCtx(theme: Theme, model: Model, view: View, width: number, rows: number,
 	usage?: { tokens: number | null; contextWindow: number } | null, host?: any) {
-	const c = panelChrome(theme, width, rows, host);
-	const { inner, narrow, paint, frame } = c;
+	const L = splitLayout(width, host, rows);
+	const muted = (text: string) => theme.fg('muted', text);
 	const group = model.groups[view.group], sel = group?.items[view.item];
-	const title = `Context · ≈${fmt(model.total)} tok`;
-	const head = narrow ? [c.border(true), frame(theme.bold(paint(title, 'accent')))] : [c.border(true, title)];
 	const reported = usage?.tokens != null ? ` · reported ${fmt(usage.tokens)} / ${fmt(usage.contextWindow)} (${Math.round(usage.tokens / usage.contextWindow * 100)}%)` : '';
-	const info = frame(paint(`≈${model.total.toLocaleString('en-US')} tokens estimated (chars ÷ 4)${reported}`, 'muted'));
 	const shades = groupShades(theme);
-	const swatch = (g: Group, i = 0) => shades ? ink(shades[g].shades[i]!, GLYPH.shade[3]!) : paint(GLYPH.shade[3]!, 'accent');
-	const legend = frame(model.groups.map((g, gi) => {
+	const swatch = (g: Group, i = 0) => shades ? ink(shades[g].shades[i]!, GLYPH.shade[3]!) : theme.fg('accent', GLYPH.shade[3]!);
+	const legend = ' ' + model.groups.map((g, gi) => {
 		const text = `${g.label} ${fmt(g.tokens)} ${model.total ? Math.round(g.tokens / model.total * 100) : 0}%`;
-		return `${swatch(g.id)} ${gi === view.group ? theme.bold(paint(text, 'text')) : paint(text, 'muted')}`;
-	}).join('   '));
-	const help = view.preview ? '↑↓ scroll · PgUp/PgDn page · Esc back' : '←→ group · ↑↓ item · b biggest · Enter preview · Esc close';
-	const detail = sel ? `${theme.bold(paint(sel.label, 'text'))}  ${paint(`${group!.label} · ≈${fmt(sel.tokens)} tok · ${model.total ? (sel.tokens / model.total * 100).toFixed(1) : 0}% · ${view.item + 1}/${group!.items.length}`, 'muted')}`
-		: paint('Nothing in this group.', 'muted');
-	const tail = [frame(detail), frame(paint(help, 'muted')), c.border(false)];
-	const height = Math.max(3, c.height - head.length - 2 - tail.length);
+		return `${swatch(g.id)} ${gi === view.group ? theme.bold(theme.fg('text', text)) : muted(text)}`;
+	}).join('   ');
+	// List box: every group as a section, its items below (largest first), the selection kept in view.
+	const list: { text: string; selected?: boolean; suffix?: string; section?: boolean }[] = [];
+	model.groups.forEach((g, gi) => {
+		list.push({ text: g.label, suffix: fmt(g.tokens), section: true });
+		g.items.forEach((item, ii) => list.push({ text: item.label, suffix: fmt(item.tokens), selected: gi === view.group && ii === view.item }));
+	});
+	const at = Math.max(0, list.findIndex(r => r.selected));
+	const start = Math.max(0, Math.min(at - Math.floor(L.body / 2), list.length - L.body));
+	const leftRows = list.slice(start, start + L.body).map(r => r.section ? splitSection(theme, r.text, r.suffix, L.leftInner)
+		: splitItem(theme, L.leftInner, ' ' + r.text, r.selected, !view.preview, muted(r.suffix ?? '')));
+	const facts = sel ? `${group!.label} · ≈${fmt(sel.tokens)} tok · ${model.total ? (sel.tokens / model.total * 100).toFixed(1) : 0}% · ${view.item + 1}/${group!.items.length}` : 'Nothing in this group.';
+	const height = Math.max(1, L.body - 2);
 	let body: string[];
 	if (view.preview && sel) {
-		const lines = sel.text.split('\n').flatMap(l => wrapTextWithAnsi(l.replace(/\t/g, '  ').replace(/\x1b/g, '␛'), Math.max(1, inner)));
-		view.previewOffset = Math.max(0, Math.min(view.previewOffset, lines.length - height));
-		body = Array.from({ length: height }, (_, i) => lines[view.previewOffset + i] ?? '');
-	} else body = treemap(theme, model, view, inner, height);
-	return c.finish([...head, info, legend, ...body.map(frame), ...tail]);
+		const lines = sel.text.split('\n').flatMap(l => wrapTextWithAnsi(l.replace(/\t/g, '  ').replace(/\x1b/g, '␛'), Math.max(1, L.rightInner - 1)));
+		view.previewOffset = Math.max(0, Math.min(view.previewOffset, lines.length - L.body));
+		body = Array.from({ length: L.body }, (_, i) => ' ' + (lines[view.previewOffset + i] ?? ''));
+	} else body = [legend, '', ...treemap(theme, model, view, L.rightInner - 1, height).map(line => ' ' + line)];
+	return renderSplit(theme, width, host, {
+		heading: theme.bold(`Context · ≈${fmt(model.total)} tok`),
+		rows: leftRows,
+		status: facts,
+		help: view.preview ? '← back · esc back' : '↑↓ item · ←→ group · b biggest',
+	}, {
+		tab: view.preview && sel ? `PREVIEW · ${sel.label}` : `TREEMAP · ≈${fmt(model.total)} tok`,
+		heading: muted(` ≈${model.total.toLocaleString('en-US')} tokens estimated (chars ÷ 4)${reported}`),
+		rows: body,
+		status: sel ? `${sel.label}` : '',
+		help: view.preview ? '↑↓ scroll · PgUp/PgDn page · esc back' : '⏎ preview · esc close',
+	}, 'right', rows);
 }
 
 /** Columns per group (sized by tokens); items stacked inside each column. */

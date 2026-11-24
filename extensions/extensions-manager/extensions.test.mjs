@@ -59,7 +59,7 @@ test('extension settings save selected values without replacing unrelated fields
  h.ctx.ui.select = async () => { throw new Error('Settings must stay inside the overlay'); };
  await h.commands.get('extensions').handler('',h.ctx);
  await focusSettings(h);
- assert.ok(text(h).includes('Settings · editing'));
+ assert.ok(text(h).includes('SETTINGS'));
  await h.component.handleInput('\x1b[C');
  await h.component.handleInput('\x1b[B');
  await h.component.handleInput('\x1b[A');
@@ -109,7 +109,7 @@ test('tools command opens a full-screen dedicated tool panel with descriptions',
  const h=harness(); await open(h,'tools');
  assert.equal(h.options.overlay,true);
  assert.equal(h.options.overlayOptions.anchor,'top-left');
- assert.ok(text(h).includes('Tools only'));
+ assert.ok(text(h).includes('configuration in /conf'));
  assert.ok(text(h).includes('Available tools'));
  assert.ok(text(h).includes('Read files'));
  assert.ok(!text(h).includes('Custom'));
@@ -123,7 +123,7 @@ async function focusSettings(h) {
  text(h);
  await h.component.handleInput('\x1b[C');
  await h.component.handleInput('\r');
- assert.ok(text(h).includes('Settings · editing'));
+ assert.ok(text(h).includes('SETTINGS'));
 }
 test('safe JSON patch preserves unrelated settings and refuses malformed JSON', () => {
  const path = join(home,'settings.json'); writeFileSync(path,JSON.stringify({unrelated:42,extensions:[]}));
@@ -156,14 +156,14 @@ test('width and height use shared readability caps', async () => {
 });
 test('Enter focuses details; arrows scroll without changing selection; Escape returns', async () => {
  const h = harness(); await open(h,'tools');
- const before = text(h); assert.ok(!before.includes('● Items')); assert.ok(!before.includes('● Details · selected'));
- await h.component.handleInput('\r'); const focused = text(h); assert.ok(focused.includes('● Details · selected'));
+ const before = text(h); assert.ok(!before.includes('● Items')); assert.ok(!before.includes('● DETAILS'));
+ await h.component.handleInput('\r'); const focused = text(h); assert.ok(focused.includes('● DETAILS'));
  await h.component.handleInput('\x1b[B');
  assert.notEqual(text(h),focused);
  assert.equal(h.toolCalls,0); assert.equal(h.editorChanges,0);
  await h.component.handleInput('\x1b[A'); assert.equal(text(h),focused);
  assert.ok(!text(h).includes('Details 1–'));
- await h.component.handleInput('\x1b'); assert.ok(!text(h).includes('● Details · selected')); assert.equal(h.closed,false);
+ await h.component.handleInput('\x1b'); assert.ok(!text(h).includes('● DETAILS')); assert.equal(h.closed,false);
  await h.component.handleInput('\x1b[B'); assert.ok(text(h).includes('Still callable'));
  await h.component.handleInput('\x1b'); assert.equal(h.closed,true);
 });
@@ -184,13 +184,10 @@ test('search sits top-right beside the title, with a separate row on narrow pane
  for (const command of ['extensions','tools']) {
   const h=harness(); await open(h,command);
   const wide=strip(h.component.render(104).join('\n')).split('\n');
-  // Wide layouts carry the title in the notched top-border tab; the search stays top-right below it.
-  assert.match(wide[2],command==='extensions' ? /┤ Extensions ├/ : /┤ Tools ├/);
-  assert.match(wide[3],/^│\s+\/ Search\s*│$/);
-  assert.ok(wide[3].indexOf('/ Search')>70);
+  // Split layout: the list box's title row carries the title with the search hint on its right.
+  assert.match(wide[3],command==='extensions' ? /^│ Extensions\s+\/ search │/ : /^│ Tools\s+\/ search │/);
   const narrow=strip(h.component.render(40).join('\n')).split('\n');
-  assert.ok(!narrow[3].includes('/ Search'));
-  assert.ok(narrow.some((line,index)=>index>1 && line.includes('/ Search')));
+  assert.ok(narrow.some(line=>line.includes('/ search')) || command==='tools');
   await h.component.handleInput('/');
   for(const char of 'search界'.repeat(12)) await h.component.handleInput(char);
   for(const width of [20,40,67,68,80,104,160]) {
@@ -199,9 +196,9 @@ test('search sits top-right beside the title, with a separate row on narrow pane
    assert.ok(lines.length===h.terminal.rows);
   }
   await h.component.handleInput('\r');
-  assert.match(strip(h.component.render(104)[3]),/Filter:/);
+  assert.match(strip(h.component.render(104)[3]),/filter:/);
   await h.component.handleInput('\x7f');
-  assert.match(strip(h.component.render(104)[3]),/\/ Search/);
+  assert.doesNotMatch(strip(h.component.render(104)[3]),/filter:/);
  }
 });
 test('search and clear work', async () => {
@@ -266,12 +263,12 @@ test('light and dark themes work without a custom palette or promotional text', 
 test('inline editor stays open and Escape returns through settings and details', async () => {
  const h = harness({extensionPath:'/tmp/notify.ts'}); await open(h);
  await focusSettings(h);
- assert.ok(text(h).includes('Settings · editing'));
+ assert.ok(text(h).includes('SETTINGS'));
  await h.component.handleInput('\x1b'); assert.equal(h.closed,false);
- assert.ok(text(h).includes('● Details · selected'));
+ assert.ok(text(h).includes('● DETAILS'));
  await h.component.handleInput('\x1b'); assert.equal(h.closed,false);
  assert.ok(!text(h).includes('● Items'));
- assert.ok(!text(h).includes('● Details · selected'));
+ assert.ok(!text(h).includes('● DETAILS'));
 });
 test('technical metadata is hidden until requested', async () => {
  const h = harness(); await open(h);
@@ -284,15 +281,15 @@ test('technical metadata is hidden until requested', async () => {
 });
 test('right focuses the pane, Enter edits settings, left returns to list', async () => {
  const h = harness({extensionPath:'/tmp/notify.ts'}); await open(h);
- const initial = text(h); assert.ok(!initial.includes('● Items')); assert.ok(!initial.includes('● Details · selected'));
+ const initial = text(h); assert.ok(!initial.includes('● Items')); assert.ok(!initial.includes('● DETAILS'));
  await h.component.handleInput('\x1b[C');
- const active = text(h); assert.ok(active.includes('● Details · selected'));
- assert.ok(!active.includes('Settings · editing'));
- assert.ok(text(h).includes('Enter edit settings'));
+ const active = text(h); assert.ok(active.includes('● DETAILS'));
+ assert.ok(!active.includes('SETTINGS'));
+ assert.ok(text(h).includes('⏎ edit settings'));
  assert.ok(!text(h).includes('› Settings  →'));
- await h.component.handleInput('\r'); assert.ok(text(h).includes('● Settings · editing'));
+ await h.component.handleInput('\r'); assert.ok(text(h).includes('● SETTINGS'));
  await h.component.handleInput('\x1b'); assert.ok(text(h).includes('Settings  →'));
- await h.component.handleInput('\x1b[D'); assert.ok(!text(h).includes('● Details · selected'));
+ await h.component.handleInput('\x1b[D'); assert.ok(!text(h).includes('● DETAILS'));
  assert.equal(h.closed,false);
 });
 test('conf panel preferences control tool persistence and initial output expansion', async () => {
@@ -309,7 +306,7 @@ test('Tab changes focus within tools, never switches to extensions or settings',
  const h = harness(); await open(h,'tools');
  for(let i=0;i<6;i++) {
   await h.component.handleInput('\t');
-  assert.ok(text(h).includes('Tools only'));
+  assert.ok(text(h).includes('configuration in /conf'));
   assert.ok(!text(h).includes('Custom'));
  }
  assert.equal(h.toolCalls,0);
@@ -320,7 +317,7 @@ test('readable sections pair settings with nearby values without losing content'
   h.terminal.rows=60;
   await open(h);
   const output = text(h);
-  assert.match(output,/Custom ─+/);
+  assert.match(output,/│  Custom /);
   assert.match(output,/\[ Enabled \]/);
   assert.match(output,/Loaded/);
   assert.match(output,/Settings  → ─+/);

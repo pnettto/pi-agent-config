@@ -20,11 +20,11 @@ import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } fr
 import { existsSync, readdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { extensionSettings, getSetting, setSetting, type Setting } from './settings';
-import { PANEL, panelChrome, panelKey, panelScreen, panelOverlay } from '../shared/panel';
+import { panelChrome, panelKey, panelScreen, panelOverlay, renderSplit, splitHeading, splitItem, splitLayout, splitSection, type SplitPane } from '../shared/panel';
 
 type Prefs = { compact: boolean; rememberTools: boolean; disabledTools: string[] };
 type Item = { id: string; name: string; description: string; path?: string; tool?: ToolInfo; commands?: ReturnType<ExtensionAPI['getCommands']>; observed?: boolean; setting?: Setting };
-const defaults: Prefs = { compact: false, rememberTools: false, disabledTools: [] };
+const defaults: Prefs = { compact: true, rememberTools: false, disabledTools: [] };
 const descriptions: Record<string, string> = {
 	'extensions': 'Browse extensions, inspect tools, and change loading and display settings.',
 	'permission-gate': 'Requests approval before potentially dangerous shell commands.',
@@ -86,7 +86,7 @@ export default function extensionsManager(pi: ExtensionAPI) {
 		// Read the previous config once if this is an upgrade; never use its palette.
 		const source = existsSync(configPath) ? configPath : join(agentDir, 'atelier.json');
 		const saved = JSON.parse(readFileSync(source, 'utf8'));
-		prefs = { compact: saved.compact === true, rememberTools: saved.rememberTools === true,
+		prefs = { compact: saved.compact !== false, rememberTools: saved.rememberTools === true,
 			disabledTools: Array.isArray(saved.disabledTools) ? saved.disabledTools.filter((n: unknown) => typeof n === 'string') : [] };
 	} catch { /* Missing or invalid preferences: use defaults. */ }
 	let open = false;
@@ -219,13 +219,12 @@ export default function extensionsManager(pi: ExtensionAPI) {
 					},
 					render(width: number) {
 						const chrome = panelChrome(theme, width, tui.terminal.rows, tui);
-						const { paint, fit, w, inner, narrow, frame, height } = chrome;
-						const available = Math.max(1, height - (tab === 0 ? 7 : 8) + (narrow ? 0 : 1));
+						const { paint, fit } = chrome;
+						const L = splitLayout(width, tui);
+						const available = L.body;
 						const items = list(); selected = Math.max(0, Math.min(selected, items.length-1));
 						const item = items[selected];
-						const lw = Math.min(PANEL.listWidth, Math.max(22, Math.floor(inner * .32)));
-						const rw = Math.max(1, narrow ? inner : inner-lw-3);
-						const measure = Math.max(1, rw-4);
+						const measure = Math.max(1, L.rightInner-1);
 						const details: string[] = [], settingPositions: number[] = [];
 						const add = (text: string) => details.push(...wrapTextWithAnsi(clean(text),measure));
 						const heading = (text: string) => details.push(paint(theme.bold(text),'accent'));
@@ -310,33 +309,32 @@ export default function extensionsManager(pi: ExtensionAPI) {
 						});
 						const selectedRow = navigation.findIndex(row=>row.index===selected);
 						const start = Math.max(0,Math.min(selectedRow-Math.floor(available/2),navigation.length-available));
-						const titleRow = chrome.title(panelTitle, search, searching);
-						const lines = [
-							chrome.border(true),
-							frame(titleRow),
-							...(tab === 0 ? [] : [frame(paint(`${panelTitle} only · configuration: /conf`,'muted'))]),
-							...(narrow ? [chrome.searchRow(search, searching)] : []),
-							frame(narrow ? paint(settingsFocused ? 'Settings · editing' : detailsFocused ? 'Details · selected' : 'Extensions · selected','accent') : paint(fit('',lw),detailsFocused ? 'muted' : 'accent') + paint(' │ ',detailsFocused ? 'accent' : 'border') + paint(settingsFocused ? '● Settings · editing' : detailsFocused ? '● Details · selected' : 'Details',detailsFocused ? 'accent' : 'muted')),
-						];
-						for (let row=0; row<available; row++) {
+						const leftRows = Array.from({ length: available }, (_, row) => {
 							const nav = navigation[start+row];
-							const idx = nav?.index ?? -1, entry = items[idx];
-							const listWidth = narrow ? inner : lw;
-							let left = '';
-							if (nav?.heading) left = truncateToWidth(paint(theme.bold(nav.heading),'accent')+paint(' '+ '─'.repeat(Math.max(0,listWidth-visibleWidth(nav.heading)-1)),'border'),listWidth);
-							if (entry) {
-								const state = disabled(entry) ? 'off' : '';
-								const name = fit(`${idx === selected ? '›' : ' '} ${displayName(entry.name)}`, Math.max(0,listWidth-4));
-								left = paint(fit(`${name} ${state}`,listWidth),'text',idx === selected);
-							}
-							const lineIndex = row+detailOffset;
-							const content = fit(details[lineIndex] ?? '',Math.max(0,rw-3));
-							const right = '   ' + content;
-							lines.push(frame(narrow ? (detailsFocused ? right : left) : fit(left,lw) + paint(' │ ',detailsFocused ? 'accent' : 'border') + right));
-						}
-						const position = detailsFocused ? '' : `${items.length ? selected+1 : 0} / ${items.length}`;
-						lines.push(frame(paint(message || position,'muted')), frame(paint(settingsFocused ? '↑↓ choose   ←→ change   Esc back to details' : detailsFocused ? (tab === 0 && (extensionSettings[item?.name ?? ''] ?? []).length ? 'Enter edit settings · ↑↓ scroll · Space switch · Esc back' : '↑↓ scroll · Space switch · ← list · Esc back') : narrow ? '↑↓ select · → details · Tab focus' : '↑↓ select    → details    Tab focus    Space switch    d technical    Esc close','muted')), chrome.border(false));
-						return chrome.finish(lines);
+							if (nav?.heading) return splitSection(theme, nav.heading);
+							const entry = nav?.index === undefined ? undefined : items[nav.index];
+							if (!entry) return row === 0 && !items.length ? theme.fg('dim',' (no matches)') : '';
+							const off = disabled(entry);
+							return splitItem(theme, L.leftInner, off ? theme.fg('dim', displayName(entry.name)) : displayName(entry.name), nav!.index === selected, !detailsFocused,
+								off ? theme.fg('warning','off') : theme.fg('success','on'));
+						});
+						const end = Math.min(details.length, detailOffset+available);
+						const left: SplitPane = {
+							heading: splitHeading(theme, L.leftInner, tab === 0 ? 'Extensions' : 'Tools', search, searching),
+							rows: leftRows,
+							status: L.narrow && message ? message : `${items.length ? selected+1 : 0} / ${items.length}`,
+							help: detailsFocused ? '← list · Tab focus · esc back' : L.narrow ? '↑↓ browse · → details · Space switch · esc' : '↑↓ browse · → details · Space switch',
+						};
+						const right: SplitPane = {
+							tab: `${detailsFocused ? '● ' : ''}${settingsFocused ? 'SETTINGS' : 'DETAILS'}${item ? ` · ${displayName(item.name)}` : ''}`,
+							heading: item ? theme.fg('muted', ' ' + (tab === 0 ? (item.path?.startsWith('builtin:') ? 'Built-in' : 'Custom') + ` · ${disabled(item) ? 'off' : 'on'}` : `Model access: ${disabled(item) ? 'off' : 'on'} · ${item.tool!.exposure ?? 'direct'} · configuration in /conf`)) : '',
+							rows: details.slice(detailOffset, detailOffset+available).map(line => ' '+line),
+							status: [message, details.length > available ? `${detailOffset+1}–${end}/${details.length}` : ''].filter(Boolean).join(' · '),
+							help: settingsFocused ? '↑↓ choose · ←→ change · esc details'
+								: detailsFocused ? (tab === 0 && (extensionSettings[item?.name ?? ''] ?? []).length ? '⏎ edit settings · ↑↓ scroll · Space switch · esc back' : '↑↓ scroll · Space switch · ← list · esc back')
+								: 'Tab focus · d technical · esc close',
+						};
+						return renderSplit(theme, width, tui, left, right, detailsFocused ? 'right' : 'left');
 					},
 				}, () => panelTui);
 			}, panelOverlay(() => panelTui));

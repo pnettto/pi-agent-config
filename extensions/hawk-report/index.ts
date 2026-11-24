@@ -9,6 +9,7 @@ import { claim, dayKey, readState, saveState, yesterday } from '../shared/report
 import { publish, request, checkReport, formatReportCheck, diagnosticStage, reportCheckFailure } from './core.mjs';
 import {parseCommandArgs,parseRoute,resolveDate} from './posting.mjs';
 import {sendHawk} from './manual.mjs';
+import {panelUi,withPanelDialogs} from '../shared/dialogs.ts';
 import {notePermPrompt,permAllows,PERMS_HINT,registerPermItems} from '../shared/perms.ts';
 import {operations,operationNames,describeOperations,planRequest,loadSource,describePlan,executeRequest,finishResult,parseApiArgs,formatApiResult} from './api.mjs';
 
@@ -50,7 +51,7 @@ export default function(pi:ExtensionAPI){
    if(!ctx.hasUI)throw Object.assign(new Error('Interactive approval is required for Hawk API writes'),{safe:true});
    const title=op.effect==='destructive'?`⚠ Destructive Hawk API call: ${input.operation}?`:`Hawk API: ${input.operation}?`;
    notePermPrompt(ctx,'hawk');
-   if(!await ctx.ui.confirm(title,`${describePlan(plan,output)}\n${PERMS_HINT}`,{signal}))return {status:'cancelled',action:'api',operation:input.operation};
+   if(!await panelUi(ctx).confirm(title,`${describePlan(plan,output)}\n${PERMS_HINT}`,{signal}))return {status:'cancelled',action:'api',operation:input.operation};
   }
   signal.throwIfAborted();update(`calling ${input.operation}`);
   const scope=op.access==='read'?'read':'full';
@@ -97,7 +98,7 @@ export default function(pi:ExtensionAPI){
   const token=await login(signal,true);
   return checkReport(base,token,day,signal,undefined,states.map(s=>s?.id).filter((id:any)=>typeof id==='string'));
  },external);
- const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx,input,signal,login,allowed:permAllows(ctx,'hawk','writes'),prompted:()=>notePermPrompt(ctx,'hawk'),hint:PERMS_HINT,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
+ const manual=(ctx:ExtensionContext,input:any,external?:AbortSignal,onUpdate?:(text:string)=>void)=>work(ctx,signal=>sendHawk({ctx:withPanelDialogs(ctx),input,signal,login,allowed:permAllows(ctx,'hawk','writes'),prompted:()=>notePermPrompt(ctx,'hawk'),hint:PERMS_HINT,report:(date:string,s:AbortSignal)=>postReport(ctx,date,s,true),update:(text:string)=>{ctx.ui.setStatus('hawk-report',`Hawk: ${text}`);onUpdate?.(text);}}),external);
  const announce=(ctx:ExtensionContext,result:any)=>ctx.ui.notify(`Hawk: ${result.status}${result.action?' · '+result.action:''}${result.date?' · '+result.date:''}`,['busy','trashed'].includes(result.status)?'warning':'info');
  const automatic=(ctx:ExtensionContext)=>{
   try{if(JSON.parse(readFileSync(join(stateDir,'settings.json'),'utf8')).automatic===false)return;}catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')return;}
@@ -160,33 +161,33 @@ export default function(pi:ExtensionAPI){
    }
    let input:any;try{input=parseRoute(tokens0);}catch(e){ctx.ui.notify((e as Error).message,'warning');return;}
    const guided=!input.route;
-   if(guided){const selected=await ctx.ui.select('What would you like to send to Hawk?',Object.keys(labels));if(!selected)return;input.route=labels[selected as keyof typeof labels];}
+   if(guided){const selected=await panelUi(ctx).select('What would you like to send to Hawk?',Object.keys(labels));if(!selected)return;input.route=labels[selected as keyof typeof labels];}
    if(input.route==='status'){announce(ctx,await status());return;}
    if(input.route==='api'){
-    const operation=await ctx.ui.select('Hawk API operation',operationNames.map(n=>`${n} — ${operations[n].summary}`));if(!operation)return;
+    const operation=await panelUi(ctx).select('Hawk API operation',operationNames.map(n=>`${n} — ${operations[n].summary}`));if(!operation)return;
     const name=operation.split(' — ')[0],op=operations[name];
-    const raw=await ctx.ui.input(`Parameters for ${name} (key=value …)`,'');if(raw===undefined)return;
+    const raw=await panelUi(ctx).input(`Parameters for ${name} (key=value …)`,'');if(raw===undefined)return;
     let parsed:any;try{parsed=parseApiArgs([name,...parseCommandArgs(raw)]);}catch(e){ctx.ui.notify((e as Error).message,'warning');return;}
-    if(op.body){const text=await ctx.ui.editor('JSON body','{}');if(text===undefined)return;try{parsed.body=JSON.parse(text);}catch{ctx.ui.notify('Body must be valid JSON','warning');return;}}
-    if(op.source==='bytes'){const path=await ctx.ui.input('Host file path to upload');if(!path)return;parsed.path=path;}
+    if(op.body){const text=await panelUi(ctx).editor('JSON body','{}');if(text===undefined)return;try{parsed.body=JSON.parse(text);}catch{ctx.ui.notify('Body must be valid JSON','warning');return;}}
+    if(op.source==='bytes'){const path=await panelUi(ctx).input('Host file path to upload');if(!path)return;parsed.path=path;}
     await runApi(parsed);return;
    }
    if(input.route==='check'){
-    if(guided){input.date=await ctx.ui.select('Check report for which day?',['today','yesterday']);if(!input.date)return;}
+    if(guided){input.date=await panelUi(ctx).select('Check report for which day?',['today','yesterday']);if(!input.date)return;}
     try{const result=await check(ctx,input);if(result.status==='busy')announce(ctx,result);else pi.sendMessage({customType:'hawk-report-check',content:formatReportCheck(result),display:true});}
     catch(error){ctx.ui.notify(reportCheckFailure(error).message,'warning');}
     return;
    }
    if(running){ctx.ui.notify('Hawk publisher is busy.','info');return;}
    if(input.route==='report'){
-    input.date=input.date||input.text||await ctx.ui.select('Report for which day?',['yesterday','today']);if(!input.date)return;
+    input.date=input.date||input.text||await panelUi(ctx).select('Report for which day?',['yesterday','today']);if(!input.date)return;
    }else if(input.route==='file'){
-    input.path=input.file||input.text||await ctx.ui.input('Host file path to upload');if(!input.path)return;
+    input.path=input.file||input.text||await panelUi(ctx).input('Host file path to upload');if(!input.path)return;
    }else{
-    if(guided&&!['note','notepad'].includes(input.route)){const date=await ctx.ui.input('Date (today, yesterday, tomorrow or YYYY-MM-DD)','today');if(date===undefined)return;input.date=date;}
+    if(guided&&!['note','notepad'].includes(input.route)){const date=await panelUi(ctx).input('Date (today, yesterday, tomorrow or YYYY-MM-DD)','today');if(date===undefined)return;input.date=date;}
     input.content=input.text||'';input.path=input.file;
-    if(!input.content&&!input.path){input.content=await ctx.ui.editor(input.route==='task'?'Tasks (one per line)':'Note content (Markdown)','');if(!input.content)return;}
-    if(input.route!=='task'&&!input.title){const title=await ctx.ui.input('Note title (optional)');if(title===undefined)return;input.title=title;}
+    if(!input.content&&!input.path){input.content=await panelUi(ctx).editor(input.route==='task'?'Tasks (one per line)':'Note content (Markdown)','');if(!input.content)return;}
+    if(input.route!=='task'&&!input.title){const title=await panelUi(ctx).input('Note title (optional)');if(title===undefined)return;input.title=title;}
    }
    void manual(ctx,{...input,action:input.route}).then(result=>announce(ctx,result)).catch(()=>ctx.ui.notify('Hawk operation failed; check input, Keychain or network. No manual upload is automatically retried.','warning'));
   },

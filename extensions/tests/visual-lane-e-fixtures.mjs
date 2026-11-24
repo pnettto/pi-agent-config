@@ -28,7 +28,7 @@ const tools = [{ name: 'read', description: 'Read a file', parameters: { type: '
 	{ name: 'bash', description: 'Run a command. '.repeat(40), parameters: { type: 'object' } }];
 export const ctxModel = () => ctxExt.buildModel(messages, systemPrompt, tools);
 
-const COMMANDS = ['explorer', 'changes', 'm', 'tool-calls', 'extensions', 'conf', 'perms', 'btw', 'ctx', 'pulse', 'footer', 'tools'];
+const COMMANDS = ['explorer', 'changes', 'm', 'tool-calls', 'extensions', 'conf', 'perms', 'btw', 'ctx', 'pulse', 'mood', 'tools'];
 
 // Deterministic pulse data: a year of sessions/commits with a gap and a current streak.
 export function pulseData() {

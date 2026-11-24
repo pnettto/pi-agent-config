@@ -20,6 +20,7 @@ import path from "node:path";
 import { createHttpHooks } from "@earendil-works/gondolin";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { grantPerm, notePermPrompt, permAllows, PERMS_HINT, registerPermItems, revokePerm } from "../shared/perms.ts";
+import { panelSelect } from "../shared/dialogs.ts";
 
 type Service = {
 	id: string;
@@ -223,7 +224,7 @@ export function createCredentialBroker(getCtx: () => ExtensionContext | undefine
 		const options = activeCommand ? [ALLOW_COMMAND, allowSessionLabel(service), DENY] : [allowSessionLabel(service), DENY];
 		attention();
 		notePermPrompt(ctx, "accounts");
-		const choice = await ctx.ui.select(lines.join("\n"), options, { timeout: PROMPT_TIMEOUT_MS });
+		const choice = await panelSelect(ctx, lines.join("\n"), options, { timeout: PROMPT_TIMEOUT_MS });
 		if (choice === allowSessionLabel(service)) {
 			grantPerm(ctx, "accounts", service.id);
 			return true;

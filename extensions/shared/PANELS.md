@@ -5,8 +5,7 @@
 
 ## Adoption
 
-- `/extensions` and `/tools`: shared chrome, dimensions, search header, full-screen
-  positioning and common key decoding; domain-specific settings/loading behavior
+- `/extensions` and `/tools`: split layout, full-screen positioning and common key decoding; domain-specific settings/loading behavior
   remains in the manager.
 - `/tool-calls`: shared browser, chrome, search, focus and navigation. The extension
   supplies tool-call data, detail content, error filtering and Markdown export.
@@ -53,6 +52,36 @@ Changes to shared code affect adopters after `/reload` (or restart), with no edi
 to consumers. They do not hot-update an already-open panel, or affect unmigrated
 panels. Specialized actions are intentionally not shared. This is a small internal
 kit, not a second renderer or a general-purpose application framework.
+
+## Split layout (list + details)
+
+Every list/detail panel uses the explorer / Git changes look via `renderSplit`:
+
+- `splitLayout(width, host)` → `{ narrow, left, right, leftInner, rightInner, body }`.
+  The list box is `PANEL.listWidth` (40) columns (≥ 24, ≈ 34% on smaller screens).
+- List box: `splitHeading(theme, inner, title, search, searching)` row (bold title,
+  `/ search` or `filter: …` on the right), rows built with `splitItem` (one-space
+  indent, highlighted when selected in the focused box, underlined otherwise, optional
+  right-aligned suffix) and `splitSection` (bold muted group label, optional count),
+  then a muted status row (`n / m`) and a short help row.
+- Detail box: notched tab title (`DETAILS · name`, `● ` prefix while focused), a muted
+  facts row, content indented by one space, a status row (domain status + scroll
+  position) and a help row with domain keys.
+- Narrow terminals render only the focused box at full width.
+
+`createBrowserPanel` renders this way (optional `detailTitle` and `facts` hooks);
+`/extensions`, `/tools`, `/conf` and `/ctx` call `renderSplit` directly.
+
+## Dialogs and approval cards
+
+`dialogs.ts` (no runtime imports; loads `panel-dialog.ts` lazily) replaces
+`ctx.ui.select/confirm/input/editor` with `panelSelect/panelConfirm/panelInput/
+panelEditor/panelView`, or `panelUi(ctx)` / `withPanelDialogs(ctx)` for helpers
+that call `ctx.ui` themselves. The first title line becomes the card tab, the rest a
+scrollable body. Cards render at ≤ `PANEL.cardWidth` (96) columns through
+`panelCard(component, host)`, which centres them inside `panelScreen` + `panelOverlay`;
+the component's `render(width, maxHeight)` receives the available height. Gate cards
+(`gate-card.ts`) use the same wrapper. Non-TUI modes use the native dialogs.
 
 ## Design contract
 

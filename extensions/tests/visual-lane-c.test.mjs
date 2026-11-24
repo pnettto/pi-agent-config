@@ -61,8 +61,8 @@ async function gate(file, script, extra = {}) {
 	const ctx = { mode: 'tui', hasUI: true, sessionManager: { getSessionId: () => id }, ...extra,
 		ui: { theme, editor: async () => {}, select: async () => { throw Error('select must not be used in the TUI'); },
 			custom: (factory, options) => new Promise(resolve => {
-				const card = factory({ requestRender() {} }, theme, keys, resolve);
-				shown.push({ lines: card.render(100).map(strip), options });
+				const card = factory({ terminal: { rows: 60, columns: 100 }, requestRender() {} }, theme, keys, resolve);
+				shown.push({ lines: card.render(100).map(strip).map(l => l.trim()).filter(Boolean), options });
 				for (const key of script.shift() ?? []) card.handleInput(key);
 			}), ...extra.ui } };
 	const call = command => handlers.get('tool_call')({ toolName: 'bash', input: { command } }, ctx);
@@ -93,15 +93,16 @@ test('deletion card is titled Deletion and highlights rm', async () => {
 	assert.ok(g.shown[0].lines.some(l => l.includes('rm -rf build')));
 });
 
-test('danger card: View full command opens the read-only editor, then the card again', async () => {
+test('danger card: View full command opens a read-only panel view, then the card again', async () => {
 	const body = Array.from({ length: 40 }, (_, i) => `echo ${i}`);
 	body[20] = 'sudo ls';
-	const viewed = [];
-	const g = await gate('../permission-gate.ts', [[UP, ENTER], [ENTER]], { ui: { editor: async (_t, text) => { viewed.push(text); } } });
+	const g = await gate('../permission-gate.ts', [[UP, ENTER], [ESC], [ENTER]], { ui: { editor: async () => { throw Error('native editor must not be used in the TUI'); } } });
 	assert.equal((await g.call(body.join('\n'))).block, true);
-	assert.equal(viewed.length, 1);
-	assert.equal(g.shown.length, 2);
+	assert.equal(g.shown.length, 3);
 	assert.ok(g.shown[0].lines.some(l => l.includes('View full command')));
+	assert.match(g.shown[1].lines[0], /Full command \(read-only\)/);
+	assert.ok(g.shown[1].lines.some(l => l.includes('sudo ls')));
+	assert.equal(g.shown[1].options.overlay, true, 'the viewer is a full-screen panel');
 });
 
 test('card resolves undefined (blocked) when the run is aborted while it is open', async () => {

@@ -9,6 +9,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import type { GateSpec } from "./shared/gate-card.ts";
 import { removalSession, resetRemovalSession } from "./shared/removal-session.ts";
 import { clearPerms, grantPerm, notePermPrompt, permAllows, PERMS_HINT, registerPermItems } from "./shared/perms.ts";
+import { panelView } from "./shared/dialogs.ts";
 
 const dangerousPatterns: { re: RegExp; why: string }[] = [
 	{ re: /\bsudo\b/, why: "sudo" },
@@ -202,7 +203,7 @@ export default function (pi: ExtensionAPI) {
 			choice = await ask();
 			while (choice === VIEW_FULL && !ctx.signal?.aborted) {
 				// Read-only view: edits are discarded; the original command is what runs.
-				await ctx.ui.editor("Full command (read-only — edits are ignored; close to return)", command);
+				await panelView(ctx, "Full command (read-only)", command);
 				choice = await ask();
 			}
 		} catch {

@@ -1,13 +1,10 @@
 === browser @ 60 ===
 ╭──────────────────────────────────────────────────────────╮
-│ Example                                                  │
-│ / Search                                                 │
-│ Items · selected                                         │
-│ Items ────────────────────────────────────────────────── │
-│ › alpha                                                  │
-│   beta 中文 🌿                                           │
-│   gamma                                                  │
-│   delta                                                  │
+│ Example                                         / search │
+│  alpha                                                   │
+│  beta 中文 🌿                                            │
+│  gamma                                                   │
+│  delta                                                   │
 │                                                          │
 │                                                          │
 │                                                          │
@@ -22,60 +19,63 @@
 │                                                          │
 │                                                          │
 │                                                          │
-│ 1 / 4 · mock data                                        │
-│ ↑↓ select · → details · Tab focus · / search · Esc close │
+│                                                          │
+│                                                          │
+│                                                          │
+│  1 / 4 · mock data                                       │
+│  ↑↓ browse · → details · esc close                       │
 ╰──────────────────────────────────────────────────────────╯
 === browser @ 120 ===
-╭──┤ Example ├─────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                             / Search │
-│                               │ Details                                                                              │
-│ Items ─────────────────────── │    alpha                                                                             │
-│ › alpha                       │                                                                                      │
-│   beta 中文 🌿                │    alpha detail line 1                                                               │
-│   gamma                       │    alpha detail line 2                                                               │
-│   delta                       │    alpha detail line 3                                                               │
-│                               │    alpha detail line 4                                                               │
-│                               │    alpha detail line 5                                                               │
-│                               │    alpha detail line 6                                                               │
-│                               │    alpha detail line 7                                                               │
-│                               │    alpha detail line 8                                                               │
-│                               │    alpha detail line 9                                                               │
-│                               │    alpha detail line 10                                                              │
-│                               │    alpha detail line 11                                                              │
-│                               │    alpha detail line 12                                                              │
-│                               │    alpha detail line 13                                                              │
-│                               │    alpha detail line 14                                                              │
-│                               │    alpha detail line 15                                                              │
-│                               │    alpha detail line 16                                                              │
-│                               │    alpha detail line 17                                                              │
-│                               │    alpha detail line 18                                                              │
-│ 1 / 4 · mock data                                                                                                    │
-│ ↑↓ select · → details · Tab focus · / search · Esc close                                                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────╮╭──┤ DETAILS · alpha ├─────────────────────────────────────────────────────────╮
+│ Example                     / search ││                                                                              │
+│  alpha                               ││  alpha                                                                       │
+│  beta 中文 🌿                        ││                                                                              │
+│  gamma                               ││  alpha detail line 1                                                         │
+│  delta                               ││  alpha detail line 2                                                         │
+│                                      ││  alpha detail line 3                                                         │
+│                                      ││  alpha detail line 4                                                         │
+│                                      ││  alpha detail line 5                                                         │
+│                                      ││  alpha detail line 6                                                         │
+│                                      ││  alpha detail line 7                                                         │
+│                                      ││  alpha detail line 8                                                         │
+│                                      ││  alpha detail line 9                                                         │
+│                                      ││  alpha detail line 10                                                        │
+│                                      ││  alpha detail line 11                                                        │
+│                                      ││  alpha detail line 12                                                        │
+│                                      ││  alpha detail line 13                                                        │
+│                                      ││  alpha detail line 14                                                        │
+│                                      ││  alpha detail line 15                                                        │
+│                                      ││  alpha detail line 16                                                        │
+│                                      ││  alpha detail line 17                                                        │
+│                                      ││  alpha detail line 18                                                        │
+│                                      ││  alpha detail line 19                                                        │
+│  1 / 4                               ││  mock data · 1–21/32                                                         │
+│  ↑↓ browse · → details               ││  Tab focus · esc close                                                       │
+╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯
 === browser @ 180 ===
-╭──┤ Example ├─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                                                                                         / Search │
-│                               │ Details                                                                                                                                          │
-│ Items ─────────────────────── │    alpha                                                                                                                                         │
-│ › alpha                       │                                                                                                                                                  │
-│   beta 中文 🌿                │    alpha detail line 1                                                                                                                           │
-│   gamma                       │    alpha detail line 2                                                                                                                           │
-│   delta                       │    alpha detail line 3                                                                                                                           │
-│                               │    alpha detail line 4                                                                                                                           │
-│                               │    alpha detail line 5                                                                                                                           │
-│                               │    alpha detail line 6                                                                                                                           │
-│                               │    alpha detail line 7                                                                                                                           │
-│                               │    alpha detail line 8                                                                                                                           │
-│                               │    alpha detail line 9                                                                                                                           │
-│                               │    alpha detail line 10                                                                                                                          │
-│                               │    alpha detail line 11                                                                                                                          │
-│                               │    alpha detail line 12                                                                                                                          │
-│                               │    alpha detail line 13                                                                                                                          │
-│                               │    alpha detail line 14                                                                                                                          │
-│                               │    alpha detail line 15                                                                                                                          │
-│                               │    alpha detail line 16                                                                                                                          │
-│                               │    alpha detail line 17                                                                                                                          │
-│                               │    alpha detail line 18                                                                                                                          │
-│ 1 / 4 · mock data                                                                                                                                                                │
-│ ↑↓ select · → details · Tab focus · / search · Esc close                                                                                                                         │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────╮╭──┤ DETAILS · alpha ├─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ Example                     / search ││                                                                                                                                          │
+│  alpha                               ││  alpha                                                                                                                                   │
+│  beta 中文 🌿                        ││                                                                                                                                          │
+│  gamma                               ││  alpha detail line 1                                                                                                                     │
+│  delta                               ││  alpha detail line 2                                                                                                                     │
+│                                      ││  alpha detail line 3                                                                                                                     │
+│                                      ││  alpha detail line 4                                                                                                                     │
+│                                      ││  alpha detail line 5                                                                                                                     │
+│                                      ││  alpha detail line 6                                                                                                                     │
+│                                      ││  alpha detail line 7                                                                                                                     │
+│                                      ││  alpha detail line 8                                                                                                                     │
+│                                      ││  alpha detail line 9                                                                                                                     │
+│                                      ││  alpha detail line 10                                                                                                                    │
+│                                      ││  alpha detail line 11                                                                                                                    │
+│                                      ││  alpha detail line 12                                                                                                                    │
+│                                      ││  alpha detail line 13                                                                                                                    │
+│                                      ││  alpha detail line 14                                                                                                                    │
+│                                      ││  alpha detail line 15                                                                                                                    │
+│                                      ││  alpha detail line 16                                                                                                                    │
+│                                      ││  alpha detail line 17                                                                                                                    │
+│                                      ││  alpha detail line 18                                                                                                                    │
+│                                      ││  alpha detail line 19                                                                                                                    │
+│  1 / 4                               ││  mock data · 1–21/32                                                                                                                     │
+│  ↑↓ browse · → details               ││  Tab focus · esc close                                                                                                                   │
+╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

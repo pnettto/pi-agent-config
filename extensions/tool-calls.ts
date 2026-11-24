@@ -308,6 +308,7 @@ export default function (pi: ExtensionAPI) {
 						label: c => `${c.isError ? "✗" : c.result === undefined ? "…" : "✓"} ${c.name} ${summary(c)}`,
 						status: () => `${all.length} calls · ${all.filter(c => c.isError).length} errors${errorsOnly ? " · errors only" : ""}`,
 						help: "e errors · t timeline · x export",
+						detailTitle: c => `${c.name} ${summary(c)}`,
 						details: c => callDetails(theme, c),
 						action: (data, items) => {
 							if (data === "e") { errorsOnly = !errorsOnly; return true; }
