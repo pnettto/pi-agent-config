@@ -10,7 +10,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 # Already-public former names, accepted ONLY in history, never in the current index.
-HISTORICAL_PATHS = {'cpd.ts', 'hawk-footer.ts', 'extensions/shared/yolo-allow.ts', 'extensions/deepseek-web.ts'}
+HISTORICAL_PATHS = {
+    'cpd.ts', 'hawk-footer.ts', 'extensions/shared/yolo-allow.ts', 'extensions/deepseek-web.ts',
+    'themes/aurora.json', 'themes/ember.json', 'themes/tide.json', 'themes/paper.json',
+}
 
 def git(*args):
     return subprocess.check_output(['git', '-C', str(ROOT), *args])

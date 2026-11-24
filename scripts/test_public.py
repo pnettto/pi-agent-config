@@ -112,6 +112,32 @@ class DeploymentTests(unittest.TestCase):
         self.assertFalse((self.agent/old).exists())
         self.assertEqual((self.agent/new).read_text(), 'replacement provider')
 
+    def test_selected_moods_replace_old_managed_themes_without_touching_settings(self):
+        old = ['themes/'+n+'.json' for n in ('aurora', 'ember', 'tide', 'paper')]
+        (self.root/'themes').mkdir()
+        for name in old:
+            (self.root/name).write_text('{"legacy":true}')
+        (self.root/'resources.json').write_text(json.dumps({'themes': old}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md'] + old))
+        self.deploy(apply=True)
+        private = b'{"theme":"pnetto-dark","private":"untouched"}\n'
+        (self.agent/'settings.json').write_bytes(private)
+        selected = json.loads((ROOT/'resources.json').read_text())['themes']
+        for name in old:
+            (self.root/name).unlink()
+        for name in selected:
+            (self.root/name).write_bytes((ROOT/name).read_bytes())
+        (self.root/'resources.json').write_text(json.dumps({'themes': selected}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md'] + selected))
+        self.deploy()
+        self.assertTrue(all((self.agent/name).exists() for name in old))
+        self.deploy(apply=True)
+        self.assertTrue(all(not (self.agent/name).exists() for name in old))
+        self.assertEqual(len(list((self.agent/'themes').glob('*.json'))), 23)
+        self.assertEqual((self.agent/'settings.json').read_bytes(), private)
+        self.assertTrue(set(old) <= check.HISTORICAL_PATHS)
+        self.assertTrue(set(old).isdisjoint(json.loads((ROOT/'public-files.json').read_text())))
+
     def test_adopt_upgrade_and_prune_preserving_local_file(self):
         self.target.parent.mkdir(parents=True)
         self.target.write_text('old')

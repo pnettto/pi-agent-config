@@ -13,15 +13,17 @@ live directory as ordinary files.
 
 ```text
 extensions/    Extension source, helpers, and tests (shared panel UI in shared/panel.ts,
-               retro ornament kit in shared/ornament.ts)
+               retro ornament kit in shared/ornament.ts, reversible Markdown hooks in
+               shared/markdown-render.ts)
 prompts/       Shared prompt templates
 defaults/      Safe settings/models defaults and shared keybindings
-themes/        pnetto-dark / pnetto-light themes, plus aurora / ember / tide / paper moods
+themes/        pnetto-dark / pnetto-light themes, plus 21 selected study moods
 sounds/        Kalimba.mp3 notification chime (self-made)
 AGENTS.md      Agent instructions for maintaining this repo
 SETUP.md       How to set up another computer
 SHARING.md     Development and publication safety rules
 VISUAL-PLAN.md Living plan for the visual refresh (status, decisions, next steps)
+docs/prototypes/ Self-contained visual studies (not deployed)
 docs/plans/    Living plans for /lanes and a token-conscious web search fallback
 setup.sh       Preview/apply shared config as ordinary copies
 scripts/       Deployment, guarded Pi launcher, tests, and publication checks
@@ -32,6 +34,40 @@ state are **not tracked** in this repository.
 
 Historical HTML-fallback proposal (blocked by CAPTCHA; superseded by Parallel):
 [Web search fallback plan](docs/plans/WEB-SEARCH-FALLBACK-PLAN.md).
+
+## Mood studies
+
+Open [docs/prototypes/moods.html](docs/prototypes/moods.html) in a browser for 15
+distinct low-fi directions, from Green Phosphor and Newsprint to Arcade and DOS
+Utility. Each changes the palette, tool presentation, thinking treatment and
+density. **Full concepts** includes proposed renderer work; **Uniform layout**
+isolates palette differences on a shared illustrative sample. Shortlist favorites,
+inspect a larger preview, and copy your picks. The gallery
+is self-contained and does not change `/mood`, existing themes, or live settings;
+shortlists last only until reload. No deployment is needed.
+
+The second collection, [docs/prototypes/moods-2.html](docs/prototypes/moods-2.html),
+adds **15 new directions (16–30)** with the same comparison controls, plus a static
+reference to the ten selected favorites from the first collection. The first
+gallery is unchanged; neither gallery installs themes or modifies Pi.
+
+The 21 selected studies are now the runtime `/mood` collection (theme files under
+`themes/`, metadata in `extensions/shared/mood-catalog.ts`). The old Aurora, Ember,
+Tide and Paper resources are retired; base `pnetto-dark` / `pnetto-light` are kept.
+Pick a new mood explicitly after deployment; live settings are never migrated
+automatically. For example: `/mood newsprint`, `/mood candy-shop`, or
+`/mood obsidian-gold`. Message rows are painted by the adapter, and interactive
+sessions also synchronize the terminal's default foreground and background with
+the active mood using OSC 10/11 (supported by Ghostty). The foreground follows the
+active theme's resolved `text` color, so the input editor and other unstyled text
+match the mood too; explicit syntax, error and accent colors are unchanged.
+The background includes margins, gaps and unused space. Switching to a non-mood
+theme or exiting/reloading restores the terminal's configured foreground/background
+with OSC 110/111; an earlier application's temporary overrides are not preserved.
+No Ghostty config files are changed. Non-TTY/dumb outputs are untouched; terminals
+or multiplexers that filter OSC color changes may retain their original colors.
+Grids spanning separate tool calls and browser typography are not reproduced;
+content, images, streaming and expansion remain native.
 
 ## Quick start
 
@@ -72,7 +108,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `models.ts` | `/m` shows all models available in the session, with a coding and DeepSeek shortlist at the top under **In Focus**. Press `f` on any model to move it into or out of that section; `/` searches both sections and Enter switches models. Model and thinking changes in interactive Pi save the active pair as global startup defaults. Session scope, pinned effort, and project or CLI overrides still apply. Details are a retro model card (★/☆ title tab, log-scale context/output bars, cost bars vs. the priciest listed model, drop shadow); In Focus entries carry a ★. |
 | `ctx.ts` | `/ctx`: context treemap (system / tool results / files / chat), estimated at chars ÷ 4 (images ≈ 1,200 tokens), computed on open; jump to the biggest item. |
 | `pulse.ts` | `/pulse`: activity heatmaps (Tab: sessions / active time / cost; commits on the right when wide), today's time/sessions/cost, streak, cost sparkline and last 7 days. Uses a background-refreshed local index (`pulse-index.json`, local-only); `r` refreshes. |
-| `moods.ts` | `/mood` picker (Auto / Aurora / Ember / Tide / Paper) previews each mood inside the panel; Enter applies it like `/settings`, Esc changes nothing. `/mood <name\|auto>` applies directly. Auto = tide 06–16, ember 16–21, aurora 21–06, checked at session and prompt start; paused while a non-mood theme is active. Paper (light) is manual only. |
+| `moods.ts` | `/mood` previews 21 selected moods; Enter applies, Esc leaves the theme unchanged; Tab opens a scrollable preview even on narrow terminals. Names or full labels work directly. Auto uses Ocean Depths 06–16, Amber Terminal 16–21, Green Phosphor 21–06; light moods are manual. Session-scoped OSC 10/11 foreground/background sync (`shared/mood-terminal.ts`) covers the input editor, unstyled text and entire terminal background, follows native theme previews/switches, and restores configured colors on non-mood themes or shutdown/reload (OSC 110/111). Explicit syntax/error/accent styling is unchanged. Display-only passive tool-call frames preserve renderer caches and sandbox execution; interactive/self-shell renderers keep their geometry. A reversible Pi 1.5.2 Markdown adapter paints conversation/thinking backgrounds and frames using the active mood's parsed background color; regression tests cover user/assistant rows across all moods, cached repaints, theme switches, and prose-width composition. HTML prototype layouts are adapted per block, not literal cross-tool dashboards. |
 | `which-key.ts` | `Ctrl+Plus` (`ctrl++`, also `ctrl+shift+=`) opens a key grid; the next key runs a command (e explorer, g changes, m models, k ctx, u pulse, t tool-calls, b btw, x extensions, o tools, c conf, p perms, …). Only registered commands are shown. |
 | `splash.ts` | Startup and `/new` header: block-letter logo, project/branch, model, VM, last session and quick keys. Details load async; any key or a prompt dismisses it. |
 | `tool-calls.ts` | `/tool-calls` uses the shared full-screen `/extensions`-style browser (centered body capped at 180 columns, top/bottom padding, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. `t` swaps in a **session timeline** with you / model / tools swimlanes: ←→ scrub (Shift ×5), Home/End, `[` `]` turns, `e` next error, click a cell to jump; the detail follows the cursor, `t`/Esc returns to the list. Descriptions are looked up when opened, without model requests or execution hooks. |
@@ -93,9 +129,9 @@ Extension names below are relative to `extensions/`, grouped by role.
 
 | Extension | What it does |
 |---|---|
-| `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, restored on shutdown/reload; `/reload` to activate. |
+| `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, with a shared reversible render dispatcher so mood/prose adapters unload safely in either order; `/reload` to activate. |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) with a stepped heat context bar and a cost-per-prompt sparkline |
-| `thinking-label.ts` | Retro gradient label for collapsed thinking blocks (Ctrl+T), repainted on theme change |
+| `thinking-label.ts` | Mood-specific collapsed thinking labels (Ctrl+T); original gradient retained for non-mood themes |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `notify.ts` | Chime + random tab-title emoji when pi is done or needs permission; background-summarized (cheapest available model) task topic as the tab title and a dimmed "Currently working on" line above the input |
 | `clear-on-quit.ts` | Clears the terminal on exit |

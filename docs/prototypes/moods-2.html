@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Mood studies III · Fifteen new directions</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101113; color: #eeeae2; --chrome: #acaeae; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; color: inherit; background: #202226; border: 1px solid #67696c; padding: 9px 13px; cursor: pointer; border-radius: 0; }
+button:hover { background: #35383c; }
+button:focus-visible, a:focus-visible { outline: 2px solid #f4dd8b; outline-offset: 4px; }
+button[aria-pressed="true"] { background: #eeeae2; color: #17191c; border-color: #eeeae2; }
+header, main, footer { max-width: 1780px; margin: auto; padding: 28px 32px; }
+header { padding-bottom: 12px; }
+.eyebrow { color: #f0d384; text-transform: uppercase; letter-spacing: .14em; font: 11px/1.5 monospace; }
+h1 { font-size: clamp(32px, 4vw, 54px); font-weight: 500; letter-spacing: -.05em; margin: 10px 0; }
+.intro { max-width: 970px; color: #c1c0bb; font-size: 15px; line-height: 1.65; margin: 10px 0; }
+.intro strong { font-weight: 500; color: #f0d384; }
+.index { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: 22px 0; }
+.index a { padding: 7px 10px; text-decoration: none; font: 11px/1.5 ui-monospace, monospace; border: 1px solid #ffffff24; }
+.index a:hover { outline: 1px solid currentColor; outline-offset: -3px; }
+.index span { opacity: .8; margin-right: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#selection { flex-basis: 100%; color: #bcbdbb; font-size: 13px; min-height: 22px; line-height: 1.6; margin-top: 3px; }
+main { padding-top: 12px; }
+#gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 22px; }
+#gallery.comparing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.study { min-width: 0; border-top: 1px solid #484a4d; padding-top: 16px; display: flex; flex-direction: column; scroll-margin-top: 20px; }
+.study-head { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+h2 { font-size: 18px; font-weight: 500; margin: 0; }
+.number { font: 12px monospace; color: var(--chrome); margin-right: 8px; }
+.kind { color: #c1c0bb; font: 10px monospace; text-transform: uppercase; letter-spacing: .08em; white-space: nowrap; }
+.description { color: #b9b9b5; font-size: 13px; margin: 0 0 12px; line-height: 1.55; min-height: 41px; }
+.stage { flex: 1; background: var(--bg); display: flex; border: 1px solid #ffffff20; }
+.terminal { width: 100%; align-self: stretch; background: var(--bg); color: var(--text); font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 18px; overflow-wrap: anywhere; min-width: 0; }
+.terminal summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.term-header { color: var(--accent); border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 14px; }
+.masthead { display: block; font-size: 17px; font-weight: 700; line-height: 1.35; }
+.subhead { display: block; color: var(--muted); font-size: 10px; margin-top: 5px; }
+.user { background: var(--panel); padding: 9px 10px; color: var(--text); }
+.role { color: var(--accent); }
+.section-label { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .06em; margin: 14px 0 5px; }
+.thinking { color: var(--think); border-left: 2px solid var(--accent); margin: 14px 0; padding: 2px 0 2px 10px; }
+.thinking summary { cursor: pointer; color: var(--accent); }
+.thinking p { margin: 6px 0 2px; font-style: italic; }
+.thinking-meta { color: var(--muted); font-size: 10px; font-weight: 400; }
+.tools { min-width: 0; }
+.tool { margin: 7px 0; padding: 7px 10px; border-left: 2px solid var(--state); background: var(--surface); min-width: 0; }
+.tool.pending { --state: var(--accent); --surface: var(--pending); }
+.tool.success { --state: var(--green); --surface: var(--success); }
+.tool.error { --state: var(--red); --surface: var(--error); }
+.tool-index { display: none; }
+.tool-title { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; color: var(--text); }
+.tool-title b { font-weight: 700; }
+.state { color: var(--state); font-size: 11px; }
+.tool-mark { color: var(--state); }
+.output { color: var(--muted); }
+.add { color: var(--green); }
+.remove { color: var(--red); }
+.reply { margin: 16px 0 10px; }
+.code { color: var(--accent); }
+.term-footer { color: var(--muted); border-top: 1px solid var(--line); margin-top: 14px; padding-top: 8px; font-size: 10px; }
+.effort { color: var(--accent); letter-spacing: .05em; }
+.prompt { margin-top: 10px; color: var(--accent); }
+.direction-note { color: #bcbcb8; font-size: 11px; line-height: 1.55; margin: 10px 0; min-height: 35px; }
+.direction-note b { color: #f0d384; font-weight: 500; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.actions button { font-size: 12px; padding: 7px 10px; }
+footer { color: #b9b9b5; font-size: 13px; line-height: 1.7; padding-top: 0; }
+.empty { color: #c1c0bb; padding: 30px 0; }
+[hidden] { display: none !important; }
+dialog { width: min(940px, calc(100vw - 32px)); max-height: 94vh; padding: 22px; background: #15171a; color: #eeeae2; border: 1px solid #666b73; }
+dialog::backdrop { background: #000d; }
+.dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+dialog .terminal { font-size: 14px; padding: 26px; }
+dialog .description { min-height: 0; }
+dialog .direction-note { min-height: 0; }
+
+/* Concept-only renderer treatments. The uniform switch omits data-layout.
+   These flat fills, rules, gutters and character labels are not theme tokens. */
+.collection { border: 1px solid #55564f; padding: 9px 12px; margin: 15px 0; color: #c1c0bb; font-size: 12px; line-height: 1.8; }
+.collection summary { cursor: pointer; color: #f0d384; }
+.collection a, .back { color: #dfd5ba; text-underline-offset: 3px; }
+.collection p { margin: 9px 0 2px; }
+.back { font-size: 12px; }
+
+[data-layout="chalk"] { border: 5px double var(--line); }
+[data-layout="chalk"] .term-header { text-align: center; border-bottom: 2px solid var(--accent); }
+[data-layout="chalk"] .masthead { letter-spacing: .08em; }
+[data-layout="chalk"] .user { background: none; padding: 0; }
+[data-layout="chalk"] .thinking { border: 0; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); padding: 9px 0; }
+[data-layout="chalk"] .thinking p { font-style: normal; }
+[data-layout="chalk"] .tool { background: none; border: 0; padding: 7px 0 7px 30px; position: relative; }
+[data-layout="chalk"] .tool-index { display: block; position: absolute; left: 0; color: var(--accent); }
+[data-layout="chalk"] .reply { border-bottom: 2px solid var(--accent); padding-bottom: 9px; }
+
+[data-layout="riso"] .term-header { background: var(--accent); color: var(--onAccent); border: 0; padding: 10px; }
+[data-layout="riso"] .masthead { font-size: 27px; letter-spacing: -.08em; }
+[data-layout="riso"] .subhead { color: inherit; }
+[data-layout="riso"] .user { border-left: 7px solid var(--red); }
+[data-layout="riso"] .thinking { border: 0; border-top: 5px solid var(--red); background: var(--thinkBg); padding: 10px; }
+[data-layout="riso"] .tool { border: 0; border-left: 7px solid var(--state); padding: 7px 10px; }
+[data-layout="riso"] .tool-title { text-transform: uppercase; }
+[data-layout="riso"] .term-footer { background: var(--accent); color: var(--onAccent); padding: 6px; border: 0; }
+[data-layout="riso"] .effort { color: inherit; }
+
+.terminal[data-layout="punch"] { border-left: 13px dotted var(--line); padding: 16px; font-size: 11px; }
+[data-layout="punch"] .term-header { border-top: 2px solid var(--text); border-bottom: 2px solid var(--text); padding-top: 7px; }
+[data-layout="punch"] .masthead { font-size: 14px; letter-spacing: .09em; }
+[data-layout="punch"] .user { padding: 7px 0; border-bottom: 1px solid var(--line); background: none; }
+[data-layout="punch"] .thinking { border: 1px solid var(--line); padding: 7px; }
+[data-layout="punch"] .thinking p { font-style: normal; }
+[data-layout="punch"] .tool { display: grid; grid-template-columns: 35px 1fr; gap: 0 8px; padding: 6px 0; margin: 0; border: 0; border-bottom: 1px solid var(--line); background: none; }
+[data-layout="punch"] .tool-index { display: block; color: var(--muted); grid-row: span 2; border-right: 1px solid var(--line); }
+[data-layout="punch"] .tool-body { grid-column: 2; }
+[data-layout="punch"] .tool-title { text-transform: uppercase; }
+[data-layout="punch"] .term-footer { border-top: 3px double var(--text); }
+
+.terminal[data-layout="porcelain"] { border: 6px double var(--accent); padding: 18px; }
+[data-layout="porcelain"] .term-header { text-align: center; border: 0; }
+[data-layout="porcelain"] .masthead { font-size: 21px; font-weight: 400; }
+[data-layout="porcelain"] .subhead { border-top: 1px solid var(--accent); border-bottom: 1px solid var(--accent); padding: 5px 0; margin-top: 10px; }
+[data-layout="porcelain"] .user { background: none; padding: 0; }
+[data-layout="porcelain"] .thinking { background: var(--thinkBg); border: 0; border-top: 3px double var(--accent); border-bottom: 3px double var(--accent); padding: 9px; }
+[data-layout="porcelain"] .tool { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 8px 0; margin: 0; }
+[data-layout="porcelain"] .tool-title { font-weight: 700; }
+[data-layout="porcelain"] .prompt { text-align: center; border-top: 3px double var(--accent); padding-top: 10px; }
+
+.terminal[data-layout="receipt"] { max-width: 360px; margin: 0 auto; padding: 20px; font-size: 11px; line-height: 1.7; border-left: 1px dashed var(--line); border-right: 1px dashed var(--line); }
+[data-layout="receipt"] .term-header { text-align: center; border-bottom: 2px dashed var(--text); }
+[data-layout="receipt"] .masthead { font-size: 20px; }
+[data-layout="receipt"] .user { padding: 0; background: none; }
+[data-layout="receipt"] .thinking { border: 0; border-bottom: 1px dashed var(--text); padding: 0 0 9px; }
+[data-layout="receipt"] .thinking-meta { display: block; }
+[data-layout="receipt"] .thinking p { font-style: normal; }
+[data-layout="receipt"] .tool { border: 0; background: none; margin: 9px 0; padding: 0; }
+[data-layout="receipt"] .tool-index { display: none; }
+[data-layout="receipt"] .tool-title { text-transform: uppercase; }
+[data-layout="receipt"] .reply { border-top: 2px dashed var(--text); padding-top: 10px; font-weight: 700; }
+[data-layout="receipt"] .term-footer { text-align: center; border-top: 1px dashed var(--text); }
+
+.terminal[data-layout="wine"] { border: 1px solid var(--accent); padding: 22px; }
+[data-layout="wine"] .term-header { border: 3px double var(--accent); text-align: center; padding: 13px 7px; }
+[data-layout="wine"] .masthead { letter-spacing: .16em; font-weight: 400; }
+[data-layout="wine"] .user { background: none; padding: 0; }
+[data-layout="wine"] .thinking { text-align: center; border: 0; border-bottom: 1px solid var(--line); padding: 8px 0 13px; margin: 15px 8px; }
+[data-layout="wine"] .thinking-meta { display: block; }
+[data-layout="wine"] .tool { border: 0; border-top: 1px solid var(--line); padding: 9px 0; margin: 0; background: none; }
+[data-layout="wine"] .tool-title b { text-transform: uppercase; font-weight: 400; letter-spacing: .1em; }
+[data-layout="wine"] .term-footer { text-align: center; border-top: 3px double var(--accent); }
+
+[data-layout="bauhaus"] .term-header { border: 0; border-left: 20px solid var(--red); padding: 0 0 0 12px; }
+[data-layout="bauhaus"] .masthead { font-size: 29px; font-weight: 900; letter-spacing: -.1em; }
+[data-layout="bauhaus"] .user { background: var(--accent); color: var(--onAccent); }
+[data-layout="bauhaus"] .role { color: inherit; }
+[data-layout="bauhaus"] .thinking { border: 0; background: var(--thinkBg); padding: 10px; }
+[data-layout="bauhaus"] .thinking p { font-style: normal; }
+[data-layout="bauhaus"] .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+[data-layout="bauhaus"] .tool { padding: 9px; border: 1px solid var(--text); border-top: 6px solid var(--state); margin: 0; }
+[data-layout="bauhaus"] .tool.pending, [data-layout="bauhaus"] .tool.error { grid-column: span 2; }
+[data-layout="bauhaus"] .tool-index { display: block; font-size: 19px; line-height: 1.25; color: var(--state); font-weight: 900; }
+[data-layout="bauhaus"] .tool-title { font-size: 11px; }
+[data-layout="bauhaus"] .term-footer { border-top: 6px solid var(--text); }
+
+[data-layout="violet"] { border-right: 9px solid var(--accent); }
+[data-layout="violet"] .term-header { border: 0; border-bottom: 3px solid var(--accent); }
+[data-layout="violet"] .masthead { font-size: 20px; letter-spacing: .05em; }
+[data-layout="violet"] .user { border: 1px solid var(--line); }
+[data-layout="violet"] .thinking { background: var(--thinkBg); border: 0; padding: 10px; }
+[data-layout="violet"] .thinking-meta { display: block; }
+[data-layout="violet"] .tools { border-left: 2px solid var(--accent); margin-left: 9px; padding-left: 12px; }
+[data-layout="violet"] .tool { border: 0; padding: 7px 9px; position: relative; }
+[data-layout="violet"] .tool::before { content: '─'; position: absolute; left: -13px; color: var(--accent); }
+[data-layout="violet"] .tool-index { display: block; color: var(--state); font-size: 10px; }
+[data-layout="violet"] .prompt { color: var(--bg); background: var(--accent); padding: 6px; }
+[data-layout="violet"] .prompt .output { color: inherit; }
+
+[data-layout="graphite"] .term-header { border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr 65px; gap: 8px; }
+[data-layout="graphite"] .masthead { font-size: 19px; }
+[data-layout="graphite"] .subhead { margin: 0; border-left: 1px solid var(--line); padding-left: 8px; }
+[data-layout="graphite"] .user { background: none; padding: 0; }
+[data-layout="graphite"] .thinking { border: 1px dashed var(--line); padding: 10px; }
+[data-layout="graphite"] .thinking p { font-style: normal; }
+[data-layout="graphite"] .tool { border: 1px solid var(--line); border-left: 4px solid var(--state); margin: 8px 0; padding: 7px 10px; }
+[data-layout="graphite"] .tool-index { display: inline-block; font-size: 10px; color: var(--muted); border-bottom: 1px solid var(--line); }
+[data-layout="graphite"] .term-footer { text-align: right; }
+
+[data-layout="botanical"] { border-top: 12px solid var(--accent); }
+[data-layout="botanical"] .term-header { border: 0; text-align: center; }
+[data-layout="botanical"] .masthead { font-size: 18px; letter-spacing: .06em; }
+[data-layout="botanical"] .user { border-bottom: 1px solid var(--line); background: none; padding: 0 0 10px; }
+[data-layout="botanical"] .thinking { background: var(--thinkBg); border: 0; border-left: 6px solid var(--accent); padding: 10px; }
+[data-layout="botanical"] .thinking-meta { display: block; }
+[data-layout="botanical"] .tool { background: none; border: 1px solid var(--line); margin: 10px 0; padding: 8px; }
+[data-layout="botanical"] .tool-index { display: block; color: var(--accent); font-size: 10px; letter-spacing: .1em; }
+[data-layout="botanical"] .tool-title { border-bottom: 1px dotted var(--line); margin-bottom: 5px; }
+[data-layout="botanical"] .reply { border-top: 3px double var(--line); padding-top: 9px; }
+
+.terminal[data-layout="copper"] { border: 5px double var(--line); }
+[data-layout="copper"] .term-header { border: 0; text-align: center; }
+[data-layout="copper"] .masthead { font-size: 18px; letter-spacing: .09em; }
+[data-layout="copper"] .subhead { border-top: 3px double var(--accent); border-bottom: 3px double var(--accent); padding: 6px 0; }
+[data-layout="copper"] .user { padding: 0; background: none; }
+[data-layout="copper"] .thinking { border: 0; border-left: 1px solid var(--accent); margin-left: 14px; padding-left: 12px; }
+[data-layout="copper"] .tool { background: none; border: 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 32px 1fr; gap: 0 8px; padding: 8px 0; margin: 0; }
+[data-layout="copper"] .tool-index { display: block; grid-row: span 2; color: var(--accent); border-right: 1px solid var(--line); font-size: 11px; }
+[data-layout="copper"] .tool-body { grid-column: 2; }
+[data-layout="copper"] .term-footer { border-top: 3px double var(--accent); text-align: center; }
+
+[data-layout="darkroom"] .term-header { border: 0; border-top: 7px solid var(--red); padding-top: 10px; }
+[data-layout="darkroom"] .masthead { font-size: 23px; letter-spacing: -.05em; }
+[data-layout="darkroom"] .user { border: 1px solid var(--line); background: none; }
+[data-layout="darkroom"] .thinking { --think: #333536; background: var(--thinkBg); color: var(--think); border: 0; padding: 12px; }
+[data-layout="darkroom"] .thinking summary, [data-layout="darkroom"] .thinking-meta { color: var(--think); }
+[data-layout="darkroom"] .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+[data-layout="darkroom"] .tool { border: 1px solid var(--line); margin: 0; padding: 8px; }
+[data-layout="darkroom"] .tool-index { display: block; color: var(--state); letter-spacing: .06em; font-size: 10px; padding-bottom: 4px; }
+[data-layout="darkroom"] .tool-title { display: block; }
+[data-layout="darkroom"] .state { display: block; }
+[data-layout="darkroom"] .tool-body { font-size: 11px; }
+[data-layout="darkroom"] .term-footer { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+
+[data-layout="mariner"] { border-top: 9px solid var(--accent); border-bottom: 9px solid var(--accent); }
+[data-layout="mariner"] .term-header { border-bottom: 3px double var(--accent); text-align: center; }
+[data-layout="mariner"] .masthead { font-size: 21px; letter-spacing: .11em; }
+[data-layout="mariner"] .user { background: var(--accent); color: var(--onAccent); }
+[data-layout="mariner"] .role { color: inherit; }
+[data-layout="mariner"] .thinking { border: 0; border-left: 4px solid var(--red); padding: 6px 10px; background: var(--thinkBg); }
+[data-layout="mariner"] .tool { border: 0; border-top: 1px solid var(--line); padding: 9px 0 9px 38px; position: relative; background: none; margin: 0; }
+[data-layout="mariner"] .tool-index { display: block; position: absolute; left: 0; color: var(--accent); font-size: 10px; }
+[data-layout="mariner"] .tool-title { text-transform: uppercase; }
+[data-layout="mariner"] .term-footer { text-align: center; border-top: 3px double var(--accent); }
+
+[data-layout="apricot"] .term-header { border: 0; }
+[data-layout="apricot"] .masthead { display: inline-block; background: var(--accent); color: var(--onAccent); font-size: 25px; padding: 5px 9px; }
+[data-layout="apricot"] .subhead { border-bottom: 1px solid var(--line); padding-bottom: 7px; }
+[data-layout="apricot"] .user { background: none; padding: 0; }
+[data-layout="apricot"] .thinking { border: 0; border-left: 9px solid var(--accent); background: var(--thinkBg); padding: 10px; }
+[data-layout="apricot"] .thinking p { font-style: normal; }
+[data-layout="apricot"] .tool { border: 1px solid var(--line); background: var(--surface); padding: 0 9px 8px; margin: 12px 0; }
+[data-layout="apricot"] .tool-index { display: inline-block; position: relative; top: -1px; padding: 1px 9px; background: var(--text); color: var(--bg); font-size: 10px; margin: 0 0 4px -9px; }
+[data-layout="apricot"] .tool-title { text-transform: uppercase; }
+[data-layout="apricot"] .term-footer { background: var(--accent); color: var(--onAccent); padding: 7px; border: 0; }
+[data-layout="apricot"] .effort { color: inherit; }
+
+.terminal[data-layout="gold"] { padding: 24px; border: 1px solid var(--accent); }
+[data-layout="gold"] .term-header { text-align: center; border: 0; padding: 8px 0 16px; }
+[data-layout="gold"] .masthead { font-size: 17px; font-weight: 400; letter-spacing: .19em; }
+[data-layout="gold"] .subhead { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 13px; }
+[data-layout="gold"] .user { background: none; padding: 0; }
+[data-layout="gold"] .thinking { border: 0; text-align: center; padding: 10px 0; margin: 16px 0; }
+[data-layout="gold"] .thinking-meta { display: block; }
+[data-layout="gold"] .tool { border: 0; border-top: 1px solid var(--line); background: none; padding: 9px 0; margin: 0; }
+[data-layout="gold"] .tool-title b { font-weight: 400; text-transform: uppercase; letter-spacing: .08em; }
+[data-layout="gold"] .term-footer { border-top: 1px solid var(--accent); text-align: center; padding-top: 12px; }
+@media (max-width: 1200px) { #gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 740px) {
+ #gallery, #gallery.comparing { grid-template-columns: 1fr; }
+ header, main, footer { padding: 20px; }
+ .index { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+ .index a { font-size: 10px; padding: 6px; }
+ .index span { display: block; }
+ .terminal { font-size: 11px; padding: 14px; }
+ dialog { padding: 12px; }
+ dialog .terminal { font-size: 12px; padding: 14px; }
+}
+@media print {
+ #gallery, #gallery.comparing { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .toolbar, .actions, .index, dialog { display: none; }
+ .study { break-inside: avoid; }
+ * { print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<header>
+<div class="eyebrow">/mood · studies III · the next fifteen · 16—30</div>
+<h1>Another fifteen worlds.</h1>
+<p class="intro">New materials, new structures: chalkboards, print shops, punch cards, contact sheets and filing cabinets. Each carries its character into thinking and tool calls. <strong>Your current mood and the first gallery stay untouched.</strong></p>
+<a class="back" href="moods.html">← First collection / studies 01—15</a>
+<details class="collection"><summary>Your 10 picks from the first collection · kept for reference</summary><p><a href="moods.html#phosphor">01 Green Phosphor</a> · <a href="moods.html#newsprint">02 Newsprint</a> · <a href="moods.html#amber">04 Amber Terminal</a> · <a href="moods.html#candy">05 Candy Shop</a> · <a href="moods.html#blueprint">06 Blueprint</a> · <a href="moods.html#zen">07 Zen Ink</a> · <a href="moods.html#field">09 Field Notes</a> · <a href="moods.html#lavender">12 Lavender Letterpress</a> · <a href="moods.html#redline">14 Redline</a> · <a href="moods.html#ocean">15 Ocean Depths</a></p><p>Reference only—not installed or mixed into this collection’s shortlist.</p></details>
+<nav class="index" aria-label="Jump to a mood"></nav>
+<div class="toolbar">
+<button id="filter" aria-pressed="false">Show shortlist only</button>
+<button id="layout" aria-pressed="true">Full concepts</button>
+<button id="thinking" aria-pressed="true">Thinking expanded</button>
+<button id="copy">Copy shortlist</button>
+<span id="selection" role="status" aria-live="polite">No picks yet · shortlist a few to compare</span>
+</div>
+</header>
+<main><div id="gallery"></div><p id="empty" class="empty" hidden>No picks yet. Show all studies and shortlist the ones you like.</p></main>
+<footer>
+<strong>Prototype, not installation.</strong> Full concepts include proposed renderer changes: borders, grouping, labels, density and thinking surfaces. Click <strong>Full concepts</strong> to switch to <strong>Uniform layout</strong> and isolate the palettes. The shared sample is illustrative, not an exact Pi renderer.<br>
+Same synthetic task, four tool events and sample planning text throughout—not model reasoning. No network requests or access to live sessions or settings. Shortlists are in-memory only; copy your picks before reloading. The previous ten choices are a static reference. Nothing is installed, deployed or applied to <code>/mood</code>.
+</footer>
+<dialog id="detail" aria-labelledby="detail-title"><div class="dialog-head"><h2 id="detail-title"></h2><button id="close">Close · Esc</button></div><div id="detail-body"></div></dialog>
+<script>
+'use strict';
+const colors = ['bg','panel','line','text','muted','accent','think','pending','success','error','green','red'];
+const definitions = [
+ {id:'chalk', name:'Chalkboard', kind:'dark / classroom',
+ description:'Dusty green, chalk-white text and lemon marks. Thinking is a working equation; tools are four steps in the proof.',
+ treatment:'Chalk frame · working-note rules · numbered proof steps',
+ title:'THE WORKING BOARD', subtitle:'PROBLEM 16 / KEEP THE USEFUL, REMOVE THE NOISE', thought:'Working it out', indices:['a)','b)','c)','d)'],
+ palette:['#183b31','#21483c','#91ad94','#edf0d6','#b7c8ad','#f4e891','#d5dec0','#214438','#214438','#48352e','#bdebab','#ffc8ad']},
+ {id:'riso', name:'Risograph', kind:'light / two-ink print',
+ description:'Ultramarine and vermilion on uncoated stock. Heavy registration bars, an overprint-colored thought block, blunt tool edges.',
+ treatment:'Two-ink masthead · peach thought overprint · solid execution stripes',
+ title:'RISO / NO. 17', subtitle:'TWO INKS. FOUR IMPRESSIONS. ONE SMALL CHANGE.', thought:'Proof before print',
+ palette:['#f5e8c9','#efe0b9','#9e8976','#29283f','#655747','#2439a6','#754637','#eddfc9','#e4e6d3','#f5d9c9','#315d40','#a12d21'], thinkBg:'#f4d4b8', onAccent:'#fff4dc'},
+ {id:'punch', name:'Punch Card', kind:'light / data processing',
+ description:'Manila card stock and black-brown ink. A perforated gutter, fixed record fields and a densely ruled execution register.',
+ treatment:'Perforated binding · boxed program note · column-indexed records',
+ title:'PROGRAM / EMPTY STATE', subtitle:'CARD 018    DECK 001    RECORDS 0004', thought:'Program remarks', indices:['001','002','003','004'],
+ palette:['#e6d1a4','#dcc394','#8b704b','#332a20','#67513a','#603c1d','#67513a','#e6d1a4','#e6d1a4','#e6d1a4','#3e5630','#8c3424']},
+ {id:'porcelain', name:'Porcelain', kind:'light / blue & white',
+ description:'Milk-white porcelain with blue ink. A double-line rim, a centered title plate and a cool blue thinking inset.',
+ treatment:'Blue double rim · inset annotation plate · hairline result list',
+ title:'PORCELAIN / 19', subtitle:'A WHITE SURFACE. A BLUE LINE. ROOM TO WORK.', thought:'Under the glaze',
+ palette:['#f5f8ff','#e5edfc','#8cadd7','#20365d','#4e6382','#1b4297','#435d88','#e5edfc','#e8f0f3','#f5e7ee','#2e624c','#a13857'], thinkBg:'#e1ebff'},
+ {id:'receipt', name:'Thermal Receipt', kind:'light / narrow mono',
+ description:'A narrow roll of warm white. Dashed tear lines, itemized tools, no color at all; the final answer is the total.',
+ treatment:'Narrow receipt column · dashed notes · itemized monochrome events',
+ title:'CHANGE RECEIPT', subtitle:'REGISTER 20 / TRANSACTION 0004', thought:'Preparation note',
+ palette:['#f9f8ef','#f9f8ef','#77766a','#252520','#54544a','#252520','#54544a','#f9f8ef','#f9f8ef','#f9f8ef','#252520','#252520']},
+ {id:'wine', name:'Wine Cellar', kind:'dark / oxblood',
+ description:'Deep oxblood, parchment lettering and brass rules. Thinking reads like a tasting note; tool results form a quiet cellar ledger.',
+ treatment:'Framed vintage label · centered thought note · fine ruled operations',
+ title:'CELLAR / 21', subtitle:'SMALL BATCH / CAREFULLY CONSIDERED CHANGES', thought:'Let it breathe',
+ palette:['#330d1e','#46182b','#966579','#f6e5cb','#d2adba','#e6c18a','#debdc9','#46182b','#293425','#522134','#bbd99b','#ffc0bd']},
+ {id:'bauhaus', name:'Bauhaus', kind:'light / geometric',
+ description:'Bone white with primary red, blue and yellow. An asymmetric title, a yellow planning tile and modular tool blocks.',
+ treatment:'Asymmetric title spine · yellow planning tile · modular operation grid',
+ title:'FORM / FUNCTION', subtitle:'STUDY 22 / NOTHING WITHOUT A PURPOSE', thought:'Before the form', indices:['1','2','3','4'],
+ palette:['#f2eddb','#e4ddc8','#6b655a','#24241f','#565044','#163d91','#5e5025','#e7e5d7','#e2e8d1','#f0d7c6','#255337','#a62e22'], thinkBg:'#f5d567', onAccent:'#fff9e9'},
+ {id:'violet', name:'Violet Protocol', kind:'dark / acid contrast',
+ description:'Violet-black and sharp chartreuse. Thinking occupies a plum module; a connected pipeline carries each execution event.',
+ treatment:'Acid side rail · isolated thought module · connected tool pipeline',
+ title:'VIOLET / PROTOCOL', subtitle:'CHANNEL 23 :: SIGNAL BEFORE DECORATION', thought:'Internal channel', indices:['NODE 01','NODE 02','NODE 03','NODE 04'],
+ palette:['#1c102c','#30203e','#74568a','#f0e2ff','#c6aedc','#d2f66f','#e1bff9','#332042','#26332a','#46253e','#a6e9b5','#ffb9d4'], thinkBg:'#382047'},
+ {id:'graphite', name:'Graphite Draft', kind:'dark / neutral grey',
+ description:'Pencil graphite rather than black or navy. Orange construction marks, a dimensional title block and outlined tool specimens.',
+ treatment:'Split drawing title · dashed thought construction · indexed specimen frames',
+ title:'GRAPHITE / DRAFT', subtitle:'REV 24 / 1:1', thought:'Construction lines', indices:['FIG 1','FIG 2','FIG 3','FIG 4'],
+ palette:['#30312f','#3b3d39','#93988c','#f0f0e5','#c1c7b9','#ffca91','#d7d9c9','#3a3b36','#333f35','#49372f','#b9e3b2','#ffc3a0']},
+ {id:'botanical', name:'Botanical Atlas', kind:'light / fresh green',
+ description:'Celadon paper and evergreen ink. A specimen heading, shaded growth notes and little labeled plates for every tool result.',
+ treatment:'Evergreen book edge · shaded specimen note · labeled tool plates',
+ title:'BOTANICAL / ATLAS', subtitle:'PLATE 25 / CULTIVATING A SMALL IMPROVEMENT', thought:'Growth notes', indices:['SPECIMEN A','SPECIMEN B','SPECIMEN C','SPECIMEN D'],
+ palette:['#e9f1dd','#dbe8cd','#91a17c','#273e2d','#506443','#2e633e','#4c6443','#e2ecd6','#e2ecd6','#f0e0d2','#315e39','#983d34'], thinkBg:'#d4e4c3'},
+ {id:'copper', name:'Copperplate', kind:'light / engraved ledger',
+ description:'Rose-tinted stock and dark copper ink. Engraved double rules, an indented thought annotation and folio-numbered tool entries.',
+ treatment:'Engraved border · fine thought annotation · folio-numbered tool ledger',
+ title:'COPPER / PLATE', subtitle:'FOLIO XXVI / AN ACCOUNT OF THE CHANGE', thought:'An annotation', indices:['i.','ii.','iii.','iv.'],
+ palette:['#f3ded0','#ead0bf','#a97d66','#4b3027','#795442','#87472c','#795442','#f3ded0','#f3ded0','#f3ded0','#3d6041','#9d3439']},
+ {id:'darkroom', name:'Darkroom', kind:'dark / photographic',
+ description:'Black, silver and a safelight-red mark. A paper-white thinking negative sits above a contact sheet of four tool exposures.',
+ treatment:'Safelight header · inverted thought negative · four-frame contact sheet',
+ title:'DARK / ROOM', subtitle:'ROLL 27 / FOUR EXPOSURES / ONE PATCH', thought:'Developing the idea', indices:['FRAME 01','FRAME 02','FRAME 03','FRAME 04'],
+ palette:['#111213','#242629','#777c80','#f0eee7','#bfc1bf','#f2d9a8','#d3d5ce','#25282b','#212b29','#3c2426','#b4d7c6','#ffb8ad'], thinkBg:'#e4e1d6'},
+ {id:'mariner', name:'Mariner', kind:'light / nautical',
+ description:'Sailcloth, deep navy and a red pencil. A ship-log masthead, a port-side thinking marker and coordinate-stamped operations.',
+ treatment:'Navy deck rails · red-marked thought log · coordinate-indexed tools',
+ title:'THE MARINER', subtitle:'LOG 28 / A STEADY COURSE THROUGH THE CHANGE', thought:'Course notes', indices:['N01','N02','N03','N04'],
+ palette:['#efece0','#e2e4d8','#9da7a8','#263b4b','#4b6070','#173e5b','#526271','#e2e4d8','#e2e4d8','#eddace','#315f4c','#a33d31'], thinkBg:'#dce4e3', onAccent:'#fbf3dd'},
+ {id:'apricot', name:'Apricot Index', kind:'light / warm archive',
+ description:'Warm apricot folders, burnt-orange tabs and ink-black type. Thinking is the cover note; each tool gets its own filing tab.',
+ treatment:'Oversized archive tab · cover-note panel · individually tabbed records',
+ title:'INDEX / 29', subtitle:'SMALL CHANGES, PROPERLY FILED', thought:'Cover note', indices:['01 / RUN','02 / READ','03 / EDIT','04 / CHECK'],
+ palette:['#f9d7b6','#efc49e','#a87854','#402d22','#694a34','#8e391b','#70472e','#f4c89e','#e3dfb8','#f4c0aa','#3d5f32','#9a3024'], thinkBg:'#f3c397', onAccent:'#fff1d9'},
+ {id:'gold', name:'Obsidian & Gold', kind:'dark / restrained luxury',
+ description:'True black with champagne-gold rules. Airy centered thinking and almost unframed operations—ornament only where it earns its place.',
+ treatment:'Gold title seal · open thought interlude · restrained hairline operations',
+ title:'OBSIDIAN / GOLD', subtitle:'EDITION 30 / CLARITY, WITHOUT EXCESS', thought:'A considered pause',
+ palette:['#090909','#181713','#7d704e','#eee7d4','#bfb49a','#e5cb84','#cec2a6','#1b1912','#171d15','#2c1c19','#c4d59e','#edb6a0']}
+];
+const moods = definitions.map((m, i) => ({...m, number:String(i + 16).padStart(2, '0'),
+ ...Object.fromEntries(colors.map((key, index) => [key, m.palette[index]]))}));
+const selected = new Set();
+const thinkingStates = new Map();
+let shortlisted = false;
+let fullConcepts = true;
+let expanded = true;
+let inspected = null;
+const gallery = document.querySelector('#gallery');
+const dialog = document.querySelector('#detail');
+function surface(m) {
+ const term = document.createElement('div');
+ term.className = 'terminal';
+ term.dataset.mood = m.id;
+ if (fullConcepts) term.dataset.layout = m.id;
+ for (const key of [...colors,'thinkBg','onAccent','panelInk']) if (m[key]) term.style.setProperty('--' + key, m[key]);
+ term.setAttribute('aria-label', m.name + ' sample conversation');
+ const label = fullConcepts ? m.thought : 'Thinking';
+ const indices = fullConcepts && m.indices ? m.indices : ['01','02','03','04'];
+ const events = [
+  {kind:'pending', mark:'◌', tool:'bash', status:'running', body:'<div class="output">npm test -- empty-state</div>'},
+  {kind:'success', mark:'✓', tool:'read', status:'complete', body:'<div class="output">src/empty-state.tsx · 42 lines</div>'},
+  {kind:'success', mark:'✓', tool:'edit', status:'complete', body:'<div class="diff"><div class="remove">− Nothing here. Try again.</div><div class="add">+ A little space for your next idea.</div></div>'},
+  {kind:'error', mark:'✕', tool:'bash', status:'exit 1', body:'<div class="output">1 snapshot needs updating</div>'}
+ ];
+ term.innerHTML = `
+ <div class="term-header"><span class="masthead">${fullConcepts ? m.title : 'π / ' + m.name}</span><span class="subhead">${fullConcepts ? m.subtitle : 'UNIFORM LAYOUT / PALETTE STUDY ' + m.number}</span></div>
+ <div class="user"><span class="role">you ›</span> Make the empty state feel calmer.</div>
+ <details class="thinking" ${(thinkingStates.get(m.id) ?? expanded) ? 'open' : ''}><summary>${label} <span class="thinking-meta">· medium · 2.4s</span></summary><p>Sample plan: inspect the component, soften the copy, then check the tests.</p></details>
+ <div class="tools">${events.map((event, index) => `<div class="tool ${event.kind}"><span class="tool-index">${indices[index]}</span><div class="tool-title"><b><span class="tool-mark">${event.mark}</span> ${event.tool}</b><span class="state">${event.status}</span></div><div class="tool-body">${event.body}</div></div>`).join('')}</div>
+ <p class="reply">Softer copy, same layout. The change is in <span class="code">empty-state.tsx</span>.</p>
+ <div class="term-footer"><span class="effort">[||||··]</span> MEDIUM / 4 EVENTS</div>
+ <div class="prompt">› <span class="output">What would you like to do next?</span></div>`;
+ term.querySelector('details').addEventListener('toggle', event => {
+  // Detached samples may emit a queued toggle after a mode change; ignore them.
+  if (!event.currentTarget.isConnected) return;
+  const open = event.currentTarget.open;
+  thinkingStates.set(m.id, open);
+  document.querySelectorAll(`.terminal[data-mood="${m.id}"] details`).forEach(details => {
+   if (details.open !== open) details.open = open;
+  });
+ });
+ return term;
+}
+function note(m) {
+ const p = document.createElement('p');
+ p.className = 'direction-note';
+ const b = document.createElement('b');
+ b.textContent = fullConcepts ? 'Renderer concept / ' : 'Palette comparison / ';
+ p.append(b, fullConcepts ? m.treatment : 'Shared illustrative layout; colors only.');
+ return p;
+}
+function refreshStatus() {
+ document.querySelector('#selection').textContent = selected.size ? 'Shortlist: ' + moods.filter(m => selected.has(m.id)).map(m => m.number + ' ' + m.name).join(' · ') : 'No picks yet · shortlist a few to compare';
+ document.querySelector('#empty').hidden = !shortlisted || selected.size > 0;
+ gallery.classList.toggle('comparing', shortlisted);
+}
+function showDetail(m) {
+ inspected = m;
+ document.querySelector('#detail-title').textContent = m.number + ' / ' + m.name;
+ const desc = document.createElement('p');
+ desc.className = 'description';
+ desc.textContent = m.description;
+ document.querySelector('#detail-body').replaceChildren(desc, surface(m), note(m));
+ if (!dialog.open) dialog.showModal();
+}
+function render() {
+ gallery.replaceChildren();
+ for (const m of moods) {
+  const card = document.createElement('article');
+  card.className = 'study';
+  card.id = m.id;
+  card.hidden = shortlisted && !selected.has(m.id);
+  card.innerHTML = `<div class="study-head"><h2><span class="number">${m.number}</span>${m.name}</h2><span class="kind">${m.kind}</span></div><p class="description">${m.description}</p>`;
+  const stage = document.createElement('div');
+  stage.className = 'stage';
+  stage.style.setProperty('--bg', m.bg);
+  stage.append(surface(m));
+  card.append(stage, note(m));
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const pick = document.createElement('button');
+  pick.textContent = selected.has(m.id) ? '✓ Shortlisted' : '+ Shortlist';
+  pick.setAttribute('aria-label', 'Shortlist ' + m.name);
+  pick.setAttribute('aria-pressed', String(selected.has(m.id)));
+  pick.onclick = () => {
+   selected.has(m.id) ? selected.delete(m.id) : selected.add(m.id);
+   pick.textContent = selected.has(m.id) ? '✓ Shortlisted' : '+ Shortlist';
+   pick.setAttribute('aria-pressed', String(selected.has(m.id)));
+   card.hidden = shortlisted && !selected.has(m.id);
+   if (card.hidden) document.querySelector('#filter').focus();
+   refreshStatus();
+  };
+  const preview = document.createElement('button');
+  preview.textContent = 'Inspect ↗';
+  preview.setAttribute('aria-label', 'Inspect ' + m.name);
+  preview.onclick = () => showDetail(m);
+  actions.append(pick, preview);
+  card.append(actions);
+  gallery.append(card);
+ }
+ refreshStatus();
+}
+function updateFilter() {
+ const button = document.querySelector('#filter');
+ button.setAttribute('aria-pressed', String(shortlisted));
+ button.textContent = shortlisted ? 'Show all 15 studies' : 'Show shortlist only';
+ render();
+}
+for (const m of moods) {
+ const a = document.createElement('a');
+ a.href = '#' + m.id;
+ a.style.background = m.bg;
+ a.style.color = m.accent;
+ a.innerHTML = `<span>${m.number}</span>${m.name}`;
+ a.onclick = () => { if (shortlisted) { shortlisted = false; updateFilter(); } };
+ document.querySelector('.index').append(a);
+}
+document.querySelector('#filter').onclick = () => { shortlisted = !shortlisted; updateFilter(); };
+document.querySelector('#layout').onclick = event => {
+ fullConcepts = !fullConcepts;
+ event.currentTarget.setAttribute('aria-pressed', String(fullConcepts));
+ event.currentTarget.textContent = fullConcepts ? 'Full concepts' : 'Uniform layout';
+ render();
+ if (dialog.open && inspected) showDetail(inspected);
+};
+document.querySelector('#thinking').onclick = event => {
+ expanded = !expanded;
+ event.currentTarget.setAttribute('aria-pressed', String(expanded));
+ event.currentTarget.textContent = expanded ? 'Thinking expanded' : 'Thinking collapsed';
+ moods.forEach(m => thinkingStates.set(m.id, expanded));
+ document.querySelectorAll('details.thinking').forEach(el => { el.open = expanded; });
+};
+document.querySelector('#copy').onclick = async () => {
+ const picks = moods.filter(m => selected.has(m.id));
+ if (!picks.length) { document.querySelector('#selection').textContent = 'Shortlist at least one mood first.'; return; }
+ const text = 'Mood studies III shortlist: ' + picks.map(m => m.number + ' ' + m.name).join(', ');
+ try { await navigator.clipboard.writeText(text); document.querySelector('#selection').textContent = 'Copied · ' + text; }
+ catch { document.querySelector('#selection').textContent = 'Select and copy this text: ' + text; }
+};
+document.querySelector('#close').onclick = () => dialog.close();
+dialog.addEventListener('close', () => { inspected = null; });
+render();
+</script>
+</body>
+</html>

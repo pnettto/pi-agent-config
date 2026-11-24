@@ -2,161 +2,161 @@
 ╭──────────────────────────────────────────────────────────╮
 │ Moods                                                    │
 │ › ● Auto                                           ████  │
-│     Aurora                                         ████  │
-│     Ember                                          ████  │
-│     Tide                                           ████  │
-│     Paper                                          ████  │
-│                                                          │
-│ Auto · Follows the time of day                           │
-│ ████████████████████████████████████████████████         │
-│ ● accent  ● success  ● warning  ● error  ● muted         │
-│                                                          │
-│ Schedule                                                 │
-│ ● 06:00–16:00  Tide                                      │
-│   16:00–21:00  Ember                                     │
-│   21:00–06:00  Aurora                                    │
-│   Paper stays manual: the clock cannot change your te... │
-│   Picking another theme in /settings pauses Auto.        │
-│                                                          │
-│  › make the panels feel like a retro terminal            │
-│                                                          │
-│ ## Plan                                                  │
-│ • Stepped gradient frames from ornament.ts               │
-│ 5 moods · Auto now: Tide until 16:00                     │
-│ ↑↓ preview · Enter apply · Esc cancel                    │
+│     Green Phosphor                                 ████  │
+│     Newsprint                                      ████  │
+│     Amber Terminal                                 ████  │
+│     Candy Shop                                     ████  │
+│     Blueprint                                      ████  │
+│     Zen Ink                                        ████  │
+│     Field Notes                                    ████  │
+│     Lavender Letterpress                           ████  │
+│     Redline                                        ████  │
+│     Ocean Depths                                   ████  │
+│     Chalkboard                                     ████  │
+│     Risograph                                      ████  │
+│     Punch Card                                     ████  │
+│     Porcelain                                      ████  │
+│     Thermal Receipt                                ████  │
+│     Wine Cellar                                    ████  │
+│     Bauhaus                                        ████  │
+│     Graphite Draft                                 ████  │
+│     Darkroom                                       ████  │
+│     Mariner                                        ████  │
+│ 21 moods · Auto now: Ocean Depths until 16:00            │
+│ ↑↓ choose · Tab preview · Enter apply · Esc cancel       │
 ╰──────────────────────────────────────────────────────────╯
 === moods (auto) @ 120 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ › ● Auto           ████  │ Auto · Follows the time of day                                                            │
-│     Aurora         ████  │ ████████████████████████████████████████████████                                          │
-│     Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                          │
-│     Tide           ████  │                                                                                           │
-│     Paper          ████  │ Schedule                                                                                  │
-│                          │ ● 06:00–16:00  Tide                                                                       │
-│                          │   16:00–21:00  Ember                                                                      │
-│                          │   21:00–06:00  Aurora                                                                     │
-│                          │   Paper stays manual: the clock cannot change your terminal background.                   │
-│                          │   Picking another theme in /settings pauses Auto.                                         │
-│                          │                                                                                           │
-│                          │  › make the panels feel like a retro terminal                                             │
-│                          │                                                                                           │
-│                          │ ## Plan                                                                                   │
-│                          │ • Stepped gradient frames from ornament.ts                                                │
-│                          │ • See the design notes (VISUAL-PLAN.md)                                                   │
-│                          │ │ One look, full strength.                                                                │
-│                          │                                                                                           │
-│                          │ const glow = bands(Accent, 'success', 6) // retro                                         │
-│                          │ + border: stepped gradient                                                                │
-│                          │ - border: flat accent                                                                     │
-│                          │   title tab stays                                                                         │
-│ 5 moods · Auto now: Tide until 16:00                                                                                 │
-│ ↑↓ preview · Enter apply · Esc cancel                                                                                │
+│ › ● Auto                   ████  │ Auto                                                                              │
+│     Green Phosphor         ████  │ Follows the time of day                                                           │
+│     Newsprint              ████  │                                                                                   │
+│     Amber Terminal         ████  │ Schedule                                                                          │
+│     Candy Shop             ████  │ 06:00–16:00 Ocean Depths                                                          │
+│     Blueprint              ████  │ 16:00–21:00 Amber Terminal                                                        │
+│     Zen Ink                ████  │ 21:00–06:00 Green Phosphor                                                        │
+│     Field Notes            ████  │ Light moods stay manual. A non-mood theme pauses Auto.                            │
+│     Lavender Letterpress   ████  │                                                                                   │
+│     Redline                ████  │  › Make the empty state feel calmer.                                              │
+│     Ocean Depths           ████  │                                                                                   │
+│     Chalkboard             ████  │ 02 / Undercurrent                                                                 │
+│     Risograph              ████  │ │ Sample plan: inspect the component, soften the copy, then check the tests.      │
+│     Punch Card             ████  │                                                                                   │
+│     Porcelain              ████  │  ◌ bash npm test · running                                                        │
+│     Thermal Receipt        ████  │ read / complete                                                                   │
+│     Wine Cellar            ████  │ │ ✓ read src/empty-state.tsx · 42 lines                                           │
+│     Bauhaus                ████  │  − Nothing here. Try again.                                                       │
+│     Graphite Draft         ████  │  + A little space for your next idea.                                             │
+│     Darkroom               ████  │  ✕ bash 1 snapshot needs updating                                                 │
+│     Mariner                ████  │                                                                                   │
+│     Obsidian & Gold        ████  │ Softer copy, same layout. The change is in empty-state.tsx.                       │
+│ 21 moods · Auto now: Ocean Depths until 16:00                                                                        │
+│ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 === moods (auto) @ 180 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ › ● Auto           ████  │ Auto · Follows the time of day                                                                                                                        │
-│     Aurora         ████  │ ████████████████████████████████████████████████                                                                                                      │
-│     Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                                                                                      │
-│     Tide           ████  │                                                                                                                                                       │
-│     Paper          ████  │ Schedule                                                                                                                                              │
-│                          │ ● 06:00–16:00  Tide                                                                                                                                   │
-│                          │   16:00–21:00  Ember                                                                                                                                  │
-│                          │   21:00–06:00  Aurora                                                                                                                                 │
-│                          │   Paper stays manual: the clock cannot change your terminal background.                                                                               │
-│                          │   Picking another theme in /settings pauses Auto.                                                                                                     │
-│                          │                                                                                                                                                       │
-│                          │  › make the panels feel like a retro terminal                                                                                                         │
-│                          │                                                                                                                                                       │
-│                          │ ## Plan                                                                                                                                               │
-│                          │ • Stepped gradient frames from ornament.ts                                                                                                            │
-│                          │ • See the design notes (VISUAL-PLAN.md)                                                                                                               │
-│                          │ │ One look, full strength.                                                                                                                            │
-│                          │                                                                                                                                                       │
-│                          │ const glow = bands(Accent, 'success', 6) // retro                                                                                                     │
-│                          │ + border: stepped gradient                                                                                                                            │
-│                          │ - border: flat accent                                                                                                                                 │
-│                          │   title tab stays                                                                                                                                     │
-│ 5 moods · Auto now: Tide until 16:00                                                                                                                                             │
-│ ↑↓ preview · Enter apply · Esc cancel                                                                                                                                            │
+│ › ● Auto                   ████  │ Auto                                                                                                                                          │
+│     Green Phosphor         ████  │ Follows the time of day                                                                                                                       │
+│     Newsprint              ████  │                                                                                                                                               │
+│     Amber Terminal         ████  │ Schedule                                                                                                                                      │
+│     Candy Shop             ████  │ 06:00–16:00 Ocean Depths                                                                                                                      │
+│     Blueprint              ████  │ 16:00–21:00 Amber Terminal                                                                                                                    │
+│     Zen Ink                ████  │ 21:00–06:00 Green Phosphor                                                                                                                    │
+│     Field Notes            ████  │ Light moods stay manual. A non-mood theme pauses Auto.                                                                                        │
+│     Lavender Letterpress   ████  │                                                                                                                                               │
+│     Redline                ████  │  › Make the empty state feel calmer.                                                                                                          │
+│     Ocean Depths           ████  │                                                                                                                                               │
+│     Chalkboard             ████  │ 02 / Undercurrent                                                                                                                             │
+│     Risograph              ████  │ │ Sample plan: inspect the component, soften the copy, then check the tests.                                                                  │
+│     Punch Card             ████  │                                                                                                                                               │
+│     Porcelain              ████  │  ◌ bash npm test · running                                                                                                                    │
+│     Thermal Receipt        ████  │ read / complete                                                                                                                               │
+│     Wine Cellar            ████  │ │ ✓ read src/empty-state.tsx · 42 lines                                                                                                       │
+│     Bauhaus                ████  │  − Nothing here. Try again.                                                                                                                   │
+│     Graphite Draft         ████  │  + A little space for your next idea.                                                                                                         │
+│     Darkroom               ████  │  ✕ bash 1 snapshot needs updating                                                                                                             │
+│     Mariner                ████  │                                                                                                                                               │
+│     Obsidian & Gold        ████  │ Softer copy, same layout. The change is in empty-state.tsx.                                                                                   │
+│ 21 moods · Auto now: Ocean Depths until 16:00                                                                                                                                    │
+│ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-=== moods (ember) @ 60 ===
+=== moods (amber-terminal) @ 60 ===
 ╭──────────────────────────────────────────────────────────╮
 │ Moods                                                    │
 │   ● Auto                                           ████  │
-│     Aurora                                         ████  │
-│ ›   Ember                                          ████  │
-│     Tide                                           ████  │
-│     Paper                                          ████  │
-│                                                          │
-│ Ember · Sunset coals: orange into gold                   │
-│ ████████████████████████████████████████████████         │
-│ ● accent  ● success  ● warning  ● error  ● muted         │
-│                                                          │
-│  › make the panels feel like a retro terminal            │
-│                                                          │
-│ ## Plan                                                  │
-│ • Stepped gradient frames from ornament.ts               │
-│ • See the design notes (VISUAL-PLAN.md)                  │
-│ │ One look, full strength.                               │
-│                                                          │
-│ const glow = bands(Accent, 'success', 6) // retro        │
-│ + border: stepped gradient                               │
-│ - border: flat accent                                    │
-│   title tab stays                                        │
-│ 5 moods · Auto now: Tide until 16:00                     │
-│ ↑↓ preview · Enter apply · Esc cancel                    │
+│     Green Phosphor                                 ████  │
+│ ›   Newsprint                                      ████  │
+│     Amber Terminal                                 ████  │
+│     Candy Shop                                     ████  │
+│     Blueprint                                      ████  │
+│     Zen Ink                                        ████  │
+│     Field Notes                                    ████  │
+│     Lavender Letterpress                           ████  │
+│     Redline                                        ████  │
+│     Ocean Depths                                   ████  │
+│     Chalkboard                                     ████  │
+│     Risograph                                      ████  │
+│     Punch Card                                     ████  │
+│     Porcelain                                      ████  │
+│     Thermal Receipt                                ████  │
+│     Wine Cellar                                    ████  │
+│     Bauhaus                                        ████  │
+│     Graphite Draft                                 ████  │
+│     Darkroom                                       ████  │
+│     Mariner                                        ████  │
+│ 21 moods · Auto now: Ocean Depths until 16:00            │
+│ ↑↓ choose · Tab preview · Enter apply · Esc cancel       │
 ╰──────────────────────────────────────────────────────────╯
-=== moods (ember) @ 120 ===
+=== moods (amber-terminal) @ 120 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   ● Auto           ████  │ Ember · Sunset coals: orange into gold                                                    │
-│     Aurora         ████  │ ████████████████████████████████████████████████                                          │
-│ ›   Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                          │
-│     Tide           ████  │                                                                                           │
-│     Paper          ████  │  › make the panels feel like a retro terminal                                             │
-│                          │                                                                                           │
-│                          │ ## Plan                                                                                   │
-│                          │ • Stepped gradient frames from ornament.ts                                                │
-│                          │ • See the design notes (VISUAL-PLAN.md)                                                   │
-│                          │ │ One look, full strength.                                                                │
-│                          │                                                                                           │
-│                          │ const glow = bands(Accent, 'success', 6) // retro                                         │
-│                          │ + border: stepped gradient                                                                │
-│                          │ - border: flat accent                                                                     │
-│                          │   title tab stays                                                                         │
-│                          │                                                                                           │
-│                          │  ✓ read README.md · 42 lines                                                              │
-│                          │  ✗ bash exit 1                                                                            │
-│                          │                                                                                           │
-│                          │ thinking ██████████████                                                                   │
-│                          │ thinking: weighing amber against green phosphor…                                          │
-│                                                                                                                      │
-│ 5 moods · Auto now: Tide until 16:00                                                                                 │
-│ ↑↓ preview · Enter apply · Esc cancel                                                                                │
+│   ● Auto                   ████  │ Newsprint                                                                         │
+│     Green Phosphor         ████  │ Black ink, white stock. A bold masthead, marginal thinking notes and a compact    │
+│ ›   Newsprint              ████  │ ruled tool ledger.                                                                │
+│     Amber Terminal         ████  │                                                                                   │
+│     Candy Shop             ████  │  › Make the empty state feel calmer.                                              │
+│     Blueprint              ████  │                                                                                   │
+│     Zen Ink                ████  │ Margin note                                                                       │
+│     Field Notes            ████  │ ───────────────────────────────────────────────────────────────────────────────── │
+│     Lavender Letterpress   ████  │ Sample plan: inspect the component, soften the copy, then check the tests.        │
+│     Redline                ████  │ ───────────────────────────────────────────────────────────────────────────────── │
+│     Ocean Depths           ████  │                                                                                   │
+│     Chalkboard             ████  │  ◌ bash npm test · running                                                        │
+│     Risograph              ████  │ read / complete                                                                   │
+│     Punch Card             ████  │ ───────────────────────────────────────────────────────────────────────────────── │
+│     Porcelain              ████  │ ✓ read src/empty-state.tsx · 42 lines                                             │
+│     Thermal Receipt        ████  │ ───────────────────────────────────────────────────────────────────────────────── │
+│     Wine Cellar            ████  │  − Nothing here. Try again.                                                       │
+│     Bauhaus                ████  │  + A little space for your next idea.                                             │
+│     Graphite Draft         ████  │  ✕ bash 1 snapshot needs updating                                                 │
+│     Darkroom               ████  │                                                                                   │
+│     Mariner                ████  │ Softer copy, same layout. The change is in empty-state.tsx.                       │
+│     Obsidian & Gold        ████  │                                                                                   │
+│ 21 moods · Auto now: Ocean Depths until 16:00                                                                        │
+│ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-=== moods (ember) @ 180 ===
+=== moods (amber-terminal) @ 180 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   ● Auto           ████  │ Ember · Sunset coals: orange into gold                                                                                                                │
-│     Aurora         ████  │ ████████████████████████████████████████████████                                                                                                      │
-│ ›   Ember          ████  │ ● accent  ● success  ● warning  ● error  ● muted                                                                                                      │
-│     Tide           ████  │                                                                                                                                                       │
-│     Paper          ████  │  › make the panels feel like a retro terminal                                                                                                         │
-│                          │                                                                                                                                                       │
-│                          │ ## Plan                                                                                                                                               │
-│                          │ • Stepped gradient frames from ornament.ts                                                                                                            │
-│                          │ • See the design notes (VISUAL-PLAN.md)                                                                                                               │
-│                          │ │ One look, full strength.                                                                                                                            │
-│                          │                                                                                                                                                       │
-│                          │ const glow = bands(Accent, 'success', 6) // retro                                                                                                     │
-│                          │ + border: stepped gradient                                                                                                                            │
-│                          │ - border: flat accent                                                                                                                                 │
-│                          │   title tab stays                                                                                                                                     │
-│                          │                                                                                                                                                       │
-│                          │  ✓ read README.md · 42 lines                                                                                                                          │
-│                          │  ✗ bash exit 1                                                                                                                                        │
-│                          │                                                                                                                                                       │
-│                          │ thinking ██████████████                                                                                                                               │
-│                          │ thinking: weighing amber against green phosphor…                                                                                                      │
-│                                                                                                                                                                                  │
-│ 5 moods · Auto now: Tide until 16:00                                                                                                                                             │
-│ ↑↓ preview · Enter apply · Esc cancel                                                                                                                                            │
+│   ● Auto                   ████  │ Newsprint                                                                                                                                     │
+│     Green Phosphor         ████  │ Black ink, white stock. A bold masthead, marginal thinking notes and a compact ruled tool ledger.                                             │
+│ ›   Newsprint              ████  │                                                                                                                                               │
+│     Amber Terminal         ████  │  › Make the empty state feel calmer.                                                                                                          │
+│     Candy Shop             ████  │                                                                                                                                               │
+│     Blueprint              ████  │ Margin note                                                                                                                                   │
+│     Zen Ink                ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│     Field Notes            ████  │ Sample plan: inspect the component, soften the copy, then check the tests.                                                                    │
+│     Lavender Letterpress   ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│     Redline                ████  │                                                                                                                                               │
+│     Ocean Depths           ████  │  ◌ bash npm test · running                                                                                                                    │
+│     Chalkboard             ████  │ read / complete                                                                                                                               │
+│     Risograph              ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│     Punch Card             ████  │ ✓ read src/empty-state.tsx · 42 lines                                                                                                         │
+│     Porcelain              ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│     Thermal Receipt        ████  │  − Nothing here. Try again.                                                                                                                   │
+│     Wine Cellar            ████  │  + A little space for your next idea.                                                                                                         │
+│     Bauhaus                ████  │  ✕ bash 1 snapshot needs updating                                                                                                             │
+│     Graphite Draft         ████  │                                                                                                                                               │
+│     Darkroom               ████  │ Softer copy, same layout. The change is in empty-state.tsx.                                                                                   │
+│     Mariner                ████  │                                                                                                                                               │
+│     Obsidian & Gold        ████  │                                                                                                                                               │
+│ 21 moods · Auto now: Ocean Depths until 16:00                                                                                                                                    │
+│ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

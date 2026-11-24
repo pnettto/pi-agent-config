@@ -13,6 +13,8 @@ const modules = join(install, "releases", version, "node_modules/@earendil-works
 const { Markdown, visibleWidth } = await import(pathToFileURL(join(modules, "pi-tui/dist/index.js")));
 const { getMarkdownTheme, initTheme } = await import(pathToFileURL(join(modules, "pi-coding-agent/dist/modes/interactive/theme/theme.js")));
 initTheme("dark", false);
+const { jiti } = await import('./visual-fixtures.mjs');
+const { aroundMarkdownRender } = await jiti.import('../shared/markdown-render.ts');
 const source = stripTypeScriptTypes(readFileSync(new URL("../prose-width.ts", import.meta.url), "utf8"))
 	.replace(/^import .*;\n/gm, "")
 	.replace("export default function proseWidth", "function proseWidth");
@@ -21,7 +23,7 @@ function setup(t, mode = "tui", settings = {}) {
 	const handlers = new Map();
 	let transformer, surfaces;
 	const original = Markdown.prototype.render;
-	vm.runInNewContext(source + "\nproseWidth;", { Markdown })({
+	vm.runInNewContext(source + "\nproseWidth;", { Markdown, aroundMarkdownRender })({
 		on: (name, handler) => handlers.set(name, handler),
 		getSettings: () => settings,
 		registerMarkdownTransformer: (fn, options) => { transformer = fn; surfaces = options.messageTypes; },

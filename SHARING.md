@@ -29,7 +29,15 @@ archived and points here.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
 - `defaults/keybindings.json`: shared shortcuts; deployed as `keybindings.json`.
 - `defaults/models.json`: optional DeepSeek provider template; not deployed.
-- `themes/`: `pnetto-dark` / `pnetto-light` themes.
+- `docs/prototypes/`: self-contained, synthetic visual studies; not deployed and
+  never connected to live sessions or settings.
+- `themes/`: base `pnetto-dark` / `pnetto-light` plus 21 selected mood themes.
+  `extensions/shared/mood-catalog.ts` holds display metadata; the mood renderer
+  adapter is display-only, shares a reversible Markdown dispatcher with prose-width,
+  and never changes tool execution, permissions or model context. The separate
+  session-scoped terminal adapter synchronizes default foreground/background colors
+  via OSC 10/11 and restores configured colors via OSC 110/111 on shutdown or a
+  non-mood theme. It never edits terminal configuration files.
 - `sounds/Kalimba.mp3`: self-made notification chime used by `notify.ts`.
 - `AGENTS.md`: agent instructions for maintaining this repo; also deployed to Pi.
 - `setup.sh` / `scripts/setup.py`: preview and copy-based deployment. A local

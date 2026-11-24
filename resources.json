@@ -43,12 +43,29 @@
     "defaults/keybindings.json"
   ],
   "themes": [
-    "themes/aurora.json",
-    "themes/ember.json",
-    "themes/paper.json",
     "themes/pnetto-dark.json",
     "themes/pnetto-light.json",
-    "themes/tide.json"
+    "themes/green-phosphor.json",
+    "themes/newsprint.json",
+    "themes/amber-terminal.json",
+    "themes/candy-shop.json",
+    "themes/blueprint.json",
+    "themes/zen-ink.json",
+    "themes/field-notes.json",
+    "themes/lavender-letterpress.json",
+    "themes/redline.json",
+    "themes/ocean-depths.json",
+    "themes/chalkboard.json",
+    "themes/risograph.json",
+    "themes/punch-card.json",
+    "themes/porcelain.json",
+    "themes/thermal-receipt.json",
+    "themes/wine-cellar.json",
+    "themes/bauhaus.json",
+    "themes/graphite-draft.json",
+    "themes/darkroom.json",
+    "themes/mariner.json",
+    "themes/obsidian-gold.json"
   ],
   "sounds": [
     "sounds/Kalimba.mp3"
