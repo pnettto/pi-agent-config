@@ -24,13 +24,16 @@ SETUP.md       How to set up another computer
 SHARING.md     Development and publication safety rules
 VISUAL-PLAN.md Living plan for the visual refresh (status, decisions, next steps)
 docs/prototypes/ Self-contained visual studies (not deployed)
-docs/plans/    Living plans for /lanes and a token-conscious web search fallback
+docs/plans/    Handoff plans for /audit, /lanes, and a web search fallback
 setup.sh       Preview/apply shared config as ordinary copies
 scripts/       Deployment, guarded Pi launcher, tests, and publication checks
 ```
 
 Live settings, credentials, sessions, reports, installed dependencies, and local UI
 state are **not tracked** in this repository.
+
+Planned Lizard-only code audit extension (not implemented):
+[Audit implementation handoff](docs/plans/AUDIT-PLAN.md).
 
 Historical HTML-fallback proposal (blocked by CAPTCHA; superseded by Parallel):
 [Web search fallback plan](docs/plans/WEB-SEARCH-FALLBACK-PLAN.md).
@@ -141,9 +144,10 @@ Extension names below are relative to `extensions/`, grouped by role.
 | Extension | What it does |
 |---|---|
 | `parallel-web.ts` | Default `web_search` (Parallel fast mode) and `web_fetch` (Parallel Extract); `/web setup\|on\|off\|status`, secure macOS Keychain setup, bounded output and 60 request attempts per runtime; environment-key fallback on other platforms. Replaces `deepseek-web.ts`; no research jobs or extra dependencies. |
+| `audit/` | On-demand pinned Lizard hotspots: `/audit`, `/audit changed`, `/audit show`, one-finding `/audit fix`, brief `/audit help`; private reports, sandbox-aware worker, no AI for scans/show. Initial implementation pending host acceptance; see [audit README](extensions/audit/README.md). |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors; bare URLs in posted notes/reports are wrapped as `<url>` so Hawk renders them as links; `/hawk api` and the tool's `action: "api"` cover the full Hawk API (reads without prompts, writes/destructive calls confirmed) |
-| `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; find/grep `glob` patterns follow Pi 1.6.0 semantics (`glob.ts`: `/` patterns relative to the search dir, leading `./` ignored); `build-image.sh` builds the guest image (Alpine packages plus Playwright and a pinned Gitleaks); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
+| `gondolin/` | Runs tools inside a sandboxed micro-VM; imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; find/grep `glob` patterns follow Pi 1.6.0 semantics (`glob.ts`: `/` patterns relative to the search dir, leading `./` ignored); `watch-build.sh` reports build processes, cache sizes, and the image tag every 5 seconds (Ctrl+C stops monitoring, not the build; `--once` prints one report); `build-image.sh` builds the guest image (Alpine packages plus Playwright, a pinned Gitleaks and hash-verified Lizard; includes an offline audit smoke check); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
 | `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. “Allow for this session” on an outside write grants its folder unless that is too broad or sensitive, and prompts offer the matching `/perms sandbox:<item>`; bash sets `PYTHONDONTWRITEBYTECODE=1`. `/sandbox` shows approvals and enabled items. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
 
 ### Parallel web search

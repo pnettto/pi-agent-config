@@ -1,5 +1,6 @@
 {
   "extensions": [
+    "extensions/audit",
     "extensions/btw.ts",
     "extensions/clear-on-quit.ts",
     "extensions/commit-gate.ts",

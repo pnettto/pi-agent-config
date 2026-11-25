@@ -7,6 +7,7 @@
   "README.md",
   "SANDBOX-PLAN.md",
   "VISUAL-PLAN.md",
+  "docs/plans/AUDIT-PLAN.md",
   "docs/plans/LANES-PLAN.md",
   "docs/plans/WEB-SEARCH-FALLBACK-PLAN.md",
   "SETUP.md",
@@ -29,6 +30,7 @@
   "extensions/gondolin/.gitignore",
   "extensions/gondolin/attachments.ts",
   "extensions/gondolin/build-image.sh",
+  "extensions/gondolin/watch-build.sh",
   "extensions/gondolin/credentials.ts",
   "extensions/gondolin/deletion-gate.ts",
   "extensions/gondolin/glob.ts",
@@ -174,5 +176,16 @@
   "themes/obsidian-gold.json",
   "extensions/shared/markdown-render.ts",
   "extensions/shared/mood-terminal.ts",
-  "extensions/tests/mood-terminal.test.mjs"
+  "extensions/tests/mood-terminal.test.mjs",
+  "extensions/audit/index.ts",
+  "extensions/audit/core.mjs",
+  "extensions/audit/runtime.mjs",
+  "extensions/audit/runner.py",
+  "extensions/audit/core.test.mjs",
+  "extensions/audit/README.md",
+  "extensions/gondolin/stage-lizard.py",
+  "extensions/gondolin/smoke-audit.mjs",
+  "extensions/audit/commands.test.mjs",
+  "extensions/audit/runtime.test.mjs",
+  "extensions/audit/runner.test.py"
 ]

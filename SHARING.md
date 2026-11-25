@@ -127,5 +127,5 @@ there is no separate extension or resource to enable. Test with
 These stay on each computer, are ignored by Git, and must never be added to
 `public-files.json`: `auth.json`, `settings.json`, `models.json` (live copy),
 `mcp.json` (personal MCP servers, e.g. AbletonMCP), `sessions/`, `reports/`,
-`hawk-reports/`, `side-panels.json`, `models-store.json`, `sandbox.json` (host
+`hawk-reports/`, `audit-reports/` (private per-worktree Lizard metrics/fingerprints), `side-panels.json`, `models-store.json`, `sandbox.json` (host
 sandbox approvals), `pulse-index.json` (/pulse cache), `bin/`, `install/`, `setup-backups/`, and `sounds/` files other than `Kalimba.mp3`.

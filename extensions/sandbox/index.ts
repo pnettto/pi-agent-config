@@ -30,6 +30,7 @@ import { loadSecrets, maskDeep, type SecretCache } from "./mask.ts";
 import { buildProfile, SANDBOX_EXEC, wrapCommand } from "./profile.ts";
 import { describeViolations, startViolationLog, type ViolationLog } from "./violations.ts";
 import { panelSelect } from "../shared/dialogs.ts";
+import { executeLocal, registerRuntime } from "../audit/runtime.mjs";
 
 type Request = { op: Op; path: string };
 type Choice = "deny" | "session" | "perms" | "always" | "unsandboxed";
@@ -118,6 +119,13 @@ export default function (pi: ExtensionAPI) {
 	let commands = 0;
 	let log: ViolationLog | undefined;
 	let unavailable: string | undefined = "not started";
+	// Commands have no tool-call execution API. Keep the audit-only worker under
+	// the exact active Seatbelt rules/grants; never fall back if unavailable.
+	registerRuntime(pi, "host", async (request: any, signal: AbortSignal) => {
+		if (unavailable || !log) throw new Error(`Sandbox unavailable (${unavailable}); audit is blocked.`);
+		const profile = buildProfile(rules, grants(), `${sessionId}-audit`);
+		return executeLocal(pi, request, signal, [SANDBOX_EXEC, "-p", profile]);
+	});
 	const baseBash = createBashToolDefinition(root);
 	const baseGrep = createGrepToolDefinition(root);
 	const tilde = (path: string) => (path === home || path.startsWith(home + "/") ? "~" + path.slice(home.length) : path);

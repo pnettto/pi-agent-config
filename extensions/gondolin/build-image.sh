@@ -4,7 +4,8 @@
 # Requires: brew install e2fsprogs qemu
 set -euo pipefail
 cd "$(dirname "$0")"
-export PATH="$(brew --prefix e2fsprogs)/sbin:$PATH"
+E2FSPROGS_PREFIX="$(brew --prefix e2fsprogs)"
+export PATH="$E2FSPROGS_PREFIX/sbin:$PATH"
 
 TAG="${1:-pi-dev:latest}"
 OVERLAY="$PWD/image-overlay"
@@ -29,5 +30,10 @@ echo "$GITLEAKS_SHA256  $GITLEAKS_TGZ" | shasum -a 256 -c - >/dev/null
 tar xzf "$GITLEAKS_TGZ" -C "$OVERLAY/usr/local/bin" gitleaks
 rm -f "$GITLEAKS_TGZ"
 
+# Universal, hash-verified Python wheels: no macOS virtualenv or native wheels.
+# Build-time downloads only. An upgrade requires rebuilding this image.
+python3 -I stage-lizard.py "$OVERLAY"
+
 npx gondolin build --config image-config.json --tag "$TAG"
+node smoke-audit.mjs "$TAG"
 npx gondolin image ls

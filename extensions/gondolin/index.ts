@@ -39,6 +39,7 @@ import { resetRemovalSession } from "../shared/removal-session.ts";
 import { clearPerms } from "../shared/perms.ts";
 import { configureStartupPerms } from "../shared/perms-panel.ts";
 import { panelView } from "../shared/dialogs.ts";
+import { registerGondolinRuntime } from "../audit/runtime.mjs";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import {
 	type BashOperations,
@@ -562,6 +563,8 @@ export default function (pi: ExtensionAPI) {
 	const localLs = createLsTool(localCwd);
 
 	let vm: VM | undefined;
+	// Slash-command scans use this fixed-purpose bridge, not host pi.exec().
+	registerGondolinRuntime(pi, () => vm, localCwd);
 	let vmStarting: Promise<VM> | undefined;
 	let shellPath = "/bin/sh";
 	let toolsReady: Promise<unknown> | undefined;
