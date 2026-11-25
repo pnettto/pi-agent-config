@@ -109,28 +109,32 @@ test('which-key: only registered commands, grid fits, the next key runs the comm
 	assert.deepEqual(await run('\x1b[43;5u'), [], 'leader again closes');
 });
 
-test('pulse: active time ignores idle gaps; regex scan matches entries', () => {
+test('pulse: active time ignores idle gaps; regex scan matches entries, models never leak from text', () => {
 	const t0 = new Date(2026, 0, 5, 10).getTime();
-	const days = pulse.accumulate([[t0, 0, true], [t0 + 60_000, 0.5, true], [t0 + 60_000 + pulse.IDLE_MS + 1, 0.25, false]]);
-	assert.deepEqual(days[pulse.dayKey(t0)], { ms: 60_000, cost: 0.75, msgs: 2 });
+	const days = pulse.accumulate([[t0, 0, true], [t0 + 60_000, 0.5, true, 'anthropic/claude-opus-5-5'],
+		[t0 + 60_000 + pulse.IDLE_MS + 1, 0.25, false, 'openai/gpt-6.2-sol · high']]);
+	assert.deepEqual(days[pulse.dayKey(t0)], { ms: 60_000, cost: 0.75, msgs: 2,
+		models: { 'anthropic/claude-opus-5-5': { cost: 0.5, msgs: 1 }, 'openai/gpt-6.2-sol': { cost: 0.25, msgs: 0 } } });
+	assert.equal(pulse.modelKey('anthropic/x · max'), 'anthropic/x', 'thinking level is not part of the model key');
 	const jsonl = [
 		JSON.stringify({ type: 'session', version: 3, id: 'x', timestamp: new Date(t0).toISOString(), cwd: '/p' }),
-		JSON.stringify({ type: 'message', id: 'a', parentId: null, timestamp: new Date(t0 + 1000).toISOString(), message: { role: 'user', content: 'say "cost":{"total":99}', timestamp: 1 } }),
-		JSON.stringify({ type: 'message', id: 'b', parentId: 'a', timestamp: new Date(t0 + 2000).toISOString(), message: { role: 'assistant', usage: { cost: { input: 0.1, output: 0.2, total: 0.3 } }, timestamp: 2 } }),
+		JSON.stringify({ type: 'message', id: 'a', parentId: null, timestamp: new Date(t0 + 1000).toISOString(), message: { role: 'user', content: 'say "cost":{"total":99} and "model":"fake/model"', timestamp: 1 } }),
+		JSON.stringify({ type: 'message', id: 'b', parentId: 'a', timestamp: new Date(t0 + 2000).toISOString(), message: { role: 'assistant', model: 'anthropic/claude-opus-5-5', usage: { cost: { input: 0.1, output: 0.2, total: 0.3 } }, timestamp: 2 } }),
 	].join('\n');
 	const pts = [...pulse.textPoints(jsonl)];
 	assert.deepEqual(pts.map(p => p[1]), [0, 0, 0.3], 'escaped text never counts as cost');
 	assert.deepEqual(pts.map(p => p[2]), [false, true, true]);
-	const live = [...pulse.entryPoints([{ type: 'message', timestamp: new Date(t0).toISOString(), message: { usage: { cost: { total: 1 } } } }])];
-	assert.deepEqual(live, [[t0, 1, true]]);
+	assert.deepEqual(pts.map(p => p[3]), [undefined, undefined, 'anthropic/claude-opus-5-5'], 'escaped text never counts as a model');
+	const live = [...pulse.entryPoints([{ type: 'message', timestamp: new Date(t0).toISOString(), message: { model: 'openai/gpt-6.2-sol', usage: { cost: { total: 1 } } } }])];
+	assert.deepEqual(live, [[t0, 1, true, 'openai/gpt-6.2-sol']]);
 });
 
 test('pulse: index refresh is incremental, prunes deleted sessions and keeps the live session current', async () => {
 	const root = mkdtempSync(join(tmpdir(), 'pulse-')), proj = join(root, '--p--');
 	mkdirSync(proj);
 	const now = Date.now(), ts = new Date(now - 60_000).toISOString();
-	const line = (cost) => JSON.stringify({ type: 'message', id: 'a', parentId: null, timestamp: ts, message: { role: 'assistant', usage: { cost: { total: cost } } } });
-	writeFileSync(join(proj, '1.jsonl'), line(1)); writeFileSync(join(proj, '2.jsonl'), line(2));
+	const line = (cost, model = 'anthropic/claude-opus-5-5') => JSON.stringify({ type: 'message', id: 'a', parentId: null, timestamp: ts, message: { role: 'assistant', model, usage: { cost: { total: cost } } } });
+	writeFileSync(join(proj, '1.jsonl'), line(1)); writeFileSync(join(proj, '2.jsonl'), line(2, 'openai/gpt-6.2-sol'));
 	const old = join(proj, '0.jsonl'); writeFileSync(old, line(5));
 	utimesSync(old, new Date(now - 500 * 86400000), new Date(now - 500 * 86400000));
 	const index = pulse.emptyIndex();
@@ -145,12 +149,32 @@ test('pulse: index refresh is incremental, prunes deleted sessions and keeps the
 	await pulse.refreshIndex(index, root);
 	assert.deepEqual(Object.keys(index.files), [join(proj, '1.jsonl')]);
 	const today = pulse.dayKey(now - 60_000);
-	const data = pulse.aggregate(index, '/p', { file: join(proj, '1.jsonl'), days: { [today]: { ms: 5, cost: 7, msgs: 1 } } });
+	assert.equal(index.files[join(proj, '1.jsonl')].days[today].models['anthropic/claude-opus-5-5'].cost, 1, 'the index keeps the per-model breakdown');
+	const data = pulse.aggregate(index, '/p', { file: join(proj, '1.jsonl'), days: { [today]: { ms: 5, cost: 7, msgs: 1, models: { 'openai/gpt-6.2-sol': { cost: 7, msgs: 1 } } } } });
 	assert.deepEqual(data.sessions[today], { sessions: 1, ms: 5, cost: 7 }, 'live session replaces its stale index entry');
+	assert.deepEqual(data.models, { 'openai/gpt-6.2-sol': { cost: 7, msgs: 1 } }, 'model totals fold over every indexed day');
 	const file = join(root, 'index.json');
 	await pulse.saveIndex(file, index);
 	assert.deepEqual(await pulse.loadIndex(file), index);
 	assert.equal(await pulse.loadIndex(join(root, 'missing.json')), undefined);
+	writeFileSync(file, JSON.stringify({ ...index, version: 1 }));
+	assert.equal(await pulse.loadIndex(file), undefined, 'a pre-model index is discarded so it rebuilds');
+});
+
+test('pulse: per-model cost bars rank by cost, roll up the tail and show every model when expanded', () => {
+	const models = pulseData().models;
+	const bars = pulse.modelBars(theme, models, 120);
+	assert.match(strip(bars[0]), /^Models · \$784\.8 · 7 models$/);
+	assert.equal(bars.length, 6, 'header + four models + one Other rollup');
+	const names = bars.slice(1).map(l => strip(l).trim().split(/\s{2,}| █| ░/)[0]);
+	assert.deepEqual(names, ['anthropic/claude-opus-5-5', 'openai/gpt-6.2-sol', 'anthropic/claude-sonnet-5-5', 'openai/gpt-6.2-astra', 'Other · 3']);
+	assert.match(strip(bars.at(-1)), /\$35\.7 · 22$/, 'the tail is summed, not dropped');
+	assert.equal(pulse.modelBars(theme, models, 120, Infinity).length, 8, 'm shows every model, no rollup');
+	for (const width of [40, 60, 120, 180]) for (const rows of [3, 6, Infinity]) for (const l of pulse.modelBars(theme, models, width, rows)) {
+		assert.ok(tui.visibleWidth(l) <= width, `${width} cols / ${rows} rows`);
+	}
+	assert.match(strip(pulse.modelBars(theme, { 'local/model': { cost: 0, msgs: 3 } }, 120)[1]), /\$0\.00 · 3$/, 'usage without cost still appears');
+	assert.deepEqual(pulse.modelBars(theme, {}, 80).map(strip), ['Models · $0.00 · 0 models', 'no per-model usage indexed yet']);
 });
 
 test('pulse: streaks, heatmap and panel fit; opening never scans sessions', async () => {
@@ -161,18 +185,25 @@ test('pulse: streaks, heatmap and panel fit; opening never scans sessions', asyn
 	const map = pulse.heatmap(theme, data, 'sessions', 60, NOW);
 	assert.equal(map.length, 8);
 	for (const width of [40, 60, 120, 180]) for (const l of pulse.renderPulse(theme, data, { metric: 0, status: 's' }, width, 30, NOW)) assert.ok(tui.visibleWidth(l) <= width);
+	for (const width of [40, 60, 120, 180]) for (const l of pulse.renderPulse(theme, data, { metric: 0, status: 's', models: true }, width, 30, NOW)) assert.ok(tui.visibleWidth(l) <= width);
 
 	const agentDir = mkdtempSync(join(tmpdir(), 'pulse-agent-'));
 	process.env.PI_CODING_AGENT_DIR = agentDir;
 	const commands = new Map();
 	pulse.default({ registerCommand: (n, c) => commands.set(n, c), on() {}, exec: async () => ({ code: 1, stdout: '' }) });
+	const live = { type: 'message', timestamp: new Date(NOW - 60_000).toISOString(), message: { role: 'assistant', model: 'anthropic/claude-opus-5-5', usage: { cost: { total: 0.5 } } } };
 	let component, scanned = false;
 	await commands.get('pulse').handler('', { mode: 'tui', cwd: '/p', sessionManager: {
-		getSessionFile: () => undefined, getEntries: () => [], getSessionDir: () => { scanned = true; return join(agentDir, 'none'); } },
-		ui: { notify() {}, custom: async factory => { component = factory(host(), theme, keys, () => {}); } } });
+		getSessionFile: () => undefined, getEntries: () => [live], getSessionDir: () => { scanned = true; return join(agentDir, 'none'); } },
+		ui: { notify() {}, custom: async factory => { component = factory(host(40), theme, keys, () => {}); } } });
 	const first = component.render(120).map(strip).join('\n');
 	assert.match(first, /Pulse/);
+	assert.match(first, /Models · \$0\.50 · 1 model/, 'the live session feeds the model section');
+	assert.match(first, /claude-opus-5-5/, 'the provider prefix is dropped when the column is narrow');
+	assert.match(first, /Last 7 days/, 'the 7-day bars survive the model section');
 	assert.equal(scanned, false, 'first frame does not touch session files');
+	component.handleInput('m'); // expanding models must still fit the terminal
+	for (const l of component.render(120)) assert.ok(tui.visibleWidth(l) <= 120);
 	await new Promise(r => setTimeout(r, 100));
 	assert.ok(existsSync(join(agentDir, 'pulse-index.json')), 'missing index is built in the background');
 	delete process.env.PI_CODING_AGENT_DIR;

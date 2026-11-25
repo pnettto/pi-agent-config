@@ -1,11 +1,17 @@
 /**
  * /pulse: activity heatmaps (sessions, active time or cost; commits in this repo),
- * today's active time / sessions / cost, current and best streak, and a 30-day cost sparkline.
+ * today's active time / sessions / cost, current and best streak, a 30-day cost sparkline
+ * and per-model cost/usage bars for the whole indexed horizon.
  *
  * Data comes from a small cached index (`<agentDir>/pulse-index.json`, local only) that is
  * refreshed in the background at session start when it is older than 30 minutes, and only
  * re-reads session files whose size or mtime changed. Opening /pulse never scans sessions:
  * it uses the index plus the live current session. `r` in the panel refreshes on demand.
+ *
+ * Each session line is scanned once for `timestamp`, `cost.total` and `model`; per-day stats
+ * keep `{ ms, cost, msgs }` plus a per-model breakdown, and `Data.models` holds the totals
+ * for the model section. Index version 2 added the model dimension: a version-1 index is
+ * discarded and rebuilt (it is a local cache, never tracked).
  */
 
 import { promises as fs } from 'node:fs';
@@ -21,43 +27,56 @@ export const STALE_MS = 30 * 60_000;     // background refresh when the index is
 export const HORIZON_DAYS = 400;
 const DAY = 86_400_000;
 
-export type DayStat = { ms: number; cost: number; msgs: number };
+/** Cost and message count attributed to one model reference (`provider/id`). */
+export type ModelStat = { cost: number; msgs: number };
+export type DayStat = { ms: number; cost: number; msgs: number; models?: Record<string, ModelStat> };
 export type FileStat = { mtimeMs: number; size: number; days: Record<string, DayStat> };
-export type Index = { version: 1; builtAt: number; files: Record<string, FileStat>; commits: Record<string, { builtAt: number; days: Record<string, number> }> };
-export type Data = { sessions: Record<string, { sessions: number; ms: number; cost: number }>; commits: Record<string, number> };
+export type Index = { version: 2; builtAt: number; files: Record<string, FileStat>; commits: Record<string, { builtAt: number; days: Record<string, number> }> };
+export type Data = { sessions: Record<string, { sessions: number; ms: number; cost: number }>; commits: Record<string, number>; models: Record<string, ModelStat> };
+/** Bump when the index shape changes: older files are discarded and rebuilt. */
+export const INDEX_VERSION = 2;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const dayKey = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-export const emptyIndex = (): Index => ({ version: 1, builtAt: 0, files: {}, commits: {} });
+export const emptyIndex = (): Index => ({ version: INDEX_VERSION, builtAt: 0, files: {}, commits: {} });
 
-/** Fold (timestamp, cost, isMessage) points into per-day active time, cost and message counts. */
-export function accumulate(points: Iterable<[number, number, boolean]>): Record<string, DayStat> {
+/** `provider/id`, dropping any ` · <thinking level>` suffix so levels do not split a model. */
+export const modelKey = (value: unknown) => typeof value === 'string' ? value.split(' · ')[0]!.trim() : '';
+
+/** Fold (timestamp, cost, isMessage, model) points into per-day active time, cost, messages and per-model totals. */
+export function accumulate(points: Iterable<[number, number, boolean, string?]>): Record<string, DayStat> {
 	const days: Record<string, DayStat> = {};
 	let prev = 0;
-	for (const [ts, cost, msg] of points) {
+	for (const [ts, cost, msg, rawModel] of points) {
 		if (!Number.isFinite(ts)) continue;
 		const day = (days[dayKey(ts)] ??= { ms: 0, cost: 0, msgs: 0 });
 		if (prev && ts >= prev && ts - prev <= IDLE_MS) day.ms += ts - prev;
 		day.cost += cost; if (msg) day.msgs++;
+		const model = modelKey(rawModel);
+		if (model) {
+			const per = ((day.models ??= {})[model] ??= { cost: 0, msgs: 0 });
+			per.cost += cost; if (msg) per.msgs++;
+		}
 		prev = Math.max(prev, ts);
 	}
 	return days;
 }
 
-// Regex scan of JSONL lines (no JSON.parse): top-level timestamp comes first, cost objects are flat.
-const TS = /"timestamp":"([^"]+)"/, COST = /"cost":\{[^{}]*"total":(-?[\d.eE+-]+)/;
-export function* textPoints(text: string): Generator<[number, number, boolean]> {
+// Regex scan of JSONL lines (no JSON.parse): top-level timestamp comes first, cost objects are flat,
+// and an escaped `\"model\":\"…\"` inside message text never matches (the quote is preceded by a backslash).
+const TS = /"timestamp":"([^"]+)"/, COST = /"cost":\{[^{}]*"total":(-?[\d.eE+-]+)/, MODEL = /"model":"([^"]+)"/;
+export function* textPoints(text: string): Generator<[number, number, boolean, string?]> {
 	for (const line of text.split('\n')) {
 		const ts = TS.exec(line);
 		if (!ts) continue;
-		const cost = COST.exec(line);
-		yield [Date.parse(ts[1]!), cost ? Number(cost[1]) || 0 : 0, line.startsWith('{"type":"message"')];
+		const cost = COST.exec(line), model = MODEL.exec(line);
+		yield [Date.parse(ts[1]!), cost ? Number(cost[1]) || 0 : 0, line.startsWith('{"type":"message"'), model ? modelKey(model[1]) : undefined];
 	}
 }
-export function* entryPoints(entries: readonly any[]): Generator<[number, number, boolean]> {
+export function* entryPoints(entries: readonly any[]): Generator<[number, number, boolean, string?]> {
 	for (const e of entries) {
 		const usage = e?.message?.usage ?? e?.usage;
-		yield [Date.parse(e?.timestamp), Number(usage?.cost?.total) || 0, e?.type === 'message'];
+		yield [Date.parse(e?.timestamp), Number(usage?.cost?.total) || 0, e?.type === 'message', modelKey(e?.message?.model)];
 	}
 }
 
@@ -105,7 +124,7 @@ export async function refreshIndex(index: Index, root: string, options: { now?: 
 export async function loadIndex(path: string): Promise<Index | undefined> {
 	try {
 		const data = JSON.parse(await fs.readFile(path, 'utf8'));
-		return data?.version === 1 && data.files ? { ...emptyIndex(), ...data } : undefined;
+		return data?.version === INDEX_VERSION && data.files ? { ...emptyIndex(), ...data } : undefined;
 	} catch { return undefined; }
 }
 export async function saveIndex(path: string, index: Index) {
@@ -118,15 +137,20 @@ export async function saveIndex(path: string, index: Index) {
 /** Combine the index with the live current session (which replaces its own, possibly stale, index entry). */
 export function aggregate(index: Index | undefined, cwd: string, live?: { file?: string; days: Record<string, DayStat> }): Data {
 	const sessions: Data['sessions'] = {};
+	const models: Data['models'] = {};
 	const add = (days: Record<string, DayStat>) => {
 		for (const [day, s] of Object.entries(days)) {
 			const t = (sessions[day] ??= { sessions: 0, ms: 0, cost: 0 });
 			t.sessions++; t.ms += s.ms; t.cost += s.cost;
+			for (const [model, m] of Object.entries(s.models ?? {})) {
+				const total = (models[model] ??= { cost: 0, msgs: 0 });
+				total.cost += m.cost; total.msgs += m.msgs;
+			}
 		}
 	};
 	for (const [file, stat] of Object.entries(index?.files ?? {})) if (file !== live?.file) add(stat.days);
 	if (live) add(live.days);
-	return { sessions, commits: { ...(index?.commits[cwd]?.days ?? {}) } };
+	return { sessions, commits: { ...(index?.commits[cwd]?.days ?? {}) }, models };
 }
 
 export function streaks(data: Data, now: number) {
@@ -216,7 +240,60 @@ export function week(theme: Theme, data: Data, now: number, width: number): stri
 	})];
 }
 
-export type PulseState = { metric: number; status: string };
+export type PulseState = {
+	metric: number;
+	status: string;
+	/** `m` expands the model section from the top 5 to every model with usage. */
+	models?: boolean;
+};
+
+/** Entries kept in the collapsed model section; the rest rolls up into `Other`. */
+export const MODEL_ROWS = 5;
+
+const fitText = (text: string, size: number) => {
+	const clipped = truncateToWidth(text, Math.max(0, size));
+	return clipped + ' '.repeat(Math.max(0, size - visibleWidth(clipped)));
+};
+
+/**
+ * Per-model cost for the whole indexed horizon: a header with the total, then cost bars ranked
+ * highest first. `rows` bounds the whole section including the header — anything that does not fit
+ * rolls into one `Other` row. Message counts sit next to the cost when the width allows.
+ */
+export function modelBars(theme: Theme, models: Data['models'], width: number, rows = MODEL_ROWS + 1): string[] {
+	const ranked = Object.entries(models)
+		.filter(([, s]) => s.cost > 0 || s.msgs > 0)
+		.sort((a, b) => b[1].cost - a[1].cost || b[1].msgs - a[1].msgs || a[0].localeCompare(b[0]));
+	const total = ranked.reduce((n, [, s]) => n + s.cost, 0);
+	const head = `${theme.bold(theme.fg('accent', 'Models'))}${theme.fg('muted', ` · ${fmtCost(total)} · ${ranked.length} model${ranked.length === 1 ? '' : 's'}`)}`;
+	if (!ranked.length) return [head, theme.fg('muted', 'no per-model usage indexed yet')];
+	const room = Math.max(1, rows - 1);
+	const kept = ranked.length <= room ? ranked : ranked.slice(0, Math.max(1, room - 1));
+	const rest = ranked.slice(kept.length);
+	const shown = kept.map(([name, s]) => ({ name, ...s }));
+	if (rest.length) shown.push({
+		name: `Other · ${rest.length}`,
+		cost: rest.reduce((n, [, s]) => n + s.cost, 0),
+		msgs: rest.reduce((n, [, s]) => n + s.msgs, 0),
+	});
+	const max = Math.max(...shown.map(r => r.cost), 0) || 1;
+	const costW = width >= 48 ? 14 : 8;
+	const nameW = Math.max(10, Math.min(28, Math.floor(width * 0.32)));
+	const barW = Math.max(4, width - nameW - costW - 1);
+	const steps = levels(theme);
+	// Prefer the bare model id over a truncated `provider/id` when the column is narrow.
+	const label = (name: string) => visibleWidth(name) <= nameW || !name.includes('/') ? name : name.slice(name.indexOf('/') + 1);
+	return [head, ...shown.map(r => {
+		const n = r.cost > 0 ? Math.max(1, Math.round(r.cost / max * barW)) : 0;
+		// One band per row, by share of the biggest model: the top spender is brightest.
+		const level = n ? Math.min(steps.length - 1, Math.max(0, Math.floor(r.cost / max * steps.length - 1e-9))) : 0;
+		const bar = n ? (steps.length ? ink(steps[level]!, '█'.repeat(n)) : theme.fg('accent', '█'.repeat(n))) : '';
+		const suffix = costW > 8 ? `${fmtCost(r.cost)} · ${r.msgs}` : fmtCost(r.cost);
+		return theme.fg(r.cost > 0 ? 'text' : 'dim', fitText(label(r.name), nameW)) + ' ' + bar +
+			theme.fg('dim', GLYPH.shade[0]!.repeat(barW - n)) + theme.fg(r.cost > 0 ? 'text' : 'dim', suffix.padStart(costW));
+	})];
+}
+
 export function renderPulse(theme: Theme, data: Data, state: PulseState, width: number, rows: number, now: number, host?: any) {
 	const c = panelChrome(theme, width, rows, host);
 	const { inner, narrow, paint, frame } = c;
@@ -247,8 +324,21 @@ export function renderPulse(theme: Theme, data: Data, state: PulseState, width: 
 	const body = [...todayRows, '', ...maps, key, '',
 		`${paint(`Cost · ${days}d`.padEnd(12), 'muted')}${sparkline(theme, costs)} ${paint(fmtCost(costs.reduce((a, b) => a + b, 0)), 'text')}`];
 	const room0 = c.height - head.length - 3;
-	if (room0 - body.length >= 8) body.push(...(room0 - body.length >= 9 ? [''] : []), ...week(theme, data, now, inner));
-	const tail = [frame(paint(state.status, 'muted')), frame(paint(`Tab metric · r refresh · Esc close`, 'muted')), c.border(false)];
+	// Bottom sections: the 7-day bars on the left and per-model cost on the right when two columns fit
+	// (`m` expands the model list to the column height); stacked, models first, on narrower terminals.
+	const spare = room0 - body.length;
+	if (pair && spare >= 5) {
+		const rows = spare - 1, weekRows = week(theme, data, now, half);
+		const bars = modelBars(theme, data.models, half, state.models ? rows : Math.min(MODEL_ROWS + 1, rows));
+		const height = Math.min(rows, Math.max(weekRows.length, bars.length));
+		body.push('', ...Array.from({ length: height }, (_, i) => c.fit(weekRows[i] ?? '', half) + '   ' + (bars[i] ?? '')));
+	} else {
+		// Narrow: models first, keeping room for the 7-day bars unless `m` expands the model list.
+		const budget = spare - 1 - (state.models ? 0 : 8);
+		if (budget >= 2) body.push('', ...modelBars(theme, data.models, inner, state.models ? Infinity : Math.min(MODEL_ROWS + 1, budget)));
+		if (room0 - body.length >= 8) body.push(...(room0 - body.length >= 9 ? [''] : []), ...week(theme, data, now, inner));
+	}
+	const tail = [frame(paint(state.status, 'muted')), frame(paint(`Tab metric · m models · r refresh · Esc close`, 'muted')), c.border(false)];
 	const room = Math.max(0, c.height - head.length - tail.length);
 	const shown = body.slice(0, room);
 	return c.finish([...head, ...shown.map(frame), ...Array.from({ length: room - shown.length }, () => frame('')), ...tail]);
@@ -298,7 +388,7 @@ export default function (pi: ExtensionAPI) {
 	pi.on('session_shutdown', async () => { if (timer) clearTimeout(timer); abort?.abort(); });
 
 	pi.registerCommand('pulse', {
-		description: 'Activity pulse: heatmaps, today, streak and cost',
+		description: 'Activity pulse: heatmaps, today, streak, cost and per-model cost',
 		handler: async (_args, ctx) => {
 			if (ctx.mode !== 'tui') return ctx.ui.notify('/pulse needs the TUI', 'warning');
 			void ensureLoaded().then(() => { if (!index) void refresh(ctx); repaint?.(); });
@@ -324,6 +414,7 @@ export default function (pi: ExtensionAPI) {
 						const key = panelKey(data, keys);
 						if (key === 'cancel' || data === 'q') { repaint = undefined; return panelDismiss(done); }
 						if (key === 'focus' || matchesKey(data, 'tab')) state.metric++;
+						else if (data === 'm') state.models = !state.models;
 						else if (data === 'r') void refresh(ctx);
 						else return;
 						tui.requestRender();

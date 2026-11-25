@@ -30,7 +30,17 @@ export const ctxModel = () => ctxExt.buildModel(messages, systemPrompt, tools);
 
 const COMMANDS = ['explorer', 'changes', 'm', 'tool-calls', 'extensions', 'conf', 'perms', 'btw', 'ctx', 'pulse', 'mood', 'tools'];
 
-// Deterministic pulse data: a year of sessions/commits with a gap and a current streak.
+// Deterministic pulse data: a year of sessions/commits with a gap and a current streak, plus
+// per-model cost totals for the model section.
+const MODELS = [
+	['anthropic/claude-opus-5-5', 412.8, 61],
+	['openai/gpt-6.2-sol', 188.4, 44],
+	['anthropic/claude-sonnet-5-5', 96.2, 38],
+	['openai/gpt-6.2-astra', 51.7, 19],
+	['deepseek/deepseek-reasoner', 22.1, 12],
+	['deepseek/deepseek-chat', 9.4, 7],
+	['anthropic/claude-fable-5-2', 4.2, 3],
+];
 export function pulseData() {
 	const sessions = {}, commits = {};
 	for (let d = 0; d < 400; d++) {
@@ -39,7 +49,8 @@ export function pulseData() {
 		if (d < 9 || (d > 10 && v > 3)) sessions[day] = { sessions: 1 + (v % 4), ms: (20 + v * 13) * 60000, cost: v * 0.37 };
 		if (d < 6 || v > 6) commits[day] = 1 + (v % 5);
 	}
-	return { sessions, commits };
+	const models = Object.fromEntries(MODELS.map(([name, cost, msgs]) => [name, { cost, msgs }]));
+	return { sessions, commits, models };
 }
 
 export const fixtures = {
@@ -54,6 +65,11 @@ export const fixtures = {
 	pulse: async (host, theme) => {
 		const data = pulseData();
 		const state = { metric: 0, status: 'index: 412 sessions · updated 14:02' };
+		return { render: width => pulse.renderPulse(theme, data, state, width, host.terminal.rows, NOW, host), handleInput() {}, invalidate() {} };
+	},
+	'pulse-models': async (host, theme) => {
+		const data = pulseData();
+		const state = { metric: 0, status: 'index: 412 sessions · updated 14:02', models: true };
 		return { render: width => pulse.renderPulse(theme, data, state, width, host.terminal.rows, NOW, host), handleInput() {}, invalidate() {} };
 	},
 	splash: async (host, theme) => {
