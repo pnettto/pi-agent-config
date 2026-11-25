@@ -81,7 +81,9 @@ set `git config --local core.hooksPath .githooks` if not already configured.
 Deployment does not configure hooks. Both hooks fail closed when Gitleaks is
 missing or reports a finding. They validate exact approved paths, reject
 symlinks/submodules, scan staged blobs rather than working files, and scan Git
-history. Current index paths use the staged `public-files.json`. Pre-push also
+history. Both scans print verbose, redacted findings with file, line and rule
+details; failures still block publication. Current index paths use the staged
+`public-files.json`. Pre-push also
 checks every commit reachable from all refs against that commit's own
 `public-files.json`, not the current branch's list. Missing or malformed policies
 fail closed; historical approvals never authorize files in the current index.
@@ -130,6 +132,23 @@ point to ephemeral VM paths, so reattach after a restart or `/reload`.
 The existing `extensions/gondolin` resource includes the helper automatically;
 there is no separate extension or resource to enable. Test with
 `node --test extensions/tests/attachments.test.mjs`.
+
+## Gondolin web app access
+
+`extensions/gondolin/apps.ts` manages one intentional HTTP/WebSocket exposure per
+VM. Gateways bind only to host `127.0.0.1` on OS-selected ports, so concurrent
+sessions can reuse identical guest ports. Fixed-loopback readiness probes do not
+follow redirects, read host credentials, or buffer response bodies. Host/Origin
+and fetch-site checks reject cross-origin browser requests and DNS rebinding;
+only the selected guest port and root route are allowed. This is not an app
+authentication boundary against other local clients.
+
+App URLs and routes remain in session memory, not repository configuration.
+Tool results may record ephemeral URLs in the user's private Pi transcript.
+Closing exposure removes routes but leaves the SDK's idle gateway allocated and
+does not terminate existing connections; VM shutdown destroys the gateway.
+The existing Gondolin resource deploys the helper and its README automatically.
+See [the app guide](extensions/gondolin/README.md) for operation and limits.
 
 ## Local-only files
 

@@ -38,6 +38,8 @@
 !/extensions/git-checkpoint.ts
 !/extensions/gondolin/.gitignore
 !/extensions/gondolin/attachments.ts
+!/extensions/gondolin/apps.ts
+!/extensions/gondolin/README.md
 !/extensions/gondolin/build-image.sh
 !/extensions/gondolin/watch-build.sh
 !/extensions/gondolin/credentials.ts
@@ -87,6 +89,7 @@
 !/extensions/tests/conf.test.mjs
 !/extensions/tests/deletion-gate.test.mjs
 !/extensions/tests/gondolin-glob.test.mjs
+!/extensions/tests/gondolin-apps.test.mjs
 !/extensions/tests/file-explorer.test.mjs
 !/extensions/tests/permission-gate.test.mjs
 !/extensions/tests/perms.test.mjs

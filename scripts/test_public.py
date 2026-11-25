@@ -79,6 +79,34 @@ class PublicTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, 'Not approved for publication: prototype.md'):
                 check.main()
 
+    def test_secret_scans_keep_redaction_verbose_details_and_failure_blocking(self):
+        replies = {
+            ('show', ':public-files.json'): b'["safe.md"]',
+            ('ls-files', '--stage', '-z'): b'100644 abc 0\tsafe.md\0',
+            ('show', ':safe.md'): b'synthetic test content',
+        }
+        for fail in (False, True):
+            failure = subprocess.CalledProcessError(1, ['gitleaks', 'dir']) if fail else None
+            with self.subTest(fail=fail), \
+                    patch.object(check, 'git', side_effect=lambda *args: replies[args]), \
+                    patch.object(check.shutil, 'which', return_value='/synthetic/gitleaks'), \
+                    patch.object(check.subprocess, 'run', side_effect=failure) as run, \
+                    patch('sys.argv', ['check-public.py']), patch('builtins.print'):
+                if fail:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        check.main()
+                    self.assertEqual(run.call_count, 1)
+                else:
+                    check.main()
+                    self.assertEqual(run.call_count, 2)
+                    self.assertEqual(run.call_args_list[1].args[0][1], 'git')
+                    self.assertIn('--log-opts=--all', run.call_args_list[1].args[0])
+                for call in run.call_args_list:
+                    self.assertEqual(call.args[0][0], 'gitleaks')
+                    self.assertIn('--redact', call.args[0])
+                    self.assertIn('--verbose', call.args[0])
+                    self.assertTrue(call.kwargs['check'])
+
     def test_symlinks_and_submodules_rejected(self):
         for mode in ('120000', '160000'):
             self.assertTrue(check.validate([(mode, 'safe')], {'safe'}))

@@ -94,8 +94,8 @@ def main():
             dest = Path(tmp)/name
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(git('show', ':'+name))
-        subprocess.run(['gitleaks', 'dir', '--redact', tmp], check=True)
-    subprocess.run(['gitleaks', 'git', '--redact', '--log-opts=--all', str(ROOT)], check=True)
+        subprocess.run(['gitleaks', 'dir', '--redact', '--verbose', tmp], check=True)
+    subprocess.run(['gitleaks', 'git', '--redact', '--verbose', '--log-opts=--all', str(ROOT)], check=True)
     print('Public checks passed. Still review the diff for confidential prose and personal details.')
 
 if __name__ == '__main__':
