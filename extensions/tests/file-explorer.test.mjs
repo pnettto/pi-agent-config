@@ -544,6 +544,46 @@ test('Git diff focus scrolls independently; Left/Esc return to list and Ctrl+G c
 	assert.ok(h.focusRestored());
 });
 
+test('Git diff keyboard aliases clamp scrolling, isolate list actions and return focus without closing', async t => {
+	const h = setup(t, {}, {}, true);
+	await h.open(); await gitStatus(h, ' M b.txt\0 M c.txt\0');
+	const c = h.component();
+	c.handleInput('down');
+	h.calls.at(-1).callback(null, patch('long diff', 100)); await settle();
+	c.handleInput('right');
+	const firstLine = () => Number(h.render().match(/(\d+)–\d+\/102/)[1]);
+	for (const [keys, expected] of [
+		[['down'], 2], [['j'], 2], [['down', 'up'], 1], [['j', 'k'], 1],
+		[['shift+down'], 6], [['shift+down', 'shift+up'], 1],
+		[['pageDown'], 22], [[' '], 22], [['pageDown', 'pageUp'], 1], [[' ', 'b'], 1],
+		[['end'], 82], [['G'], 82], [['end', 'home'], 1], [['G', 'g'], 1],
+		[['up'], 1], [['shift+up'], 1], [['end', 'down'], 82], [['end', 'shift+down'], 82],
+	]) {
+		c.handleInput('home');
+		for (const key of keys) c.handleInput(key);
+		assert.equal(firstLine(), expected, keys.join(' '));
+	}
+	const calls = h.calls.length;
+	for (const key of ['s', 'u', 'o', 'a', '@', '.', 'r', 'return', 'right', '?']) {
+		const renders = h.renders();
+		c.handleInput(key);
+		assert.ok(h.renders() > renders, `${key} still requests a diff render`);
+		assert.match(h.render(), /DIFF · b.txt/);
+		assert.equal(h.calls.length, calls, `${key} must not run a list action`);
+		assert.equal(h.editorText(), '');
+	}
+	for (const key of ['left', 'h', 'escape', 'q', 'tab', 'shift+tab']) {
+		c.handleInput(key);
+		assert.match(h.render(), /PREVIEW · b.txt/, key);
+		assert.equal(h.closed(), 0, key);
+		c.handleInput('right');
+		assert.match(h.render(), /DIFF · b.txt/);
+	}
+	c.handleInput('ctrl+g');
+	assert.equal(h.closed(), 1);
+	assert.equal(h.timers.size, 0);
+});
+
 test('Git preview cancels superseded loads, rejects stale results, clears on group selection and disposal', async t => {
 	const h = setup(t, {}, {}, true);
 	await h.open(); await gitStatus(h, ' M b.txt\0 M c.txt\0');

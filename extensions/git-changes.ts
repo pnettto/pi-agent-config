@@ -638,30 +638,31 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const groupEntries = (g: Group) => entries.filter((e) => e.group === g);
 
+	const handleDiffInput = (data: string) => {
+		if (matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q" || matchesKey(data, "tab") || matchesKey(data, "shift+tab")) viewerFocused = false;
+		else if (matchesKey(data, "shift+up")) previewTop -= 5;
+		else if (matchesKey(data, "shift+down")) previewTop += 5;
+		else if (matchesKey(data, "up") || data === "k") previewTop--;
+		else if (matchesKey(data, "down") || data === "j") previewTop++;
+		else if (matchesKey(data, "pageUp") || data === "b") previewTop -= panelHeight();
+		else if (matchesKey(data, "pageDown") || data === " ") previewTop += panelHeight();
+		else if (matchesKey(data, "home") || data === "g") previewTop = 0;
+		else if (matchesKey(data, "end") || data === "G") previewTop = viewRows().length;
+		else if (data === "]" || data === "n") {
+			const next = viewRows().findIndex((row, i) => row.line?.kind === "hunk" && i > previewTop);
+			if (next >= 0) previewTop = next;
+		} else if (data === "[" || data === "N") {
+			previewTop = viewRows().reduce((prev, row, i) => row.line?.kind === "hunk" && i < previewTop ? i : prev, 0);
+		}
+		clampPreview();
+		tuiRef?.requestRender();
+	};
+
 	const handleInput = (data: string) => {
 		syncPreview();
 		if (matchesKey(data, "ctrl+g")) return close();
 		if (data === "d") return toggleLayout();
-		if (viewerFocused) {
-			if (matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q" || matchesKey(data, "tab") || matchesKey(data, "shift+tab")) viewerFocused = false;
-			else if (matchesKey(data, "shift+up")) previewTop -= 5;
-			else if (matchesKey(data, "shift+down")) previewTop += 5;
-			else if (matchesKey(data, "up") || data === "k") previewTop--;
-			else if (matchesKey(data, "down") || data === "j") previewTop++;
-			else if (matchesKey(data, "pageUp") || data === "b") previewTop -= panelHeight();
-			else if (matchesKey(data, "pageDown") || data === " ") previewTop += panelHeight();
-			else if (matchesKey(data, "home") || data === "g") previewTop = 0;
-			else if (matchesKey(data, "end") || data === "G") previewTop = viewRows().length;
-			else if (data === "]" || data === "n") {
-				const next = viewRows().findIndex((row, i) => row.line?.kind === "hunk" && i > previewTop);
-				if (next >= 0) previewTop = next;
-			} else if (data === "[" || data === "N") {
-				previewTop = viewRows().reduce((prev, row, i) => row.line?.kind === "hunk" && i < previewTop ? i : prev, 0);
-			}
-			clampPreview();
-			tuiRef?.requestRender();
-			return;
-		}
+		if (viewerFocused) return handleDiffInput(data);
 		const list = rows();
 		const cur = list[selected];
 		const move = (d: number) => {
