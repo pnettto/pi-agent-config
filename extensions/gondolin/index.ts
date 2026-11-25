@@ -383,7 +383,16 @@ async function describeSandbox(vm: VM): Promise<string> {
 	const tools = [...installed].map((p) => PACKAGE_TOOLS[p]?.[1] ?? p);
 	const lines = [
 		`Sandbox (Alpine Linux, musl): ${[...tools, ...localBins].join(", ")}. Install anything else with \`apk add\`.`,
-		`Host credentials are available through env vars holding placeholders that are swapped for the real token on outbound HTTPS (use may require user approval; a 403 from "pi-gondolin" means it was denied — don't retry, tell the user): ${SERVICES.map((s) => `${s.label} via ${s.envVar}`).join(", ")}. CLOUDFLARE_ACCOUNT_ID is set for wrangler (\`npx wrangler ...\`). The placeholders can't sign requests, so S3-style signed APIs (e.g. R2 via aws4fetch) need real keys instead.`,
+		`Host credentials are available through env vars holding placeholders that are swapped for the real token on outbound HTTPS (use may require user approval; a 403 from "pi-gondolin" means the broker blocked the request — stop, don't retry, tell the user): ${SERVICES.map((s) => `${s.label} via ${s.envVar}`).join(", ")}. CLOUDFLARE_ACCOUNT_ID is set for wrangler (\`npx wrangler ...\`). The placeholders can't sign requests, so S3-style signed APIs (e.g. R2 via aws4fetch) need real keys instead.`,
+		"GitHub authentication inside Gondolin:",
+		"- GH_TOKEN provides host-backed GitHub credentials inside Gondolin; it does not provide host-shell execution. Commands still run in the guest.",
+		"- Before authenticated GitHub operations (including fetch, clone, pull, push, and Git commands spawned by pre-commit), verify that the actual command uses a documented, proxy-compatible authentication method, including its remote URL, effective Git configuration and inherited environment.",
+		"- Do not assume raw Git inherits GH_TOKEN, macOS Keychain credentials or host Git configuration. A username alone is not authentication.",
+		"- Supported raw Git method: HTTPS to github.com with the guest Git credential helper '!gh auth git-credential' (configured by VM startup as credential.https://github.com.helper in /etc/gitconfig). gh reads the guest GH_TOKEN placeholder and supplies it as the password; Git sends HTTP Basic authentication, which Gondolin decodes and substitutes on the host only after credential approval. Verify gh is available, GH_TOKEN is set (without printing it), and the effective helper for the target HTTPS URL is this helper; check for config/environment overrides, including in hook subprocesses. SSH is not configured by this credential broker.",
+		"- If that method cannot be established for the actual command, report the authentication blocker instead of inventing a method or claiming it works. Compatibility does not prove repository access or token permissions.",
+		"- Treat TLS failures separately from authentication failures. Do not retry a TLS failure merely by changing the username, and do not disable TLS verification to bypass it.",
+		"- Preserve credential-approval requirements. On a pi-gondolin 403, stop and report it; do not retry or bypass the broker. Never bypass required hooks.",
+		"- Push only after explicit push authorization, using the supported credential mechanism. Permission to commit does not authorize pushing.",
 	];
 	if (installed.has("chromium") && localBins.includes("playwright")) {
 		lines.push(
