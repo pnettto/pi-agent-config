@@ -30,7 +30,10 @@ scripts/       Deployment, guarded Pi launcher, tests, and publication checks
 ```
 
 Live settings, credentials, sessions, reports, installed dependencies, and local UI
-state are **not tracked** in this repository.
+state are **not tracked** in this repository. Publication checks use the staged
+allowlist for current files and each commit's own allowlist for historical paths
+across all branches; missing or invalid policies block publication. Secret scans
+still cover all refs. See [SHARING.md](SHARING.md).
 
 Planned Lizard-only code audit extension (not implemented):
 [Audit implementation handoff](docs/plans/AUDIT-PLAN.md).
@@ -86,6 +89,8 @@ See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 
 ## Contents
 
+- [Discussion prompts](#discussion-prompts)
+- [Shipping changes](#shipping-changes)
 - [Extensions](#extensions)
 - [Guarded Pi startup](#guarded-pi-startup)
 - [Gondolin startup allowances](#gondolin-startup-allowances)
@@ -93,6 +98,37 @@ See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 - [Configuration panel](#configuration-panel)
 - [File viewer keys in Apple Terminal](#file-viewer-keys-in-apple-terminal)
 - [Shell deletion approval](#shell-deletion-approval)
+
+## Discussion prompts
+
+`/talk [topic]` explores any topic with clear, concise, plain-language answers
+focused on understanding options, trade-offs, and decisions. `/discuss`, `/chat`,
+`/brainstorm`, and `/ask` are equivalent aliases. No follow-up offers or closing
+questions; missing details are handled with explicit assumptions. Discussion is
+non-executing unless you explicitly ask for action. With no topic, the assistant
+briefly acknowledges discussion mode. These are ordinary prompt templates, not
+a separate model, session, or hard tool restriction; subsequent explicit requests
+can change the conversation's direction.
+
+The five files under `prompts/` share identical instructions and accept topic
+arguments. Deploy with `./setup.sh preview` then `./setup.sh apply`, and run
+`/reload` in an active Pi session.
+
+## Shipping changes
+
+`/ship [notes]` explicitly asks the assistant to review outstanding changes, run
+required checks, commit with a descriptive message, and push the current branch
+to its configured upstream. It includes relevant pre-existing work, excludes
+secrets and local-only files, respects publication allowlists and hooks, and
+reuses passing checks for unchanged content, and corrects harmless command
+mistakes without stopping. Failed checks, permission denials, data risks, or an
+unclear scope/destination still stop the run. No force pushes, history rewriting,
+or deployment commands. A push can still trigger existing CI/deploy automation.
+Normal approval gates remain active; this is a prompt, not a Git bypass.
+
+`prompts/ship.md` replaces the removed `/yolo` commit/push/deploy extension.
+Deployment removes the managed `extensions/yolo.ts`; disable any independently
+installed copies separately. Apply the setup and `/reload` to activate.
 
 ## Extensions
 
@@ -126,7 +162,6 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `protected-paths.ts` | Blocks writes/edits to secrets and generated dirs |
 | `start-guard.ts` | Refuses to start Pi unless the real cwd is `~/folder/project` or deeper in your account home (symlinks resolved, `$HOME` ignored); only `--no-vm` bypasses. Applies after deployment + restart; the optional launcher below is a stricter pre-load layer. |
 | `git-checkpoint.ts` | Stash checkpoints each turn so `/fork` can restore code state |
-| `yolo.ts` | `/yolo [notes]` — has the agent commit, push, and run the project's deploy command |
 
 ### Productivity & display
 
@@ -283,7 +318,8 @@ reload, session change or exit (`/time-limit off` is still remembered by that
 extension when resuming). An invalid flag list grants nothing; outside the
 TUI an explicit list is required. `/creds revoke` and `/time-limit default`
 also revoke their categories. Protected paths, project trust, Hawk
-confirmations and the separate `/yolo` command are unchanged.
+confirmations are unchanged. `/ship` provides explicit commit-and-push intent
+without bypassing these gates.
 
 Extensions are intended to read tokens at runtime from the keychain / CLIs. This is not a guarantee or a completed audit: publication checks and manual diff review are required; see [SHARING.md](SHARING.md).
 

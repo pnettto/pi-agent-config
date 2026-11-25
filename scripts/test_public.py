@@ -22,6 +22,63 @@ class PublicTests(unittest.TestCase):
         self.assertEqual(check.validate([('100644', 'safe')], {'safe'}), [])
         self.assertTrue(check.validate([('100644', 'auth.json')], {'safe'}))
 
+    def test_policy_requires_a_canonical_string_list(self):
+        self.assertEqual(check.parse_policy('["safe.md"]'), {'safe.md'})
+        for data in ('{}', 'null', '[1]', '["../secret"]', '["/secret"]',
+                     '[""]', '["./safe"]', 'not json'):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                check.parse_policy(data)
+
+    def test_history_uses_each_commits_own_policy(self):
+        replies = {('rev-list', '--all'): b'main\nprototype\n'}
+        for commit, name in (('main', 'main.md'), ('prototype', 'prototype.md')):
+            replies[('show', f'{commit}:public-files.json')] = json.dumps(
+                ['public-files.json', name]).encode()
+            replies[('ls-tree', '-r', '-z', commit)] = (
+                f'100644 blob abc\tpublic-files.json\0'
+                f'100644 blob def\t{name}\0').encode()
+        with patch.object(check, 'git', side_effect=lambda *args: replies[args]):
+            self.assertEqual(check.history_errors(), [])
+            replies[('show', 'prototype:public-files.json')] = b'["public-files.json"]'
+            self.assertEqual(check.history_errors(),
+                             ['prototype: Not approved for publication: prototype.md'])
+
+    def test_history_missing_or_invalid_policy_fails_closed(self):
+        for failure in (subprocess.CalledProcessError(128, ['git', 'show']), b'{}'):
+            def fake_git(*args):
+                if args == ('rev-list', '--all'):
+                    return b'oldcommit\n'
+                if isinstance(failure, Exception):
+                    raise failure
+                return failure
+            with self.subTest(failure=str(failure)), patch.object(check, 'git', side_effect=fake_git):
+                errors = check.history_errors()
+                self.assertEqual(len(errors), 1)
+                self.assertIn('oldcommit:', errors[0])
+                self.assertIn('public-files.json', errors[0])
+
+    def test_history_rejects_approved_symlinks_and_submodules(self):
+        for mode in ('120000', '160000'):
+            replies = {
+                ('rev-list', '--all'): b'commit\n',
+                ('show', 'commit:public-files.json'): b'["safe"]',
+                ('ls-tree', '-r', '-z', 'commit'): f'{mode} blob abc\tsafe\0'.encode(),
+            }
+            with self.subTest(mode=mode), patch.object(check, 'git', side_effect=lambda *args: replies[args]):
+                self.assertEqual(check.history_errors(), ['commit: Symlink/submodule forbidden: safe'])
+
+    def test_staged_policy_is_not_replaced_by_historical_approval(self):
+        replies = {
+            ('show', ':public-files.json'): b'["public-files.json"]',
+            ('ls-files', '--stage', '-z'): b'100644 abc 0\tpublic-files.json\0'
+                                        b'100644 def 0\tprototype.md\0',
+        }
+        with patch.object(check, 'git', side_effect=lambda *args: replies[args]), \
+                patch.object(check, 'history_errors', return_value=[]), \
+                patch('sys.argv', ['check-public.py', '--history', '--paths-only']):
+            with self.assertRaisesRegex(SystemExit, 'Not approved for publication: prototype.md'):
+                check.main()
+
     def test_symlinks_and_submodules_rejected(self):
         for mode in ('120000', '160000'):
             self.assertTrue(check.validate([(mode, 'safe')], {'safe'}))
@@ -40,7 +97,7 @@ class PublicTests(unittest.TestCase):
     def test_private_and_unknown_paths_are_ignored(self):
         paths = ['auth.json', 'settings.json', 'sessions/private.jsonl',
                  'hawk-reports/state.json', 'models-store.json', 'install/file',
-                 'extensions/new-unreviewed.ts', 'extensions/deepseek-web.ts', 'prompts/private.md',
+                 'extensions/new-unreviewed.ts', 'extensions/deepseek-web.ts', 'extensions/yolo.ts', 'prompts/private.md',
                  'extensions/gondolin/node_modules/private.txt']
         result = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '--no-index', *paths],
                                 capture_output=True, text=True, check=True)
@@ -50,7 +107,34 @@ class PublicTests(unittest.TestCase):
         files = setup.source_files(ROOT)
         self.assertIn('extensions/parallel-web.ts', files)
         self.assertNotIn('extensions/deepseek-web.ts', files)
-        self.assertIn('extensions/deepseek-web.ts', check.HISTORICAL_PATHS)
+
+    def test_discussion_prompt_aliases_share_instructions_and_deploy(self):
+        files = setup.source_files(ROOT)
+        canonical = (ROOT/'prompts/talk.md').read_text().split('---', 2)[2]
+        self.assertIn('$ARGUMENTS', canonical)
+        self.assertIn('Never offer follow-ups', canonical)
+        self.assertIn('Discuss rather than execute', canonical)
+        for name in ('talk', 'discuss', 'chat', 'brainstorm', 'ask'):
+            path = f'prompts/{name}.md'
+            with self.subTest(command=name):
+                self.assertIn(path, files)
+                content = files[path][0].decode()
+                self.assertTrue(content.startswith('---\ndescription: '))
+                self.assertEqual(content.split('---', 2)[2], canonical)
+
+    def test_ship_replaces_yolo_without_deployment_or_gate_bypasses(self):
+        files = setup.source_files(ROOT)
+        content = files['prompts/ship.md'][0].decode()
+        self.assertIn('$ARGUMENTS', content)
+        self.assertIn('explicit approval to both commit and push', content)
+        self.assertIn('Do not run deployment commands', content)
+        self.assertIn('never use `--no-verify`', content)
+        self.assertIn('normal, non-force push', content)
+        self.assertIn('reuse passing checks for unchanged content', content)
+        self.assertIn('Correct harmless command mistakes and continue', content)
+        self.assertIn('Stop for failed validation/hooks', content)
+        self.assertNotIn('extensions/yolo.ts', files)
+        self.assertFalse((ROOT/'extensions/yolo.ts').exists())
 
     def test_source_allowlist_is_not_ignored(self):
         paths = json.loads((ROOT/'public-files.json').read_text())
@@ -112,6 +196,24 @@ class DeploymentTests(unittest.TestCase):
         self.assertFalse((self.agent/old).exists())
         self.assertEqual((self.agent/new).read_text(), 'replacement provider')
 
+    def test_ship_deployment_removes_managed_yolo(self):
+        old, new = 'extensions/yolo.ts', 'prompts/ship.md'
+        (self.root/old).write_text('old command')
+        (self.root/'resources.json').write_text(json.dumps({'extensions': [old]}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', old]))
+        self.deploy(apply=True)
+        (self.root/old).unlink()
+        (self.root/'prompts').mkdir()
+        (self.root/new).write_text('commit and push')
+        (self.root/'resources.json').write_text(json.dumps({'prompts': [new]}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', new]))
+        self.deploy()
+        self.assertTrue((self.agent/old).exists())
+        self.assertFalse((self.agent/new).exists())
+        self.deploy(apply=True)
+        self.assertFalse((self.agent/old).exists())
+        self.assertEqual((self.agent/new).read_text(), 'commit and push')
+
     def test_selected_moods_replace_old_managed_themes_without_touching_settings(self):
         old = ['themes/'+n+'.json' for n in ('aurora', 'ember', 'tide', 'paper')]
         (self.root/'themes').mkdir()
@@ -135,7 +237,6 @@ class DeploymentTests(unittest.TestCase):
         self.assertTrue(all(not (self.agent/name).exists() for name in old))
         self.assertEqual(len(list((self.agent/'themes').glob('*.json'))), 23)
         self.assertEqual((self.agent/'settings.json').read_bytes(), private)
-        self.assertTrue(set(old) <= check.HISTORICAL_PATHS)
         self.assertTrue(set(old).isdisjoint(json.loads((ROOT/'public-files.json').read_text())))
 
     def test_adopt_upgrade_and_prune_preserving_local_file(self):

@@ -9,14 +9,43 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-# Already-public former names, accepted ONLY in history, never in the current index.
-HISTORICAL_PATHS = {
-    'cpd.ts', 'hawk-footer.ts', 'extensions/shared/yolo-allow.ts', 'extensions/deepseek-web.ts',
-    'themes/aurora.json', 'themes/ember.json', 'themes/tide.json', 'themes/paper.json',
-}
-
 def git(*args):
     return subprocess.check_output(['git', '-C', str(ROOT), *args])
+
+def parse_policy(data):
+    """Require an explicit file list; never treat a JSON object as an allowlist."""
+    try:
+        names = json.loads(data)
+    except (ValueError, UnicodeError) as error:
+        raise ValueError('Invalid public-files.json: expected a JSON list of file paths') from error
+    if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
+        raise ValueError('Invalid public-files.json: expected a JSON list of file paths')
+    for name in names:
+        path = PurePosixPath(name)
+        if not path.parts or path.is_absolute() or '..' in path.parts or str(path) != name:
+            raise ValueError('Invalid public-files.json: unsafe or non-canonical file path')
+    return set(names)
+
+
+def history_errors():
+    """Judge each commit against its own policy, not another branch's index."""
+    errors = []
+    for commit in git('rev-list', '--all').decode().splitlines():
+        try:
+            allowed = parse_policy(git('show', f'{commit}:public-files.json'))
+        except subprocess.CalledProcessError:
+            errors.append(f'{commit[:12]}: Missing or unreadable public-files.json')
+            continue
+        except ValueError as error:
+            errors.append(f'{commit[:12]}: {error}')
+            continue
+        entries = []
+        for record in filter(None, git('ls-tree', '-r', '-z', commit).decode().split('\0')):
+            meta, name = record.split('\t', 1)
+            entries.append((meta.split()[0], name))
+        errors += [f'{commit[:12]}: {error}' for error in validate(entries, allowed)]
+    return errors
+
 
 def validate(entries, allowed):
     errors = []
@@ -36,7 +65,10 @@ def main():
     p.add_argument('--history', action='store_true', help='also validate every commit reachable from refs')
     args = p.parse_args()
     # Use the staged policy, not an unstaged modification to it.
-    allowed = set(json.loads(git('show', ':public-files.json')))
+    try:
+        allowed = parse_policy(git('show', ':public-files.json'))
+    except (subprocess.CalledProcessError, ValueError) as error:
+        raise SystemExit('Missing or invalid staged public-files.json') from error
     records = git('ls-files', '--stage', '-z').decode().split('\0')
     entries = []
     errors = []
@@ -48,12 +80,7 @@ def main():
             errors.append(f'Unmerged file: {name}')
     errors += validate(entries, allowed)
     if args.history:
-        for commit in git('rev-list', '--all').decode().splitlines():
-            historical = []
-            for record in filter(None, git('ls-tree', '-r', '-z', commit).decode().split('\0')):
-                meta, name = record.split('\t', 1)
-                historical.append((meta.split()[0], name))
-            errors += [f'{commit[:12]}: {e}' for e in validate(historical, allowed | HISTORICAL_PATHS)]
+        errors += history_errors()
     if errors:
         raise SystemExit('\n'.join(errors))
     if args.paths_only:

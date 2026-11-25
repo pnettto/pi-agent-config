@@ -121,7 +121,6 @@
   "extensions/tests/__snapshots__/which-key.txt",
   "extensions/tests/__snapshots__/pulse.txt",
   "extensions/tests/__snapshots__/splash.txt",
-  "extensions/yolo.ts",
   "prompts/report.md",
   "public-files.json",
   "resources.json",
@@ -187,5 +186,11 @@
   "extensions/gondolin/smoke-audit.mjs",
   "extensions/audit/commands.test.mjs",
   "extensions/audit/runtime.test.mjs",
-  "extensions/audit/runner.test.py"
+  "extensions/audit/runner.test.py",
+  "prompts/talk.md",
+  "prompts/discuss.md",
+  "prompts/chat.md",
+  "prompts/brainstorm.md",
+  "prompts/ask.md",
+  "prompts/ship.md"
 ]

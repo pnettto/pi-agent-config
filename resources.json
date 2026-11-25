@@ -31,14 +31,19 @@
     "extensions/status-footer.ts",
     "extensions/thinking-label.ts",
     "extensions/tool-calls.ts",
-    "extensions/which-key.ts",
-    "extensions/yolo.ts"
+    "extensions/which-key.ts"
   ],
   "launchers": [
     "scripts/pi-launcher.py"
   ],
   "prompts": [
-    "prompts/report.md"
+    "prompts/report.md",
+    "prompts/talk.md",
+    "prompts/discuss.md",
+    "prompts/chat.md",
+    "prompts/brainstorm.md",
+    "prompts/ask.md",
+    "prompts/ship.md"
   ],
   "files": [
     "defaults/keybindings.json"

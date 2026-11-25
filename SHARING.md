@@ -26,6 +26,9 @@ archived and points here.
 - `scripts/sandbox-spike.sh`: macOS check of `sandbox-exec` behavior on disposable
   `/tmp` fixtures, plus optional timing of a real workflow. Not deployed.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
+  `/talk` and its aliases provide discussion guidance; `/ship` requests reviewed
+  commit-and-push work without a deployment step or approval bypass. The former
+  `extensions/yolo.ts` is retired and removed by managed deployment.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
 - `defaults/keybindings.json`: shared shortcuts; deployed as `keybindings.json`.
 - `defaults/models.json`: optional DeepSeek provider template; not deployed.
@@ -78,14 +81,20 @@ set `git config --local core.hooksPath .githooks` if not already configured.
 Deployment does not configure hooks. Both hooks fail closed when Gitleaks is
 missing or reports a finding. They validate exact approved paths, reject
 symlinks/submodules, scan staged blobs rather than working files, and scan Git
-history. Pre-push additionally checks historical paths. CI repeats checks after
-upload; it is not a prevention boundary.
+history. Current index paths use the staged `public-files.json`. Pre-push also
+checks every commit reachable from all refs against that commit's own
+`public-files.json`, not the current branch's list. Missing or malformed policies
+fail closed; historical approvals never authorize files in the current index.
+Each commit's policy is reviewed source, not independent proof of safety; secret
+scanning still covers all refs. CI repeats checks after upload; it is not a
+prevention boundary.
 
 1. Review `git diff` and `git diff --cached` for confidential material.
 2. Approve intended new source paths in `.gitignore` and `public-files.json`.
 3. Run `python3 scripts/check-public.py --history` after staging.
 4. Commit, review outgoing commits, and push normally. Do not bypass hooks or
-   use unattended `/yolo` publishing in this repository.
+   use unattended publishing in this repository. `/ship` must still respect
+   publication checks, hooks, and approval gates.
 
 Scanners cannot understand all sensitive prose. Keep GitHub secret scanning and
 push protection enabled where available. If a real secret is published, revoke
