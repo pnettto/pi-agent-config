@@ -8,7 +8,7 @@ archived and points here.
 
 - `extensions/`: reusable extension source, helpers, and tests.
 - `extensions/parallel-web.ts`: default Parallel search/extract, replacing
-  `deepseek-web.ts`. `/web setup` uses a masked macOS dialog to save the key in
+  `deepseek-web.ts`. `/web-search setup` uses a masked macOS dialog to save the key in
   Keychain (`pi-parallel`, current user); it is preferred to an environment key.
   `extensions/shared/parallel-keychain.ts` keeps secret-bearing subprocess output
   private. A standard AppleScript masked dialog collects the key; `security -i`
@@ -20,6 +20,9 @@ archived and points here.
 - `extensions/shared/panel.ts`: shared full-screen panel UI with centered content; `shared/PANELS.md` documents
   its design contract. These helpers use the existing shared resource, not separate
   auto-loaded extension entrypoints.
+- `extensions/gondolin/`: `/gondolin` shows VM status; `/web list|help|expose|close`
+  manages exposed browser apps in the current session. `/web list` checks readiness;
+  `/web close` removes access, not the server process. Search controls use `/web-search`.
 - `extensions/sandbox/`: macOS host sandbox for `pi --no-vm` (design and status in
   `SANDBOX-PLAN.md`). Approvals marked "always" are saved per project in the
   local-only `sandbox.json`, never in a project or this repo.
@@ -135,18 +138,21 @@ there is no separate extension or resource to enable. Test with
 
 ## Gondolin web app access
 
-`extensions/gondolin/apps.ts` manages one intentional HTTP/WebSocket exposure per
+`extensions/gondolin/apps.ts` manages multiple intentional HTTP/WebSocket exposures per
 VM. Gateways bind only to host `127.0.0.1` on OS-selected ports, so concurrent
 sessions can reuse identical guest ports. Fixed-loopback readiness probes do not
 follow redirects, read host credentials, or buffer response bodies. Host/Origin
 and fetch-site checks reject cross-origin browser requests and DNS rebinding;
-only the selected guest port and root route are allowed. This is not an app
+only approved Host-selected guest ports and the root route are allowed. This is not an app
 authentication boundary against other local clients.
 
 App URLs and routes remain in session memory, not repository configuration.
 Tool results may record ephemeral URLs in the user's private Pi transcript.
-Closing exposure removes routes but leaves the SDK's idle gateway allocated and
-does not terminate existing connections; VM shutdown destroys the gateway.
+Closing an app disables its Host mapping; closing all apps removes routes but leaves the SDK's idle gateway allocated and
+does not terminate existing connections. Closed apps stay in the session inventory for re-exposure.
+`/web kill <port>` and the panel’s confirmed kill action run the listener-termination helper
+only inside the VM (TERM, then KILL); no host processes are inspected or signalled.
+VM shutdown destroys the gateway and extra listeners.
 The existing Gondolin resource deploys the helper and its README automatically.
 See [the app guide](extensions/gondolin/README.md) for operation and limits.
 

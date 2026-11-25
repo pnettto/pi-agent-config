@@ -51,16 +51,17 @@ function harness(t, fetcher = async () => json(searchData()), key = true, option
  credentialFactory = () => credentials;
  parallelWeb(pi);
  const ctx = { mode: options.mode ?? 'print', hasUI: options.mode === 'tui', ui: { notify: text => notifications.push(text) } };
- return { tools, events, notifications, pi, network, credentials,
+ return { tools, commands, events, notifications, pi, network, credentials,
   search: (args = params, signal) => tools.get('web_search').execute('s', args, signal, undefined, ctx),
   fetch: (args = { url: result.url }, signal) => tools.get('web_fetch').execute('f', args, signal, undefined, ctx),
-  command: arg => commands.get('web').handler(arg, ctx),
+  command: arg => commands.get('web-search').handler(arg, ctx),
  };
 }
 
 test('minimal registry: Parallel-only search/fetch and concise default guidance', t => {
  const h = harness(t);
  assert.deepEqual([...h.tools.keys()], ['web_search', 'web_fetch']);
+ assert.deepEqual([...h.commands.keys()], ['web-search']);
  const tool = h.tools.get('web_search');
  assert.match(tool.promptGuidelines.join(' '), /instead of shell scraping/);
  assert.match(tool.promptGuidelines.join(' '), /ask before materially expanding/);
@@ -124,7 +125,7 @@ test('bounds results, excerpts, warnings, byte/line output; strips controls and 
 
 test('missing key fails clearly without a request', async t => {
  const h = harness(t, undefined, false);
- await assert.rejects(h.search(), /Run \/web setup/);
+ await assert.rejects(h.search(), /Run \/web-search setup/);
  assert.equal(h.network.mock.callCount(), 0);
 });
 
@@ -194,7 +195,7 @@ test('cancellation while reading body cancels the reader', async t => {
  await assert.rejects(pending, /Cancelled/); assert.equal(cancelled, true);
 });
 
-test('/web off cancels in-flight calls, blocks further requests; on preserves other tools', async t => {
+test('/web-search off cancels in-flight calls, blocks further requests; on preserves other tools', async t => {
  const h = harness(t, async () => new Promise(() => {}));
  const pending = h.search(); await new Promise(setImmediate); await h.command('off'); await assert.rejects(pending, /Cancelled/);
  await assert.rejects(h.search(), /disabled/); assert.equal(h.network.mock.callCount(), 1);
@@ -224,7 +225,7 @@ test('concurrency bounded at two; releases slots after errors', async t => {
  h.network.mock.mockImplementation(async () => json(searchData())); await h.search();
 });
 
-test('budget includes failed attempts, does not overshoot with concurrent dispatch, and /web on does not reset', async t => {
+test('budget includes failed attempts, does not overshoot with concurrent dispatch, and /web-search on does not reset', async t => {
  const h = harness(t, async () => new Response('', { status: 500 }));
  for (let i = 0; i < 59; i++) await assert.rejects(h.search(), /HTTP 500/);
  let release;
@@ -342,7 +343,7 @@ test('first missing fetch key also opens setup, not just search', async t => {
  assert.equal(credentials.setupCount, 1); assert.equal(h.network.mock.callCount(), 1);
 });
 
-test('cancelled automatic setup is not repeated; manual /web setup can try again without enabling tools', async t => {
+test('cancelled automatic setup is not repeated; manual /web-search setup can try again without enabling tools', async t => {
  const credentials = fakeCredentials({ saved: false });
  const h = harness(t, undefined, false, { credentials, mode: 'tui' });
  await assert.rejects(h.search(), /No Parallel key/);
@@ -413,7 +414,7 @@ test('two simultaneous missing-key calls share one dialog and dispatch at most o
  assert.equal(credentials.setupCount, 1); assert.equal(h.network.mock.callCount(), 2);
 });
 
-test('/web off during setup aborts setup signal and prevents network dispatch', async t => {
+test('/web-search off during setup aborts setup signal and prevents network dispatch', async t => {
  let started, setupSignal;
  const ready = new Promise(resolve => { started = resolve; });
  const credentials = fakeCredentials({ onSetup: signal => {

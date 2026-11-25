@@ -32,7 +32,7 @@ import { fileURLToPath } from "node:url";
 import { RealFSProvider, VM } from "@earendil-works/gondolin";
 import { Type } from "typebox";
 import { StringEnum } from "@earendil-works/pi-ai";
-import { APP_GUIDANCE, GondolinApps } from "./apps.ts";
+import { APP_GUIDANCE, GondolinApps, registerWebCommand } from "./apps.ts";
 import { type CredentialBroker, createCredentialBroker, SERVICES } from "./credentials.ts";
 import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
@@ -553,6 +553,7 @@ export default function (pi: ExtensionAPI) {
 	}
 	const envOff = ["1", "true", "yes"].includes((process.env.PI_NO_GONDOLIN ?? "").toLowerCase());
 	if (envOff || optOutFlags.some((name) => process.argv.includes(`--${name}`))) {
+		registerWebCommand(pi, () => undefined);
 		return;
 	}
 
@@ -733,33 +734,22 @@ export default function (pi: ExtensionAPI) {
 		}
 	});
 
+	registerWebCommand(pi, () => apps);
+
 	pi.registerCommand("gondolin", {
-		description: "Show Gondolin VM status; expose <guest-port>, check, or close a web app",
+		description: "Show Gondolin VM status (use /web for browser apps)",
 		handler: async (args, ctx) => {
-			const activeVm = await ensureVm(ctx);
-			const parts = args.trim().split(/\s+/);
 			if (args.trim()) {
-				try {
-					if (!apps) throw new Error("Gondolin app manager is unavailable.");
-					const result = parts[0] === "expose" && parts.length === 2 && /^\d+$/.test(parts[1])
-						? await apps.expose(Number(parts[1]))
-						: parts[0] === "check" && parts.length === 1 ? await apps.check()
-						: parts[0] === "close" && parts.length === 1 ? await apps.close()
-						: undefined;
-					if (!result) throw new Error("Usage: /gondolin [expose <guest-port> | check | close]");
-					ctx.ui.setStatus("gondolin-app", result.exposed ? result.url : undefined);
-					ctx.ui.notify(JSON.stringify(result, null, 2), "ready" in result && !result.ready ? "warning" : "info");
-				} catch (error) {
-					ctx.ui.notify(String(error), "error");
-				}
+				ctx.ui.notify("Usage: /gondolin (VM status). Use /web help for browser-app commands.", "info");
 				return;
 			}
+			const activeVm = await ensureVm(ctx);
 			const status = [
 				`Gondolin VM: ${activeVm.id}`,
 				`Host workspace: ${localCwd}`,
 				`Guest workspace: ${GUEST_WORKSPACE}`,
 				`Shell: ${shellPath}`,
-				`Web app: ${apps?.status().url ?? "not exposed"}`,
+				`Web apps: ${apps?.footerStatus() ?? "not exposed"}`,
 				`Package caches: ${CACHE_ROOT} -> ${GUEST_NPM_CACHE}, ${GUEST_DENO_SHARED}`,
 				`Linux native bindings (${BINDINGS_CACHE}): ${bindings.length ? bindings.map((b) => b.workspacePath).join(", ") : "none needed"}`,
 			].join("\n");
@@ -771,24 +761,27 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "gondolin_app",
 		label: "Gondolin App",
-		description: "Expose one running guest HTTP app through a host-local HTTP/WebSocket gateway, check readiness, show status, or close access. Host ports are allocated automatically per VM; concurrent sessions never need to coordinate ports. Expose verifies guest and host HTTP 2xx/3xx before returning a URL. Close removes routes but does not stop the guest process or existing connections; the idle gateway is retained until VM shutdown. No public/LAN access or arbitrary TCP forwarding.",
-		promptSnippet: "Expose and verify a Gondolin web app on host localhost; check or close access",
+		description: "Expose running guest HTTP apps through a host-local HTTP/WebSocket gateway, check readiness, show status, close access, or kill a guest server. Each guest port gets its own automatically allocated host URL; concurrent sessions never need to coordinate ports. Expose verifies guest and host HTTP 2xx/3xx before returning a URL. Close disables app access but does not stop guest processes or existing connections; closed apps remain listed and can be re-exposed; idle listeners are retained until VM shutdown. Kill terminates guest port listener processes (TERM then KILL), not host processes. No public/LAN access or arbitrary TCP forwarding.",
+		promptSnippet: "Expose and verify a Gondolin web app on host localhost; check, close access or stop a guest server",
 		promptGuidelines: [APP_GUIDANCE],
 		parameters: Type.Object({
-			action: StringEnum(["expose", "status", "check", "close"] as const),
-			guestPort: Type.Optional(Type.Integer({ minimum: 1, maximum: 65535, description: "Running app's HTTP port inside the VM; required for expose" })),
+			action: StringEnum(["expose", "status", "check", "close", "kill"] as const),
+			guestPort: Type.Optional(Type.Integer({ minimum: 1, maximum: 65535, description: "Running app's HTTP port inside the VM; required for expose/kill; selects one app for status/check/close" })),
+			all: Type.Optional(Type.Boolean({ description: "Close all exposed apps; only for action=close, mutually exclusive with guestPort" })),
 			checkPath: Type.Optional(Type.String({ maxLength: 2048, description: "Local readiness path, default /; requires HTTP 2xx/3xx" })),
 			waitMs: Type.Optional(Type.Integer({ minimum: 1, maximum: 60000, description: "Readiness wait for expose, default 15000 ms" })),
 		}),
 		async execute(_id, params, signal, _onUpdate, ctx) {
 			await ensureVm(ctx);
 			if (!apps) throw new Error("Gondolin app manager is unavailable.");
-			const result = params.action === "expose"
-				? await apps.expose(params.guestPort!, params.checkPath, params.waitMs, signal)
-				: params.action === "check" ? await apps.check(signal)
-				: params.action === "close" ? await apps.close()
-				: apps.status();
-			ctx.ui.setStatus("gondolin-app", result.exposed ? result.url : undefined);
+			if (params.all && (params.action !== "close" || params.guestPort !== undefined)) throw new Error("all=true requires action=close without guestPort.");
+			let result;
+			if (params.action === "expose") result = await apps.expose(params.guestPort!, params.checkPath, params.waitMs, signal);
+			else if (params.action === "check") result = params.guestPort === undefined ? await apps.check(signal) : await apps.check(signal, params.guestPort);
+			else if (params.action === "kill") result = await apps.kill(params.guestPort!, signal);
+			else if (params.action === "close") result = params.all ? await apps.closeAll() : await apps.close(params.guestPort);
+			else result = params.guestPort === undefined ? apps.status() : apps.status(params.guestPort);
+			ctx.ui.setStatus("gondolin-app", apps.footerStatus());
 			return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }], details: result };
 		},
 	});

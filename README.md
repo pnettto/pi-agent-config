@@ -179,16 +179,16 @@ Extension names below are relative to `extensions/`, grouped by role.
 
 | Extension | What it does |
 |---|---|
-| `parallel-web.ts` | Default `web_search` (Parallel fast mode) and `web_fetch` (Parallel Extract); `/web setup\|on\|off\|status`, secure macOS Keychain setup, bounded output and 60 request attempts per runtime; environment-key fallback on other platforms. Replaces `deepseek-web.ts`; no research jobs or extra dependencies. |
+| `parallel-web.ts` | Default `web_search` (Parallel fast mode) and `web_fetch` (Parallel Extract); `/web-search setup\|on\|off\|status`, secure macOS Keychain setup, bounded output and 60 request attempts per runtime; environment-key fallback on other platforms. Replaces `deepseek-web.ts`; no research jobs or extra dependencies. |
 | `audit/` | On-demand pinned Lizard hotspots: `/audit`, `/audit changed`, `/audit show`, one-finding `/audit fix`, brief `/audit help`; private reports, sandbox-aware worker, no AI for scans/show. Initial implementation pending host acceptance; see [audit README](extensions/audit/README.md). |
 | `report/` | `/report-generate` creates local daily summaries; shares `prompts/report.md` with `/report`: short, plain-language sections focused on results, understandable without remembering the session |
 | `hawk-report/` | `/hawk` approved note/task/file/report posting; manual reports replace trashed targets with fresh notes and reuse active replacements; automation never recreates trashed reports; `/hawk check today` provides read-only metadata and sanitized errors; bare URLs in posted notes/reports are wrapped as `<url>` so Hawk renders them as links; `/hawk api` and the tool's `action: "api"` cover the full Hawk API (reads without prompts, writes/destructive calls confirmed) |
-| `gondolin/` | Runs tools inside a sandboxed micro-VM; `gondolin_app` and `/gondolin expose <port>` expose one HTTP/WebSocket app per VM on an automatically allocated host-local URL, with guest/host readiness checks and concurrent-session support; Pi is instructed to handle exposure when asked to run an app; `/gondolin check` and `close` check/remove access ([app guide](extensions/gondolin/README.md)); imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; find/grep `glob` patterns follow Pi 1.6.0 semantics (`glob.ts`: `/` patterns relative to the search dir, leading `./` ignored); `watch-build.sh` reports build processes, cache sizes, and the image tag every 5 seconds (Ctrl+C stops monitoring, not the build; `--once` prints one report); `build-image.sh` builds the guest image (Alpine packages plus Playwright, a pinned Gitleaks and hash-verified Lizard; includes an offline audit smoke check); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
+| `gondolin/` | Runs tools inside a sandboxed micro-VM; `gondolin_app` and `/web expose <port>` expose multiple HTTP/WebSocket apps per VM on separate automatically allocated host-local URLs, with guest/host readiness checks and concurrent-session support; Pi is instructed to handle exposure when asked to run an app; `/web help` lists commands, `/web` and `/web list` open the shared explorer-style app panel (open, refresh, expose/re-expose, close and inline kill confirmation; no New action); `/web close <port>` or `/web close all` removes access without stopping servers; closed apps stay listed and reuse their URL on re-exposure; `/web kill <port>` stops guest listener processes (TERM then KILL) and removes successfully killed apps from the list; panel `x` requires `y` to confirm and Esc cancels; `/gondolin` shows VM status ([app guide](extensions/gondolin/README.md)); imports dragged/pasted host images into private VM temp storage; credentials stay on the host and are injected on approval; mounts cached Linux builds of native npm bindings over host-installed `node_modules`; find/grep `glob` patterns follow Pi 1.6.0 semantics (`glob.ts`: `/` patterns relative to the search dir, leading `./` ignored); `watch-build.sh` reports build processes, cache sizes, and the image tag every 5 seconds (Ctrl+C stops monitoring, not the build; `--once` prints one report); `build-image.sh` builds the guest image (Alpine packages plus Playwright, a pinned Gitleaks and hash-verified Lizard; includes an offline audit smoke check); `--perms-allow` selects session-only approval exceptions (`npm install` + `build-image.sh`) |
 | `sandbox/` | Experimental. With `pi --no-vm` (macOS), bash runs under `sandbox-exec`: free inside the project, temp and package caches; other writes, protected config (`.git/hooks`, `.vscode`, `.pi`, …) and secret reads ask (session / always / unsandboxed once). Pi's file tools follow the same policy; approved secret values are masked as `«secret:NAME»` in tool output. “Allow for this session” on an outside write grants its folder unless that is too broad or sensitive, and prompts offer the matching `/perms sandbox:<item>`; bash sets `PYTHONDONTWRITEBYTECODE=1`. `/sandbox` shows approvals and enabled items. `--no-sandbox` opts out. Plan: `SANDBOX-PLAN.md` |
 
 ### Parallel web search
 
-On **macOS**, run **`/web setup`**, or just try the first search/fetch without a
+On **macOS**, run **`/web-search setup`**, or just try the first search/fetch without a
 key. A native **masked** dialog asks for the key from <https://platform.parallel.ai>
 and stores it in macOS Keychain (`pi-parallel`, current user). No shell exports,
 config-file secrets, or restart after saving are required. Never paste the key
@@ -197,8 +197,8 @@ into chat. macOS may separately ask permission to access or unlock Keychain.
 The first missing-key lookup or **HTTP 401** opens setup automatically **once per
 extension runtime**, only in interactive macOS Pi. Concurrent failures share one
 dialog. Cancelling, timing out, or failing setup does not cause repeated prompts;
-`/web setup` explicitly tries again. Other HTTP/network failures, invalid input,
-`/web off`, disabled tools, budget stops and cancellation never trigger setup.
+`/web-search setup` explicitly tries again. Other HTTP/network failures, invalid input,
+`/web-search off`, disabled tools, budget stops and cancellation never trigger setup.
 If no HTTP request was sent yet, successful setup continues the original lookup
 once. A rejected HTTP 401 request is **not replayed** after replacement: retry it
 when ready. Saving a key does not enable disabled web tools or send a test request.
@@ -208,7 +208,7 @@ precedence over a stale `PARALLEL_API_KEY` export. If no item exists (or on othe
 platforms), `PARALLEL_API_KEY` in the **host environment that starts Pi** still
 works. Keychain access failures are reported, not silently treated as missing
 credentials. Print/JSON/RPC modes never open the setup dialog; configure their
-key beforehand. `/web setup` can replace an existing saved key.
+key beforehand. `/web-search setup` can replace an existing saved key.
 
 The extension runs in Pi's host process even when file/shell tools run inside
 Gondolin; no guest credential forwarding is needed. The native AppleScript dialog returns the key only to private host memory.
@@ -225,9 +225,9 @@ MCP, or skills.
 - `web_fetch`: one public `url`, optional `max_chars` (default 8,000, max 30,000)
   and `offset`. Requests full Markdown from Extract, then returns a local slice.
   Each call, **including paging**, makes a new request; there is no page cache.
-- `/web status` shows each tool's activation, key availability (never its value),
-  counts and budget. `/web off` disables both and cancels in-flight calls;
-  `/web on` explicitly enables them. Other tool-visibility restrictions remain
+- `/web-search status` shows each tool's activation, key availability (never its value),
+  counts and budget. `/web-search off` disables both and cancels in-flight calls;
+  `/web-search on` explicitly enables them. Other tool-visibility restrictions remain
   effective; the extension never re-enables tools automatically.
 - No automatic retries or provider fallback. At most two concurrent requests,
   a 30-second timeout through body reading, 4 MiB streamed response cap,

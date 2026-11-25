@@ -27,7 +27,7 @@ end try
  */
 export function buildKeychainInput(key: string, account: string): string {
 	if (!key || key.length > 4096 || /[\x00-\x20\x7f-\x9f]/.test(key))
-		throw new Error("No valid Parallel key was entered. Run /web setup to try again.");
+		throw new Error("No valid Parallel key was entered. Run /web-search setup to try again.");
 	if (!account || /[\x00-\x1f\x7f-\x9f]/.test(account))
 		throw new Error("Could not identify a valid macOS Keychain account.");
 	const quotedAccount = '"' + account.replace(/[\\"]/g, "\\$&") + '"';
@@ -72,15 +72,15 @@ export function createParallelCredentials(options: {
 	async function load(signal?: AbortSignal): Promise<void> {
 		let result;
 		try { result = await run("/usr/bin/security", ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"], signal); }
-		catch { throw new Error("Could not read the Parallel Keychain item. Unlock Keychain or run /web setup."); }
+		catch { throw new Error("Could not read the Parallel Keychain item. Unlock Keychain or run /web-search setup."); }
 		signal?.throwIfAborted();
 		// security exits 44 for errSecItemNotFound (-25300). Don't mistake denied
 		// access/locked Keychain/command failure for a missing key and overwrite it.
 		if (result.code !== 0 && result.code !== 44)
-			throw new Error(`Could not read the Parallel Keychain item (security exit ${exitCode(result.code)}). Unlock Keychain or run /web setup.`);
+			throw new Error(`Could not read the Parallel Keychain item (security exit ${exitCode(result.code)}). Unlock Keychain or run /web-search setup.`);
 		stored = result.code === 0 ? result.stdout.trim() : undefined;
 		if (result.code === 0 && (!stored || stored.length > 4096 || /[\x00-\x20\x7f-\x9f]/.test(stored)))
-			throw new Error("The Parallel Keychain item is empty or invalid. Run /web setup.");
+			throw new Error("The Parallel Keychain item is empty or invalid. Run /web-search setup.");
 		loaded = true;
 	}
 
@@ -97,28 +97,28 @@ export function createParallelCredentials(options: {
 	}
 
 	async function performSetup(signal?: AbortSignal): Promise<boolean> {
-		if (platform !== "darwin") throw new Error("Native /web setup requires macOS. Set PARALLEL_API_KEY before starting Pi on this platform.");
+		if (platform !== "darwin") throw new Error("Native /web-search setup requires macOS. Set PARALLEL_API_KEY before starting Pi on this platform.");
 		signal?.throwIfAborted();
 		let result;
 		try { result = await run("/usr/bin/osascript", ["-e", KEYCHAIN_SETUP_SCRIPT], signal, 150_000); }
-		catch { throw new Error("Parallel setup failed at the native password dialog. Check macOS dialog permissions, then run /web setup."); }
+		catch { throw new Error("Parallel setup failed at the native password dialog. Check macOS dialog permissions, then run /web-search setup."); }
 		signal?.throwIfAborted();
 		const response = result.stdout.replace(/\r?\n$/, "");
 		if (result.code !== 0)
-			throw new Error(`Parallel setup failed at the native password dialog (osascript exit ${exitCode(result.code)}). Check macOS dialog permissions, then run /web setup.`);
+			throw new Error(`Parallel setup failed at the native password dialog (osascript exit ${exitCode(result.code)}). Check macOS dialog permissions, then run /web-search setup.`);
 		if (response === "cancelled") return false;
 		const dialogError = response.match(/^dialog-error:(-?\d{1,8})$/);
-		if (dialogError) throw new Error(`Parallel native password dialog failed (AppleScript error ${dialogError[1]}). Check macOS dialog permissions, then run /web setup.`);
+		if (dialogError) throw new Error(`Parallel native password dialog failed (AppleScript error ${dialogError[1]}). Check macOS dialog permissions, then run /web-search setup.`);
 		if (!response.startsWith("key:")) throw new Error("Parallel password dialog returned an unexpected response. No key was saved.");
 		const key = response.slice(4).trim();
 		const input = buildKeychainInput(key, account);
 		signal?.throwIfAborted();
 		let written;
 		try { written = await run("/usr/bin/security", ["-i"], signal, 30_000, input); }
-		catch { throw new Error("Parallel setup failed at the Keychain write. Unlock your login Keychain, then run /web setup."); }
+		catch { throw new Error("Parallel setup failed at the Keychain write. Unlock your login Keychain, then run /web-search setup."); }
 		signal?.throwIfAborted();
 		if (written.code !== 0)
-			throw new Error(`Parallel setup failed at the Keychain write (security exit ${exitCode(written.code)}). Unlock your login Keychain, then run /web setup.`);
+			throw new Error(`Parallel setup failed at the Keychain write (security exit ${exitCode(written.code)}). Unlock your login Keychain, then run /web-search setup.`);
 		// Finish any older lookup before invalidating it, so it cannot overwrite
 		// the newly saved key after our read-back completes.
 		await lookup?.catch(() => {});
@@ -128,9 +128,9 @@ export function createParallelCredentials(options: {
 		try { await get(signal); }
 		catch {
 			signal?.throwIfAborted();
-			throw new Error("Parallel Keychain write could not be verified: read-back failed. Check Keychain access before retrying /web setup.");
+			throw new Error("Parallel Keychain write could not be verified: read-back failed. Check Keychain access before retrying /web-search setup.");
 		}
-		if (stored !== key) throw new Error("Parallel Keychain write could not be verified: saved key did not match read-back. Check Keychain access before retrying /web setup.");
+		if (stored !== key) throw new Error("Parallel Keychain write could not be verified: saved key did not match read-back. Check Keychain access before retrying /web-search setup.");
 		return true;
 	}
 

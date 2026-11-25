@@ -39,6 +39,7 @@
 !/extensions/gondolin/.gitignore
 !/extensions/gondolin/attachments.ts
 !/extensions/gondolin/apps.ts
+!/extensions/gondolin/kill.ts
 !/extensions/gondolin/README.md
 !/extensions/gondolin/build-image.sh
 !/extensions/gondolin/watch-build.sh
@@ -221,3 +222,6 @@
 !/prompts/brainstorm.md
 !/prompts/ask.md
 !/prompts/ship.md
+
+!/extensions/gondolin/web-panel.ts
+!/extensions/tests/gondolin-web-panel.test.mjs

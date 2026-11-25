@@ -9,18 +9,18 @@ The exposure tool does not start the app itself.
 
 ## Access and commands
 
-- `gondolin_app` actions: `expose`, `status`, `check`, `close`.
+- `gondolin_app` actions: `expose`, `status`, `check`, `close`, `kill`.
 - `expose` requires `guestPort` (1–65535); optional `checkPath` defaults to `/`,
   and `waitMs` defaults to 15000 (maximum 60000).
-- `/gondolin expose 3000` exposes an already-running guest app.
-- `/gondolin check` checks guest and host readiness; `/gondolin close` removes access.
-- Bare `/gondolin` displays VM status and the current app URL.
+- `/web` and `/web list` open the shared full-screen list/detail management panel in TUI mode; other modes print readiness and URLs. Panel keys: `o` open, `r` refresh, `e` expose/re-expose selected (preserves its readiness path), `c` close selected, `a` close all, `x` show an inline kill confirmation (`y` confirms, `n` or Esc cancels; Enter does not kill); `/` searches.
+- Kill confirmation and new-port entry are rendered inside the app panel, not as hidden dialogs behind its overlay. Port entry uses Enter to expose and Esc to cancel; invalid input stays editable.
+- `/web help` shows commands without starting a VM.
+- `/web expose 3000` exposes an already-running guest app. The panel has no New action or port-entry prompt.
+- `/web close <port>` closes one app; `/web close all` closes all browser access. Bare close works only with zero or one exposed app. Closed apps remain listed; `/web expose <port>` or panel `e` re-enables access at the same URL. Servers and existing connections keep running.
+- `/web kill <port>` stops the guest TCP listener process(es), whether exposed or closed. Successful kills remove the app from the panel, inventory and port completions. The tool’s `kill` action requires `guestPort`; there is no kill-all command.
+- Tool `status` and `check` return all known apps (including closed entries; successfully killed apps are removed) unless `guestPort` selects one. Tool `close` accepts `guestPort` or `all=true`. Aggregate exposure/readiness and the footer count exposed apps only; closed entries report `ready: false` and can still report guest HTTP health.
 
-Each VM owns one gateway, bound only to host `127.0.0.1`, with an OS-allocated
-port. Multiple Pi/Gondolin sessions can expose applications simultaneously even
-when all their apps use guest port 3000. One app per VM is exposed at `/` rather
-than under a framework-sensitive subpath. Close the current exposure before
-exposing a different guest port. Repeated exposure reuses the same gateway URL.
+Each guest port receives a separate OS-allocated host-loopback root URL, automatically. The SDK owns one HTTP/WebSocket gateway; additional transparent loopback listeners preserve Host/Origin and forward only to that gateway. Its guarded request hook chooses the approved guest port. No framework-sensitive subpaths or manual host ports are needed. Re-exposing a guest port reuses its URL during the session.
 Guest apps may bind to `127.0.0.1`; no guest `0.0.0.0` binding is needed.
 
 Readiness accepts HTTP 2xx/3xx without following redirects or buffering bodies.
@@ -28,7 +28,7 @@ Use a suitable local `checkPath` for authentication-protected apps. This verifie
 reachability, not page rendering or the correctness of a redirect destination.
 The host probe uses a fixed loopback destination, without host credentials or
 proxy configuration. Status reports exposure configuration, not current health;
-use `check` to test a previously returned URL again.
+use `/web list` (or `gondolin_app action=check`) to test a previously returned URL again.
 
 HTTP and WebSocket upgrades are supported. Development-server hot reload usually
 works through the same browser URL; frameworks with an explicitly configured
@@ -40,14 +40,29 @@ and browser acceptance still require an end-to-end smoke check.
 No gateway starts merely because a VM is running. Exposure is intentional when
 Pi starts an app for browser access, or when the user invokes the expose command.
 Host/Origin and browser fetch-site checks reject DNS-rebinding and cross-origin
-requests. The gateway also limits guest-modified routes to the selected app port
+requests. The gateway also limits guest-modified routes to the approved Host-selected app ports
 and root prefix. Local applications and same-origin browser pages can still
 access the service; it is not an authentication boundary. There is no LAN/public
 exposure or arbitrary TCP forwarding.
 
-`close` removes routes and denies new upstream requests. It does **not** stop
+`close` disables the selected app’s Host mapping and denies new upstream requests; closing all removes routes. It does **not** stop
 the guest process or terminate established WebSocket/streaming connections.
-Gondolin 0.14 caches its gateway handle, so the idle listener stays allocated for
+`kill` first closes browser access, then runs Python inside the VM to identify
+IPv4/IPv6 TCP listeners on the exact port. Linux pidfds pin process identities to
+avoid signalling a reused PID. It sends TERM, waits up to two seconds, then sends
+KILL to survivors and verifies that the port has no listener. An already empty
+port is a successful no-op. Successful kills remove the selected inventory entry; idle listeners remain owned until shutdown and can be reused after restarting and exposing the server. Failures keep the entry listed with access closed and are reported rather
+than claiming the server stopped. Python 3 with Linux pidfd support is required
+(included in the guest image). No process-name matching, host execution or
+process-group killing is used.
+
+If one process serves several ports, killing it stops those ports too. A supervisor
+may restart the server; if the port is occupied at verification, kill reports a
+failure and does not chase newly spawned processes. Wrapper/supervisor processes
+that do not own the listening socket are not killed. Restart a killed server
+before re-exposing it; the extension does not restart it for you.
+
+Gondolin 0.14 caches its gateway handle, so the idle listeners stay allocated for
 reliable re-exposure until VM shutdown. Shutdown clears app routes, begins closing
 the gateway with a one-second drain limit for established connections, then lets
 `VM.close()` destroy the guest processes. URLs are ephemeral and are
@@ -56,10 +71,18 @@ not restored from old session transcripts after a reload or restart.
 ## Source and validation
 
 - `apps.ts`: session-owned gateway management, fixed-loopback probes and agent guidance.
+- `kill.ts`: guest-only listener termination with pinned process identities.
 - `index.ts`: tool, slash-command, lifecycle and system-prompt wiring.
+- `web-panel.ts`: shared explorer-style app browser and controls with inline kill confirmation and explicit focus handling.
 - `../tests/gondolin-apps.test.mjs`: real installed HTTP/WebSocket gateway with an
   in-memory VM adapter; concurrent URLs, readiness, security, cancellation and cleanup.
 
 Run `node --test extensions/tests/gondolin-apps.test.mjs` from the checkout.
 These tests do not boot QEMU or write guest images, host configuration or logs.
+On Linux they also spawn disposable Python listeners to check graceful/forced
+termination, IPv4/IPv6 and isolation of other ports; those checks skip on macOS.
 They are not a substitute for a real VM/browser test.
+
+Panel regression tests cover real Pi overlay input/focus, kill confirmation/cancellation, port entry, error recovery and resize/theme handling.
+
+Run: `PI_NODE_MODULES=<Pi node_modules> node --test extensions/tests/gondolin-web-panel.test.mjs`.
