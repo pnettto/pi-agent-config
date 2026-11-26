@@ -136,6 +136,16 @@ class PublicTests(unittest.TestCase):
         self.assertIn('extensions/parallel-web.ts', files)
         self.assertNotIn('extensions/deepseek-web.ts', files)
 
+    def test_global_preferences_are_separate_from_project_instructions(self):
+        files = setup.source_files(ROOT)
+        global_content = files['AGENTS.md'][0].decode()
+        self.assertEqual(global_content, (ROOT/'defaults/AGENTS.md').read_text())
+        self.assertNotEqual(global_content, (ROOT/'AGENTS.md').read_text())
+        self.assertNotIn('check-public.py', global_content)
+        self.assertNotIn('pi-agent-config', global_content)
+        self.assertNotIn('any message that ends in a question', global_content)
+        self.assertIn('interpret the whole message', global_content)
+
     def test_discussion_prompt_aliases_share_instructions_and_deploy(self):
         files = setup.source_files(ROOT)
         canonical = (ROOT/'prompts/talk.md').read_text().split('---', 2)[2]
@@ -181,7 +191,7 @@ class PublicTests(unittest.TestCase):
         self.assertIn('I can use `/expand`', content)
         self.assertIn('Offer useful follow-ups', content)
         self.assertNotIn('Never offer follow-ups', content)
-        self.assertIn('wait for an explicit request before acting', content)
+        self.assertIn('wait for an explicit request before editing files', content)
         self.assertNotIn('or offer follow-ups', (ROOT/'prompts/ship.md').read_text())
 
     def test_ship_replaces_yolo_without_deployment_or_gate_bypasses(self):
@@ -212,13 +222,15 @@ class DeploymentTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root, self.agent = Path(tmp.name)/'repo', Path(tmp.name)/'agent'
         (self.root/'extensions/example').mkdir(parents=True)
-        (self.root/'AGENTS.md').write_text('instructions')
+        (self.root/'defaults').mkdir()
+        (self.root/'defaults/AGENTS.md').write_text('instructions')
+        (self.root/'AGENTS.md').write_text('project-only instructions')
         self.source = self.root/'extensions/example/index.ts'
         self.source.write_text('old')
         self.target = self.agent/'extensions/example/index.ts'
         (self.root/'extensions/example/private.txt').write_text('never deploy')
-        (self.root/'resources.json').write_text('{"extensions": ["extensions/example"]}')
-        (self.root/'public-files.json').write_text('["AGENTS.md", "extensions/example/index.ts"]')
+        (self.root/'resources.json').write_text('{"extensions": ["extensions/example"], "files": ["defaults/AGENTS.md"]}')
+        (self.root/'public-files.json').write_text('["AGENTS.md", "defaults/AGENTS.md", "extensions/example/index.ts"]')
 
     def deploy(self, **kwargs):
         setup.deploy(self.root, self.agent, **kwargs)
@@ -239,18 +251,41 @@ class DeploymentTests(unittest.TestCase):
         self.root.rename(self.root.with_name('moved'))
         self.assertEqual(self.target.read_text(), 'old')
 
+    def test_global_instruction_source_migration_preserves_managed_target(self):
+        self.agent.mkdir()
+        target = self.agent/'AGENTS.md'
+        target.write_text('legacy combined instructions')
+        setup.save_state(self.agent, {'AGENTS.md': setup.fingerprint(setup.file_data(self.agent, 'AGENTS.md'))})
+        self.deploy()
+        self.assertEqual(target.read_text(), 'legacy combined instructions')
+        self.deploy(apply=True)
+        self.assertEqual(target.read_text(), 'instructions')
+        self.assertNotIn('project-only', target.read_text())
+        self.assertFalse((self.agent/'defaults').exists())
+
+    def test_locally_edited_global_instructions_block_migration(self):
+        self.deploy(apply=True)
+        target = self.agent/'AGENTS.md'
+        target.write_text('private local preferences')
+        (self.root/'defaults/AGENTS.md').write_text('updated shared preferences')
+        self.source.write_text('updated extension')
+        with self.assertRaisesRegex(ValueError, 'AGENTS.md: managed file was edited locally'):
+            self.deploy(apply=True)
+        self.assertEqual(target.read_text(), 'private local preferences')
+        self.assertEqual(self.target.read_text(), 'old')
+
     def test_web_provider_migration_prunes_old_entrypoint(self):
         old = 'extensions/deepseek-web.ts'
         new = 'extensions/parallel-web.ts'
         (self.root/old).write_text('legacy provider')
-        (self.root/'resources.json').write_text(json.dumps({'extensions': [old]}))
-        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', old]))
+        (self.root/'resources.json').write_text(json.dumps({'extensions': [old], 'files': ['defaults/AGENTS.md']}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', 'defaults/AGENTS.md', old]))
         self.deploy(apply=True)
         self.assertTrue((self.agent/old).exists())
         (self.root/new).write_text('replacement provider')
         (self.root/old).unlink()
-        (self.root/'resources.json').write_text(json.dumps({'extensions': [new]}))
-        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', new]))
+        (self.root/'resources.json').write_text(json.dumps({'extensions': [new], 'files': ['defaults/AGENTS.md']}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', 'defaults/AGENTS.md', new]))
         self.deploy()  # Preview doesn't remove the old tool or create the new one.
         self.assertTrue((self.agent/old).exists())
         self.assertFalse((self.agent/new).exists())
@@ -261,14 +296,14 @@ class DeploymentTests(unittest.TestCase):
     def test_ship_deployment_removes_managed_yolo(self):
         old, new = 'extensions/yolo.ts', 'prompts/ship.md'
         (self.root/old).write_text('old command')
-        (self.root/'resources.json').write_text(json.dumps({'extensions': [old]}))
-        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', old]))
+        (self.root/'resources.json').write_text(json.dumps({'extensions': [old], 'files': ['defaults/AGENTS.md']}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', 'defaults/AGENTS.md', old]))
         self.deploy(apply=True)
         (self.root/old).unlink()
         (self.root/'prompts').mkdir()
         (self.root/new).write_text('commit and push')
-        (self.root/'resources.json').write_text(json.dumps({'prompts': [new]}))
-        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', new]))
+        (self.root/'resources.json').write_text(json.dumps({'prompts': [new], 'files': ['defaults/AGENTS.md']}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', 'defaults/AGENTS.md', new]))
         self.deploy()
         self.assertTrue((self.agent/old).exists())
         self.assertFalse((self.agent/new).exists())
@@ -281,8 +316,8 @@ class DeploymentTests(unittest.TestCase):
         (self.root/'themes').mkdir()
         for name in old:
             (self.root/name).write_text('{"legacy":true}')
-        (self.root/'resources.json').write_text(json.dumps({'themes': old}))
-        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md'] + old))
+        (self.root/'resources.json').write_text(json.dumps({'themes': old, 'files': ['defaults/AGENTS.md']}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', 'defaults/AGENTS.md'] + old))
         self.deploy(apply=True)
         private = b'{"theme":"pnetto-dark","private":"untouched"}\n'
         (self.agent/'settings.json').write_bytes(private)
@@ -291,8 +326,8 @@ class DeploymentTests(unittest.TestCase):
             (self.root/name).unlink()
         for name in selected:
             (self.root/name).write_bytes((ROOT/name).read_bytes())
-        (self.root/'resources.json').write_text(json.dumps({'themes': selected}))
-        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md'] + selected))
+        (self.root/'resources.json').write_text(json.dumps({'themes': selected, 'files': ['defaults/AGENTS.md']}))
+        (self.root/'public-files.json').write_text(json.dumps(['AGENTS.md', 'defaults/AGENTS.md'] + selected))
         self.deploy()
         self.assertTrue(all((self.agent/name).exists() for name in old))
         self.deploy(apply=True)
@@ -313,7 +348,7 @@ class DeploymentTests(unittest.TestCase):
         self.source.write_text('new')
         self.deploy(apply=True)
         self.assertEqual(self.target.read_text(), 'new')
-        (self.root/'resources.json').write_text('{}')
+        (self.root/'resources.json').write_text('{"files": ["defaults/AGENTS.md"]}')
         self.deploy(apply=True)
         self.assertFalse(self.target.exists())
         self.assertEqual(local.read_text(), 'keep')
@@ -321,8 +356,8 @@ class DeploymentTests(unittest.TestCase):
     def test_local_edit_blocks_all_changes(self):
         self.deploy(apply=True)
         self.target.write_text('local edit')
-        (self.root/'AGENTS.md').write_text('new instructions')
-        (self.root/'resources.json').write_text('{}')
+        (self.root/'defaults/AGENTS.md').write_text('new instructions')
+        (self.root/'resources.json').write_text('{"files": ["defaults/AGENTS.md"]}')
         with self.assertRaisesRegex(ValueError, 'edited locally'):
             self.deploy(apply=True)
         self.assertEqual(self.target.read_text(), 'local edit')

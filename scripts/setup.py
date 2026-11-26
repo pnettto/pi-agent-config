@@ -63,7 +63,7 @@ def fingerprint(data):
 def source_files(root):
     approved = set(json.loads((root/'public-files.json').read_text()))
     resources = json.loads((root/'resources.json').read_text())
-    mapping = {'AGENTS.md': 'AGENTS.md'}
+    mapping = {}
     for group, entries in resources.items():
         if group == 'launchers':
             continue
@@ -72,7 +72,7 @@ def source_files(root):
         for name in entries:
             parts = rel(name).parts
             if group == 'files':
-                if name != 'defaults/keybindings.json':
+                if name not in {'defaults/AGENTS.md', 'defaults/keybindings.json'}:
                     raise ValueError(f'Unsupported root resource: {name}')
                 matches = [name] if name in approved else []
             else:
@@ -82,7 +82,7 @@ def source_files(root):
             if not matches:
                 raise ValueError(f'No approved files for resource: {name}')
             for source in matches:
-                target = 'keybindings.json' if group == 'files' else source
+                target = PurePosixPath(source).name if group == 'files' else source
                 if target.casefold() in {p.casefold() for p in mapping}:
                     raise ValueError(f'Duplicate deployment target: {target}')
                 mapping[target_name(target)] = source

@@ -47,7 +47,8 @@ archived and points here.
   via OSC 10/11 and restores configured colors via OSC 110/111 on shutdown or a
   non-mood theme. It never edits terminal configuration files.
 - `sounds/Kalimba.mp3`: self-made notification chime used by `notify.ts`.
-- `AGENTS.md`: agent instructions for maintaining this repo; also deployed to Pi.
+- `AGENTS.md`: project-only maintenance instructions; never deployed.
+- `defaults/AGENTS.md`: shared global preferences, deployed as Pi’s `AGENTS.md`.
 - `setup.sh` / `scripts/setup.py`: preview and copy-based deployment. A local
   `.pi-agent-config-state.json` tracks ownership; it is not publishable.
 - `scripts/pi-launcher.py`: tracked, pre-start home/depth guard for managed Pi.

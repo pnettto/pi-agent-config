@@ -52,6 +52,7 @@
     "prompts/expand.md"
   ],
   "files": [
+    "defaults/AGENTS.md",
     "defaults/keybindings.json"
   ],
   "themes": [

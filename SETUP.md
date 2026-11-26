@@ -16,6 +16,18 @@ ordinary copies; the checkout need not stay in place for Pi to load them.
 `--agent-dir PATH` overrides `PI_CODING_AGENT_DIR` and `~/.pi/agent`, primarily
 for testing. Some extensions assume the default live directory at runtime.
 
+## Instruction files
+
+`defaults/AGENTS.md` supplies the global `~/.pi/agent/AGENTS.md`. The checkout's
+root `AGENTS.md` applies only to this repository and is not deployed. Global
+preferences and project maintenance rules are therefore kept separate.
+
+For an existing managed installation, preview shows an update to the same live
+`AGENTS.md` path; no manual move or state edit is needed. Locally edited managed
+instructions still block deployment: review and back them up before resolving
+the conflict. An interrupted apply must be completed with its original source
+files before switching to this layout.
+
 ## Existing installation
 
 Preview first. An identical regular file is only taken into management with

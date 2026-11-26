@@ -16,10 +16,10 @@ extensions/    Extension source, helpers, and tests (shared panel UI in shared/p
                retro ornament kit in shared/ornament.ts, reversible Markdown hooks in
                shared/markdown-render.ts)
 prompts/       Discussion, answer-length, expansion, report, and shipping templates
-defaults/      Safe settings/models defaults and shared keybindings
+defaults/      Global agent preferences, safe settings/models, and shared keybindings
 themes/        pnetto-dark / pnetto-light themes, plus 21 selected study moods
 sounds/        Kalimba.mp3 notification chime (self-made)
-AGENTS.md      Agent instructions for maintaining this repo
+AGENTS.md      Project-only instructions for maintaining this repo
 SETUP.md       How to set up another computer
 SHARING.md     Development and publication safety rules
 VISUAL-PLAN.md Living plan for the visual refresh (status, decisions, next steps)
@@ -102,6 +102,12 @@ See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 - [Shell deletion approval](#shell-deletion-approval)
 
 ## Answer style and length
+
+`defaults/AGENTS.md` is deployed as Pi's global `~/.pi/agent/AGENTS.md` and holds
+answer style, discuss/act boundaries, validation, and Git approval preferences.
+The checkout's root `AGENTS.md` holds repository-only maintenance rules and is
+not deployed. Pi loads global and applicable project instructions together; see
+[Pi configuration](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/configuration.md#context-files).
 
 Pi defaults to natural, plain-language answers focused on helping you understand
 and decide, not on implementation minutiae. Aim for around 1,000–1,200 characters
