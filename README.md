@@ -148,14 +148,13 @@ arguments. Deploy with `./setup.sh preview` then `./setup.sh apply`, and run
 
 ## Shipping changes
 
-`/ship [notes]` explicitly asks the assistant to review outstanding changes, run
-required checks, commit with a descriptive message, and push the current branch
-to its configured upstream. It includes relevant pre-existing work, excludes
-secrets and local-only files, respects publication allowlists and hooks, and
-reuses passing checks for unchanged content, and corrects harmless command
-mistakes without stopping. Failed checks, permission denials, data risks, or an
-unclear scope/destination still stop the run. No force pushes, history rewriting,
-or deployment commands. A push can still trigger existing CI/deploy automation.
+`/ship [notes]` authorizes committing outstanding project changes and pushing the
+current branch to its configured upstream for that invocation only. The prompt
+keeps the essentials: review intended work, exclude private/generated files,
+preserve unrelated work, run focused required checks, and respect hooks. Failed
+checks or commits, permission denials, data risks, or unclear scope/upstream stop
+the run. No force pushes, history rewriting, Git configuration changes, or
+deployment commands. A push can still trigger existing CI/deploy automation.
 Normal approval gates remain active; this is a prompt, not a Git bypass.
 
 `prompts/ship.md` replaces the removed `/yolo` commit/push/deploy extension.

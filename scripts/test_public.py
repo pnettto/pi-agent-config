@@ -205,8 +205,11 @@ class PublicTests(unittest.TestCase):
         self.assertIn('never use `--no-verify`', content)
         self.assertIn('normal, non-force push', content)
         self.assertIn('reuse passing checks for unchanged content', content)
-        self.assertIn('Correct harmless command mistakes and continue', content)
-        self.assertIn('Stop for failed validation/hooks', content)
+        self.assertIn('Stop on failed checks/commit', content)
+        self.assertIn('permission denial, data risks, or unclear scope/upstream', content)
+        self.assertIn('no history rewriting or Git configuration changes', content)
+        self.assertIn('preserve unrelated work', content)
+        self.assertLess(len(content.split()), 150)
         self.assertNotIn('extensions/yolo.ts', files)
         self.assertFalse((ROOT/'extensions/yolo.ts').exists())
 
