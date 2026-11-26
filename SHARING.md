@@ -29,7 +29,9 @@ archived and points here.
 - `scripts/sandbox-spike.sh`: macOS check of `sandbox-exec` behavior on disposable
   `/tmp` fixtures, plus optional timing of a real workflow. Not deployed.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
-  `/talk` and its aliases provide discussion guidance; `/ship` requests reviewed
+  `/talk` and its aliases provide discussion guidance; `/nano` (`/sentence`),
+  `/mini`, `/short`, `/long`, and `/expand` guide answer length and detail.
+  `/ship` requests reviewed
   commit-and-push work without a deployment step or approval bypass. The former
   `extensions/yolo.ts` is retired and removed by managed deployment.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.

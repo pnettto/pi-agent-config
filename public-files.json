@@ -198,5 +198,11 @@
   "prompts/chat.md",
   "prompts/brainstorm.md",
   "prompts/ask.md",
-  "prompts/ship.md"
+  "prompts/ship.md",
+  "prompts/nano.md",
+  "prompts/sentence.md",
+  "prompts/mini.md",
+  "prompts/short.md",
+  "prompts/long.md",
+  "prompts/expand.md"
 ]

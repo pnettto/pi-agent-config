@@ -140,7 +140,8 @@ class PublicTests(unittest.TestCase):
         files = setup.source_files(ROOT)
         canonical = (ROOT/'prompts/talk.md').read_text().split('---', 2)[2]
         self.assertIn('$ARGUMENTS', canonical)
-        self.assertIn('Never offer follow-ups', canonical)
+        self.assertNotIn('Never offer follow-ups', canonical)
+        self.assertIn('Offer useful follow-ups', canonical)
         self.assertIn('Discuss rather than execute', canonical)
         for name in ('talk', 'discuss', 'chat', 'brainstorm', 'ask'):
             path = f'prompts/{name}.md'
@@ -149,6 +150,39 @@ class PublicTests(unittest.TestCase):
                 content = files[path][0].decode()
                 self.assertTrue(content.startswith('---\ndescription: '))
                 self.assertEqual(content.split('---', 2)[2], canonical)
+
+    def test_answer_style_prompts_are_short_approved_and_deployed(self):
+        files = setup.source_files(ROOT)
+        expected = {
+            'nano': 'exactly one sentence',
+            'sentence': 'exactly one sentence',
+            'mini': 'one paragraph, or a short bullet list',
+            'short': 'at most three paragraphs',
+            'long': 'thorough, detailed answer',
+            'expand': 'Expand on the topic being discussed',
+        }
+        bodies = {}
+        for name, instruction in expected.items():
+            with self.subTest(command=name):
+                content = files[f'prompts/{name}.md'][0].decode()
+                self.assertTrue(content.startswith('---\ndescription: '))
+                body = content.split('---', 2)[2]
+                self.assertIn(instruction, body)
+                self.assertIn('$ARGUMENTS', body)
+                self.assertIn('current topic if none is given', body)
+                self.assertIn('for this reply', body)
+                self.assertLess(len(body.split()), 65)
+                bodies[name] = body
+        self.assertEqual(bodies['nano'], bodies['sentence'])
+
+    def test_default_style_allows_helpful_followups_without_execution(self):
+        content = setup.source_files(ROOT)['AGENTS.md'][0].decode()
+        self.assertIn('Talk to me like a person', content)
+        self.assertIn('I can use `/expand`', content)
+        self.assertIn('Offer useful follow-ups', content)
+        self.assertNotIn('Never offer follow-ups', content)
+        self.assertIn('wait for an explicit request before acting', content)
+        self.assertNotIn('or offer follow-ups', (ROOT/'prompts/ship.md').read_text())
 
     def test_ship_replaces_yolo_without_deployment_or_gate_bypasses(self):
         files = setup.source_files(ROOT)

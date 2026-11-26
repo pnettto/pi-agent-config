@@ -225,3 +225,9 @@
 
 !/extensions/gondolin/web-panel.ts
 !/extensions/tests/gondolin-web-panel.test.mjs
+!/prompts/nano.md
+!/prompts/sentence.md
+!/prompts/mini.md
+!/prompts/short.md
+!/prompts/long.md
+!/prompts/expand.md

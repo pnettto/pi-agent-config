@@ -15,7 +15,7 @@ live directory as ordinary files.
 extensions/    Extension source, helpers, and tests (shared panel UI in shared/panel.ts,
                retro ornament kit in shared/ornament.ts, reversible Markdown hooks in
                shared/markdown-render.ts)
-prompts/       Shared prompt templates
+prompts/       Discussion, answer-length, expansion, report, and shipping templates
 defaults/      Safe settings/models defaults and shared keybindings
 themes/        pnetto-dark / pnetto-light themes, plus 21 selected study moods
 sounds/        Kalimba.mp3 notification chime (self-made)
@@ -90,6 +90,7 @@ See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 
 ## Contents
 
+- [Answer style and length](#answer-style-and-length)
 - [Discussion prompts](#discussion-prompts)
 - [Shipping changes](#shipping-changes)
 - [Extensions](#extensions)
@@ -100,13 +101,37 @@ See [SETUP.md](SETUP.md) for migration, optional defaults, and recovery.
 - [File viewer keys in Apple Terminal](#file-viewer-keys-in-apple-terminal)
 - [Shell deletion approval](#shell-deletion-approval)
 
+## Answer style and length
+
+Pi defaults to natural, plain-language answers focused on helping you understand
+and decide, not on implementation minutiae. Aim for around 1,000–1,200 characters
+when complexity warrants it; shorter is better. This is a soft guide, not a
+minimum or hard limit, and explicit length requests and essential caveats take
+priority. Use `/expand` for more detail. Useful follow-ups and next steps are
+welcome, without a routine closing invitation on every answer.
+
+| Command | Answer style |
+|---|---|
+| `/nano`, `/sentence` | Exactly one sentence |
+| `/mini` | One paragraph, or a short bullet list if clearer |
+| `/short` | Concise, at most three paragraphs; lists or tables when helpful |
+| `/long` | Thorough and detailed, while staying readable |
+| `/expand` | More detail and explanation on the topic being discussed |
+
+Each accepts an optional request (for example, `/mini explain this diff`), or uses
+the current topic when invoked alone. These short templates guide the current
+reply, not a persistent mode or an enforced output limit. `/sentence` has the
+same prompt body as `/nano`. Deploy with `./setup.sh preview` then
+`./setup.sh apply`, and run `/reload` in an active Pi session. See Pi's
+[prompt template documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md).
+
 ## Discussion prompts
 
 `/talk [topic]` explores any topic with clear, concise, plain-language answers
 focused on understanding options, trade-offs, and decisions. `/discuss`, `/chat`,
-`/brainstorm`, and `/ask` are equivalent aliases. No follow-up offers or closing
-questions; missing details are handled with explicit assumptions. Discussion is
-non-executing unless you explicitly ask for action. With no topic, the assistant
+`/brainstorm`, and `/ask` are equivalent aliases. Useful follow-ups and clarifying
+questions are welcome; reasonable assumptions avoid unnecessary back-and-forth.
+Discussion is non-executing unless you explicitly ask for action. With no topic, the assistant
 briefly acknowledges discussion mode. These are ordinary prompt templates, not
 a separate model, session, or hard tool restriction; subsequent explicit requests
 can change the conversation's direction.
