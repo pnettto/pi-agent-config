@@ -119,7 +119,7 @@ welcome, without a routine closing invitation on every answer.
 | Command | Answer style |
 |---|---|
 | `/nano`, `/sentence` | Exactly one sentence |
-| `/mini` | One paragraph, or a short bullet list if clearer |
+| `/mini`, `/paragraph` | One paragraph, or a short bullet list if clearer |
 | `/short` | Concise, at most three paragraphs; lists or tables when helpful |
 | `/long` | Thorough and detailed, while staying readable |
 | `/expand` | More detail and explanation on the topic being discussed |
@@ -127,7 +127,7 @@ welcome, without a routine closing invitation on every answer.
 Each accepts an optional request (for example, `/mini explain this diff`), or uses
 the current topic when invoked alone. These short templates guide the current
 reply, not a persistent mode or an enforced output limit. `/sentence` has the
-same prompt body as `/nano`. Deploy with `./setup.sh preview` then
+same prompt body as `/nano`; `/paragraph` has the same body as `/mini`. Deploy with `./setup.sh preview` then
 `./setup.sh apply`, and run `/reload` in an active Pi session. See Pi's
 [prompt template documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/prompt-templates.md).
 

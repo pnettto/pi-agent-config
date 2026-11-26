@@ -167,6 +167,7 @@ class PublicTests(unittest.TestCase):
             'nano': 'exactly one sentence',
             'sentence': 'exactly one sentence',
             'mini': 'one paragraph, or a short bullet list',
+            'paragraph': 'one paragraph, or a short bullet list',
             'short': 'at most three paragraphs',
             'long': 'thorough, detailed answer',
             'expand': 'Expand on the topic being discussed',
@@ -184,6 +185,7 @@ class PublicTests(unittest.TestCase):
                 self.assertLess(len(body.split()), 65)
                 bodies[name] = body
         self.assertEqual(bodies['nano'], bodies['sentence'])
+        self.assertEqual(bodies['mini'], bodies['paragraph'])
 
     def test_default_style_allows_helpful_followups_without_execution(self):
         content = setup.source_files(ROOT)['AGENTS.md'][0].decode()

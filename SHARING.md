@@ -30,7 +30,7 @@ archived and points here.
   `/tmp` fixtures, plus optional timing of a real workflow. Not deployed.
 - `prompts/`: shared prompt templates, never generated reports or personal context.
   `/talk` and its aliases provide discussion guidance; `/nano` (`/sentence`),
-  `/mini`, `/short`, `/long`, and `/expand` guide answer length and detail.
+  `/mini` (`/paragraph`), `/short`, `/long`, and `/expand` guide answer length and detail.
   `/ship` requests reviewed
   commit-and-push work without a deployment step or approval bypass. The former
   `extensions/yolo.ts` is retired and removed by managed deployment.
