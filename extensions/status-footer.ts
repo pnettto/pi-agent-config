@@ -1,7 +1,7 @@
 /**
  * Status Footer — a richer, prettier status bar.
  *
- * Line 1:  📁 cwd  ⎇ branch ✚dirty ↑ahead ↓behind · session name        ⠹ editing main.ts · ⏱ 12m (active time; frozen when idle)
+ * Line 1:  📁 folder name  ⎇ branch ✚dirty ↑ahead ↓behind · session name        ⠹ editing main.ts · ⏱ 12m (active time; frozen when idle)
  * Line 2:  ◔ ▰▰▰▱▱▱▱▱▱▱ 31% 62k/200k   ↑12k ↓3.1k ⚡92% $0.42 ▁▃█▂▅      ● claude-opus-4-8 · high
  *          (HUD: the context bar heats up in stepped xterm-256 bands, success → warning → error;
  *           the sparkline shows cost per prompt for the last few prompts)
@@ -37,11 +37,6 @@ const fmtDur = (ms: number) => {
 	if (m < 1) return `${Math.floor(ms / 1000)}s`;
 	if (m < 60) return `${m}m`;
 	return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
-};
-
-const shortCwd = (cwd: string) => {
-	const home = process.env.HOME;
-	return home && cwd.startsWith(home) ? `~${cwd.slice(home.length)}` : cwd;
 };
 
 const SLOTS = 10;
@@ -203,9 +198,8 @@ export default function (pi: ExtensionAPI) {
 					const lines: string[] = [];
 
 					// ── line 1: where + activity ──────────────────────────────
-					const project = basename(cx.cwd);
-					const parent = shortCwd(cx.cwd).slice(0, -project.length);
-					let l1 = `${c("accent", "📁")} ${c("dim", parent)}${theme.bold(c("text", project))}`;
+					const project = basename(cx.cwd) || cx.cwd;
+					let l1 = `${c("accent", "📁")} ${theme.bold(c("text", project))}`;
 
 					const branch = git.branch ?? footerData.getGitBranch();
 					if (branch) {

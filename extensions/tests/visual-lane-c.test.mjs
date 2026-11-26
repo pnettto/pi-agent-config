@@ -50,6 +50,22 @@ test('footer: context bar heats up in stepped bands; cost sparkline per prompt',
 	} finally { footer.dispose(); }
 });
 
+test('footer: shows only the folder name, with a root fallback', async () => {
+	for (const [cwd, label] of [
+		['/Users/example/Development/pi-agent-config', 'pi-agent-config'],
+		['/Users/example/Development/pi-agent-config/', 'pi-agent-config'],
+		['/work/项目', '项目'],
+		['/', '/'],
+	]) {
+		const footer = await mountFooter(host, theme, { cwd });
+		try {
+			const line = strip(footer.render(120)[0]);
+			assert.ok(line.startsWith(`📁 ${label} ⎇`), line);
+			assert.ok(!line.includes('/Users/') && !line.includes('/work/'), line);
+		} finally { footer.dispose(); }
+	}
+});
+
 // Card path: TUI mode routes through ctx.ui.custom; keys drive the same choices.
 const ENTER = '\r', ESC = '\x1b', DOWN = '\x1b[B', UP = '\x1b[A';
 let sessions = 0;

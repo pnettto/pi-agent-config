@@ -15,13 +15,13 @@ const entries = [
 ];
 
 /** Mount status-footer with mock session data; returns the footer component (call dispose()). */
-export async function mountFooter(host, theme, { percent = 72, tokens = 144000 } = {}) {
+export async function mountFooter(host, theme, { percent = 72, tokens = 144000, cwd = '/work/pi-agent-config' } = {}) {
 	const { default: footer } = await jiti.import('../status-footer.ts');
 	const handlers = new Map();
 	footer({ on: (n, h) => handlers.set(n, h), registerCommand() {}, getSettings: () => ({}), getThinkingLevel: () => 'high',
 		exec: async () => ({ code: 1, stdout: '' }) });
 	let factory;
-	const ctx = { mode: 'tui', cwd: '/work/pi-agent-config', model: { id: 'claude-opus-5-5', contextWindow: 200000, reasoning: true },
+	const ctx = { mode: 'tui', cwd, model: { id: 'claude-opus-5-5', contextWindow: 200000, reasoning: true },
 		getContextUsage: () => ({ percent, tokens, contextWindow: 200000 }),
 		sessionManager: { getEntries: () => entries, getSessionId: () => 'lane-c', getLeafId: () => 'leaf', getSessionName: () => 'visual refresh' },
 		ui: { setFooter: f => { factory = f; } } };
