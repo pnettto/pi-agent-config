@@ -8,7 +8,8 @@ import {
   visibleWidth,
 } from "@earendil-works/pi-tui";
 import { aroundMarkdownRender } from "./markdown-render";
-import { moodByName } from "./mood-catalog";
+import { moodByName, THINKING_LABEL } from "./mood-catalog";
+import { borderBands, gradient } from "./ornament";
 
 const padLine = (text: string, width: number) =>
   text + " ".repeat(Math.max(0, width - visibleWidth(text)));
@@ -44,8 +45,13 @@ export function moodLines(
   const fit = (s: string) => truncateToWidth(s, width);
   const rule = mood.frame === "double" ? "═" : mood.frame === "log" ? "┄" : "─";
   const label = fit(`${mood.frame === "ledger" ? "§ " : ""}${title}`);
+  // Thinking headings use the mood theme's own accent gradient (as the collapsed
+  // label does), falling back to plain thinking ink without concrete colours.
+  const bands = thinking ? borderBands(theme) : [];
   const heading = thinking
-    ? theme.style(label, { fg: ink, bold: true })
+    ? bands.length
+      ? theme.style(gradient(label, bands), { bold: true })
+      : theme.style(label, { fg: ink, bold: true })
     : theme.fg("accent", label);
   const edge = (text: string) =>
     thinking ? theme.style(text, { fg: ink }) : theme.fg("accent", text);
@@ -169,7 +175,7 @@ export function installMoodRendering(pi: ExtensionAPI) {
             if (mood.name === "darkroom") {
               lines = lines.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""));
             }
-            return moodLines(theme, lines, width, mood.thought, true);
+            return moodLines(theme, lines, width, THINKING_LABEL, true);
           }
           // Explicit conversation background makes light palettes readable even in a
           // dark terminal; this paints message rows, not terminal settings or OSC state.

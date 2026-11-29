@@ -38,7 +38,7 @@
 │     Lavender Letterpress   ████  │                                                                                   │
 │     Redline                ████  │  › Make the empty state feel calmer.                                              │
 │     Ocean Depths           ████  │                                                                                   │
-│     Chalkboard             ████  │ 02 / Undercurrent                                                                 │
+│     Chalkboard             ████  │ ░▒▓ thinking ▓▒░                                                                  │
 │     Risograph              ████  │ │ Sample plan: inspect the component, soften the copy, then check the tests.      │
 │     Punch Card             ████  │                                                                                   │
 │     Porcelain              ████  │  ◌ bash npm test · running                                                        │
@@ -65,7 +65,7 @@
 │     Lavender Letterpress   ████  │                                                                                                                                               │
 │     Redline                ████  │  › Make the empty state feel calmer.                                                                                                          │
 │     Ocean Depths           ████  │                                                                                                                                               │
-│     Chalkboard             ████  │ 02 / Undercurrent                                                                                                                             │
+│     Chalkboard             ████  │ ░▒▓ thinking ▓▒░                                                                                                                              │
 │     Risograph              ████  │ │ Sample plan: inspect the component, soften the copy, then check the tests.                                                                  │
 │     Punch Card             ████  │                                                                                                                                               │
 │     Porcelain              ████  │  ◌ bash npm test · running                                                                                                                    │
@@ -114,7 +114,7 @@
 │     Amber Terminal         ████  │                                                                                   │
 │     Candy Shop             ████  │  › Make the empty state feel calmer.                                              │
 │     Blueprint              ████  │                                                                                   │
-│     Zen Ink                ████  │ Margin note                                                                       │
+│     Zen Ink                ████  │ ░▒▓ thinking ▓▒░                                                                  │
 │     Field Notes            ████  │ ───────────────────────────────────────────────────────────────────────────────── │
 │     Lavender Letterpress   ████  │ Sample plan: inspect the component, soften the copy, then check the tests.        │
 │     Redline                ████  │ ───────────────────────────────────────────────────────────────────────────────── │
@@ -140,7 +140,7 @@
 │ ›   Newsprint              ████  │                                                                                                                                               │
 │     Amber Terminal         ████  │  › Make the empty state feel calmer.                                                                                                          │
 │     Candy Shop             ████  │                                                                                                                                               │
-│     Blueprint              ████  │ Margin note                                                                                                                                   │
+│     Blueprint              ████  │ ░▒▓ thinking ▓▒░                                                                                                                              │
 │     Zen Ink                ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 │     Field Notes            ████  │ Sample plan: inspect the component, soften the copy, then check the tests.                                                                    │
 │     Lavender Letterpress   ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │

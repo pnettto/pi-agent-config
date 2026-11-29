@@ -1,5 +1,5 @@
 {
-  "hideThinkingBlock": true,
+  "hideThinkingBlock": false,
   "quietStartup": "header",
   "cacheWarming": "idle",
   "editorPaddingX": 2,

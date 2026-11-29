@@ -200,7 +200,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 |---|---|
 | `prose-width.ts` | Experimental, deterministic assistant prose/thinking display width; `/extensions` → Settings → Prose width selects 80 (default), 100, 120, or Off. Adapts to narrower terminals. Top-level code blocks and tables retain terminal width; nested blocks inherit the prose limit. Display-only, including streaming/history; user messages and tools unchanged. Uses Pi 1.5.2 private Markdown methods, with a shared reversible render dispatcher so mood/prose adapters unload safely in either order; `/reload` to activate. |
 | `status-footer.ts` | Richer status bar (git, context, cost, model) with a stepped heat context bar and a cost-per-prompt sparkline |
-| `thinking-label.ts` | Mood-specific collapsed thinking labels (Ctrl+T); original gradient retained for non-mood themes |
+| `thinking-label.ts` | `░▒▓ thinking ▓▒░` heads every thinking block, collapsed (Ctrl+T) or expanded; always in the active theme's accent gradient (so it follows the mood), on the mood's thinking background |
 | `session-time-limit.ts` | Per-prompt wall-clock time budget |
 | `notify.ts` | Chime + random tab-title emoji when pi is done or needs permission; background-summarized (cheapest available model) task topic as the tab title and a dimmed "Currently working on" line above the input |
 | `clear-on-quit.ts` | Clears the terminal on exit |
