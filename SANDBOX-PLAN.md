@@ -56,7 +56,10 @@ The agent can then use the file (for example, a command that loads `.env`) witho
 the keys entering the model context. This is best effort: it catches verbatim values,
 not encoded or transformed ones. The prompt says so.
 
-**Approval choices:** `Allow for this session` · `Always allow (this project)` · `Deny`.
+**Approval choices:** `Allow once` · `Allow for this session` · `Always allow (this project)` · `Deny`.
+"Allow once" grants the paths only to the next run of the exact same bash command
+(or lets one file-tool call through). Session grants for devices (`/dev/…`) are
+always the exact node, never a folder.
 "Always" is stored in a local-only file, `~/.pi/agent/sandbox.json`. That file is never
 in the repo, so a cloned project cannot grant itself access. No answer, cancel, or
 no UI (print/RPC without UI) all mean deny.
@@ -75,8 +78,10 @@ hard link is a documented gap, the same as Anthropic's sandbox-runtime on macOS.
 2. Run each command as `sandbox-exec -f <profile> <shell> -c <cmd>`, plugged in
    through `createBashTool(cwd, { operations })`, the same mechanism Gondolin uses.
 3. Collect violations for that command from a single per-session
-   `log stream --style ndjson` filtered on the tag. If that turns out to be
-   unreliable, fall back to spotting `Operation not permitted` in the output.
+   `log stream --style ndjson` filtered on the tag. *Implemented fallback* (device
+   denials such as serial ports were seen without a log entry): when the output says
+   `Operation not permitted`, wait once more for the log, then treat absolute/`~`
+   paths on those lines as violations if the current policy would block them.
 4. If there were violations: show one prompt listing the blocked operations and
    paths. If approved, add grants, rebuild the profile, and append to the tool result:
    *"Blocked: write ~/.foo. The user approved it; rerun if still needed (the first

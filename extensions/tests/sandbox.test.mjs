@@ -171,7 +171,7 @@ import { execFileSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { shellQuote, wrapCommand } from "../sandbox/profile.ts";
-import { describeViolations, parseLogLine, startViolationLog } from "../sandbox/violations.ts";
+import { describeViolations, mentionsEperm, parseLogLine, pathsFromEperm, startViolationLog } from "../sandbox/violations.ts";
 
 test("wrapCommand survives quotes, newlines and $ in both command and profile", () => {
 	const command = `echo "it's $HOME" && printf '%s\\n' a'b\nprintf done`;
@@ -212,6 +212,17 @@ test("violation log groups by command tag, dedupes and becomes ready on first li
 	assert.deepEqual((await log.take("pi-sbx-ab-1", 5)), []);
 	assert.deepEqual((await log.take("pi-sbx-ab-2", 5)).map((v) => `${v.op} ${v.path}`), ["read /p/.env"]);
 	log.stop();
+});
+
+test("pathsFromEperm: targets of 'Operation not permitted' lines, not the program or other lines", () => {
+	const esptool = "A fatal error occurred: Could not open /dev/cu.usbserial-2110, the port is busy or doesn't exist.\n([Errno 1] could not open port /dev/cu.usbserial-2110: [Errno 1] Operation not permitted: '/dev/cu.usbserial-2110')";
+	assert.ok(mentionsEperm(esptool));
+	assert.deepEqual(pathsFromEperm(esptool), ["/dev/cu.usbserial-2110"]);
+	assert.deepEqual(pathsFromEperm("/bin/bash: line 1: /Users/me/.zshrc: Operation not permitted"), ["/Users/me/.zshrc"]);
+	assert.deepEqual(pathsFromEperm("Error: EPERM: operation not permitted, open '/Users/me/My Docs/a.txt'"), ["/Users/me/My Docs/a.txt"]);
+	assert.deepEqual(pathsFromEperm("PermissionError: [Errno 1] Operation not permitted: '~/x'"), ["~/x"]);
+	assert.deepEqual(pathsFromEperm("wrote /Users/me/out\nerror: Operation not permitted (os error 1)"), []);
+	assert.equal(mentionsEperm("Permission denied: /x"), false);
 });
 
 test("describeViolations is concise and uses ~", () => {
@@ -380,6 +391,9 @@ test("session grants widen outside writes to a safe folder, otherwise stay exact
 		`${root}/AGENTS.md`, // inside the project
 	]) assert.equal(g(path), path, path);
 	assert.equal(g(`${home}/Documents/a/.env`, "read"), `${home}/Documents/a/.env`);
+	// Devices: never all of /dev (or a subfolder of it), always the exact node.
+	assert.equal(write("/dev/cu.usbserial-2110"), "ask");
+	for (const path of ["/dev/cu.usbserial-2110", "/dev/tty.usbmodem1101", "/dev/disk4s1", "/dev/fd/9/x"]) assert.equal(g(path), path, path);
 
 	assert.deepEqual(coveringItems([{ op: "write", path: "/opt/homebrew/x" }, { op: "write", path: `${home}/Library/Audio/Plug-Ins/VST3` }], input), ["toolchains", "plugins"]);
 	assert.deepEqual(coveringItems([{ op: "write", path: `${root}/plugins/JUCE/.git` }], input), ["nested-git"]);

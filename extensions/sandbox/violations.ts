@@ -78,6 +78,40 @@ function defaultSpawn(tagPrefix: string): ChildProcess {
 	});
 }
 
+const EPERM = /Operation not permitted|\bEPERM\b|\[Errno 1\]/i;
+
+/** Does command output report a permission error (what a Seatbelt denial looks like to the program)? */
+export const mentionsEperm = (text: string): boolean => EPERM.test(text);
+
+const QUOTED = /(['"\u2018\u201c])((?:~\/|\/)[^'"\u2019\u201d]*)['"\u2019\u201d]/g;
+const BARE = /(^|[\s(=[<,])((?:~\/|\/)[^\s'"\u2019\u201d)\]>,]*)/g;
+
+/**
+ * Fallback when the log has nothing: absolute or ~ paths on output lines that
+ * report "Operation not permitted". The caller keeps only those the policy would
+ * deny, so ordinary permission errors inside allowed places never prompt.
+ */
+export function pathsFromEperm(text: string): string[] {
+	const found = new Set<string>();
+	for (const line of text.split("\n")) {
+		if (!EPERM.test(line)) continue;
+		const hits: { path: string; at: number }[] = [];
+		// Quoted first, so paths with spaces survive (Python: '/Users/me/My Docs/x').
+		const rest = line.replace(QUOTED, (match, _open, path, at) => {
+			hits.push({ path, at });
+			return " ".repeat(match.length);
+		});
+		for (const match of rest.matchAll(BARE)) hits.push({ path: match[2], at: match.index! + match[1].length });
+		// "/bin/bash: line 1: /x: Operation not permitted": the leading program is not the target.
+		const targets = hits.length > 1 ? hits.filter((hit) => hit.at > 0) : hits;
+		for (const { path } of targets) {
+			const clean = path.replace(/[:.,;]+$/, "");
+			if (clean.length > 1 && clean !== "~/") found.add(clean);
+		}
+	}
+	return [...found];
+}
+
 /** Tool-result note for the model; undefined when nothing was blocked. */
 export function describeViolations(violations: Violation[], home: string): string | undefined {
 	if (violations.length === 0) return undefined;

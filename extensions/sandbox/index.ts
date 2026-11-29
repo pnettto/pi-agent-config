@@ -9,7 +9,9 @@
  * `pi` (Gondolin) is unaffected; `--no-sandbox` opts out; user `!` commands are
  * not sandboxed. Design: SANDBOX-PLAN.md.
  *
- * "Allow for this session" on an outside write grants its folder (sessionGrantPath),
+ * "Allow once" lets only the next run of the exact same command (or this one file
+ * tool call) through. "Allow for this session" on an outside write grants its
+ * folder (sessionGrantPath; devices stay exact),
  * and `/perms sandbox:<item>` (toolchains, plugins, nested-git, outside-writes)
  * opens whole groups of write locations until the session ends.
  */
@@ -28,15 +30,16 @@ import {
 } from "./policy.ts";
 import { loadSecrets, maskDeep, type SecretCache } from "./mask.ts";
 import { buildProfile, SANDBOX_EXEC, wrapCommand } from "./profile.ts";
-import { describeViolations, startViolationLog, type ViolationLog } from "./violations.ts";
+import { describeViolations, mentionsEperm, pathsFromEperm, startViolationLog, type Violation, type ViolationLog } from "./violations.ts";
 import { panelSelect } from "../shared/dialogs.ts";
 import { executeLocal, registerRuntime } from "../audit/runtime.mjs";
 
 type Request = { op: Op; path: string };
-type Choice = "deny" | "session" | "perms" | "always" | "unsandboxed";
+type Choice = "deny" | "once" | "session" | "perms" | "always" | "unsandboxed";
 
 const CHOICES: Record<string, Choice> = {
 	Deny: "deny",
+	"Allow once": "once",
 	"Allow for this session": "session",
 	"Always allow (this project)": "always",
 	"Run this command unsandboxed once": "unsandboxed",
@@ -115,6 +118,8 @@ export default function (pi: ExtensionAPI) {
 	let always = loadAlways(alwaysFile, root);
 	const grants = (): Grants => ({ read: [...always.read, ...session.read], write: [...always.write, ...session.write] });
 	const unsandboxedOnce = new Set<string>();
+	/** "Allow once" grants, used by the next run of exactly this command only. */
+	const allowedOnce = new Map<string, Grants>();
 	const sessionId = `pi-sbx-${randomBytes(4).toString("hex")}`;
 	let commands = 0;
 	let log: ViolationLog | undefined;
@@ -143,7 +148,7 @@ export default function (pi: ExtensionAPI) {
 			for (const item of coveringItems(requests, input) ?? []) grantPerm(ctx, "sandbox", item);
 			return;
 		}
-		if (choice !== "session" && choice !== "always") return;
+		if (choice !== "session" && choice !== "always") return; // "once" is handled by the caller
 		const target = choice === "always" ? always : session;
 		for (const { op, path: requested } of requests) {
 			const path = choice === "session" ? sessionGrantPath(op, requested, input) : requested;
@@ -206,6 +211,33 @@ export default function (pi: ExtensionAPI) {
 		unavailable = "stopped";
 	});
 
+	const toGrants = (requests: Request[]): Grants => ({
+		read: requests.filter((r) => r.op === "read").map((r) => r.path),
+		write: requests.filter((r) => r.op === "write").map((r) => r.path),
+	});
+
+	/**
+	 * Fallback for denials the log never delivered (seen with device files): paths
+	 * that the output says were "Operation not permitted" and that this command's
+	 * policy would block. Secret reads first, otherwise a write.
+	 */
+	function violationsFromOutput(output: string, known: Violation[], active: typeof rules, effective: Grants): Violation[] {
+		const found: Violation[] = [];
+		for (const raw of pathsFromEperm(output)) {
+			let path: string;
+			try {
+				path = canonical(raw, root, home);
+			} catch {
+				continue;
+			}
+			const op: Op | undefined =
+				decide("read", path, active, effective) === "ask" ? "read" : decide("write", path, active, effective) === "ask" ? "write" : undefined;
+			if (!op || [...known, ...found].some((v) => v.path === path)) continue;
+			found.push({ process: "reported in output", op, operation: op === "read" ? "file-read-data" : "file-write-data", path });
+		}
+		return found;
+	}
+
 	pi.registerTool({
 		...baseBash,
 		async execute(id, params, signal, onUpdate, ctx) {
@@ -213,7 +245,12 @@ export default function (pi: ExtensionAPI) {
 			if (unsandboxedOnce.delete(params.command)) return baseBash.execute(id, params, signal, onUpdate, ctx);
 
 			const tag = `${sessionId}-${++commands}`;
-			const profile = buildProfile(rulesFor(ctx), grants(), tag);
+			const once = allowedOnce.get(params.command);
+			allowedOnce.delete(params.command);
+			const current = grants();
+			const effective: Grants = { read: [...current.read, ...(once?.read ?? [])], write: [...current.write, ...(once?.write ?? [])] };
+			const activeRules = rulesFor(ctx);
+			const profile = buildProfile(activeRules, effective, tag);
 			// Python would otherwise try to write bytecode next to Homebrew's stdlib on every run.
 			const tool = createBashToolDefinition(root, {
 				spawnHook: (spawn) => ({ ...spawn, env: { PYTHONDONTWRITEBYTECODE: "1", ...spawn.env }, command: wrapCommand(spawn.command, profile) }),
@@ -227,14 +264,25 @@ export default function (pi: ExtensionAPI) {
 			}
 
 			const violations = await log.take(tag);
+			const output = [
+				...(result?.content ?? []).map((part) => (part.type === "text" ? part.text : "")),
+				failure instanceof Error ? failure.message : "",
+			].join("\n");
+			if (mentionsEperm(output)) {
+				// The log may lag under load; give it one more chance before guessing from output.
+				if (violations.length === 0) violations.push(...(await log.take(tag, 750)));
+				violations.push(...violationsFromOutput(output, violations, activeRules, effective));
+			}
 			let note = describeViolations(violations, home);
 			if (note && !signal?.aborted) {
 				const requests = violations.map(({ op, path }) => ({ op, path }));
 				const choice = await ask(ctx, "Sandbox blocked this command from:", requests, true);
 				grant(ctx, choice, requests);
 				if (choice === "unsandboxed") unsandboxedOnce.add(params.command);
+				if (choice === "once") allowedOnce.set(params.command, toGrants(requests));
 				note += {
 					deny: "\nThe user denied this access. Do not work around the sandbox; continue without it or explain what you need.",
+					once: "\nThe user allowed these paths once, for the next run of this exact command only. Rerun it unchanged if still needed (the first run may have partly completed); any other command will be blocked again.",
 					session: "\nThe user has now allowed these paths. Rerun only what is still needed; the first run may have partly completed.",
 					perms: "\nThe user has now allowed these paths. Rerun only what is still needed; the first run may have partly completed.",
 					always: "\nThe user has now allowed these paths. Rerun only what is still needed; the first run may have partly completed.",
