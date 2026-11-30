@@ -1,66 +1,40 @@
 # Gondolin
 
-## GitHub credentials and raw Git
+## Git/GitHub execution policy
 
-The host-credentials instruction originates in `index.ts` → `describeSandbox()`
-and is injected by `before_agent_start`; it is not an upstream Pi instruction.
-`credentials.ts` supplies guest placeholders and brokers approved outbound HTTPS
-requests. `GH_TOKEN` provides host-backed GitHub credentials **inside Gondolin**,
-not host-shell execution. Raw Git does not automatically use `GH_TOKEN`, macOS
-Keychain credentials or host Git configuration. A username alone is not authentication.
+Use **Git inside the VM for local repository work**: status, diffs, history,
+staging, commits, and other explicitly authorized local changes.
 
-### Supported mechanism
+Use **Pi's GitHub account flow outside the VM for remote operations**: fetch,
+clone, pull, push, remote queries, GitHub API calls, and network operations
+spawned by hooks. Do not fall back to guest Git/gh or the Gondolin credential
+proxy, even when guest credentials are configured. Push still requires explicit
+push authorization; commit approval alone is not push approval.
 
-VM startup configures this helper in the guest's `/etc/gitconfig`:
+If the outside-VM account flow is not exposed in the agent's available tools,
+the agent must ask the user to enable/select it or perform the remote step.
+Account selection is not host-shell permission. Do not invent an unavailable
+tool or bypass sandbox or credential approval. Keep required hooks enabled;
+if a hook needs remote access unavailable through the approved account flow,
+stop and report the blocker instead of disabling the hook or using guest access.
 
-```sh
-git config --system credential.https://github.com.helper '!gh auth git-credential'
-```
+The sandbox instruction originates in `index.ts` → `describeSandbox()` and is
+injected by `before_agent_start`; the matching global preference lives in
+`defaults/AGENTS.md`. This policy is agent guidance, not a new account tool or a
+network enforcement mechanism. It does not expose outside-VM execution by itself.
 
-For an `https://github.com/OWNER/REPO.git` remote, Git invokes the guest `gh`
-helper. The helper reads the guest `GH_TOKEN` placeholder and returns it as the
-password. Git sends HTTP Basic authentication; Gondolin decodes its
-`username:password` header and substitutes the real host token **after approval**.
-The real token stays out of the guest. This is the supported raw Git credential
-mechanism, not a guarantee of repository access or sufficient token permissions.
-SSH authentication is not configured by this broker.
+### Existing guest credential plumbing
 
-Evidence: the startup setup in `index.ts`, Basic-header detection and approval in
-`credentials.ts`, `gh auth git-credential --help`, and the installed Gondolin
-0.14.0 package's `README.md` and `dist/src/http/hooks.js` (Basic-header placeholder
-substitution). A local helper check with a synthetic token confirms placeholder
-password output; it does not validate a live authenticated fetch or push.
+`credentials.ts` still supplies guest placeholders and brokers approved outbound
+HTTPS requests. VM startup still configures the guest `!gh auth git-credential`
+helper. These mechanisms remain available in the implementation, but they are
+**not the authorized route for agent Git/GitHub remote operations** under this
+policy. `GH_TOKEN` authenticates guest processes; it does not provide host-shell
+execution or an outside-VM GitHub account tool. No credential setup is changed.
 
-### Verify before authenticated operations
-
-For GitHub operations—including fetch, clone, pull, push, and Git commands
-spawned by pre-commit—verify the actual command's remote URL, effective helper
-and inherited environment. For example, inspect the helper for the target URL:
-
-```sh
-command -v gh
-test -n "${GH_TOKEN:-}"                 # presence only; never print the token
-git config --get-urlmatch credential.helper https://github.com/OWNER/REPO.git
-git config --show-origin --get-all credential.https://github.com.helper
-```
-
-Confirm the effective helper is `!gh auth git-credential`. Check for repository,
-command-line and environment overrides, URL rewrites, and additional helpers
-that could supply different credentials. Hook subprocesses must retain the
-placeholder environment and supported configuration too; a passing top-level
-check does not establish that for a hook with different settings. Before clone,
-check the destination URL and the configuration applicable to that invocation.
-If the supported method cannot be established for the actual command, report
-the authentication blocker rather than inventing a method or claiming it works.
-Do not switch to host execution on the strength of `GH_TOKEN`.
-
-Treat TLS failures separately from authentication failures. Do not retry a TLS
-failure merely by changing the username or disable TLS verification. Preserve
-credential-approval requirements; on a `pi-gondolin` 403, stop and report the
-broker block (denial or missing host credentials), without retrying or bypassing
-it. **Never bypass required hooks.** Push only after explicit push authorization,
-using the supported credential mechanism; permission to commit does not authorize
-pushing.
+Treat TLS failures separately from authentication failures. Do not retry TLS
+failures by changing usernames or disable TLS verification. On a `pi-gondolin`
+403, stop and report the broker block without retrying or bypassing it.
 
 ## Web apps
 

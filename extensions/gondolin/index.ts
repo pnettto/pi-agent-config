@@ -384,15 +384,13 @@ async function describeSandbox(vm: VM): Promise<string> {
 	const lines = [
 		`Sandbox (Alpine Linux, musl): ${[...tools, ...localBins].join(", ")}. Install anything else with \`apk add\`.`,
 		`Host credentials are available through env vars holding placeholders that are swapped for the real token on outbound HTTPS (use may require user approval; a 403 from "pi-gondolin" means the broker blocked the request — stop, don't retry, tell the user): ${SERVICES.map((s) => `${s.label} via ${s.envVar}`).join(", ")}. CLOUDFLARE_ACCOUNT_ID is set for wrangler (\`npx wrangler ...\`). The placeholders can't sign requests, so S3-style signed APIs (e.g. R2 via aws4fetch) need real keys instead.`,
-		"GitHub authentication inside Gondolin:",
-		"- GH_TOKEN provides host-backed GitHub credentials inside Gondolin; it does not provide host-shell execution. Commands still run in the guest.",
-		"- Before authenticated GitHub operations (including fetch, clone, pull, push, and Git commands spawned by pre-commit), verify that the actual command uses a documented, proxy-compatible authentication method, including its remote URL, effective Git configuration and inherited environment.",
-		"- Do not assume raw Git inherits GH_TOKEN, macOS Keychain credentials or host Git configuration. A username alone is not authentication.",
-		"- Supported raw Git method: HTTPS to github.com with the guest Git credential helper '!gh auth git-credential' (configured by VM startup as credential.https://github.com.helper in /etc/gitconfig). gh reads the guest GH_TOKEN placeholder and supplies it as the password; Git sends HTTP Basic authentication, which Gondolin decodes and substitutes on the host only after credential approval. Verify gh is available, GH_TOKEN is set (without printing it), and the effective helper for the target HTTPS URL is this helper; check for config/environment overrides, including in hook subprocesses. SSH is not configured by this credential broker.",
-		"- If that method cannot be established for the actual command, report the authentication blocker instead of inventing a method or claiming it works. Compatibility does not prove repository access or token permissions.",
-		"- Treat TLS failures separately from authentication failures. Do not retry a TLS failure merely by changing the username, and do not disable TLS verification to bypass it.",
-		"- Preserve credential-approval requirements. On a pi-gondolin 403, stop and report it; do not retry or bypass the broker. Never bypass required hooks.",
-		"- Push only after explicit push authorization, using the supported credential mechanism. Permission to commit does not authorize pushing.",
+		"Git/GitHub execution policy:",
+		"- Use Git inside the VM for local repository work: inspect status/diffs/history, stage, commit, and other explicitly authorized local changes.",
+		"- For operations that communicate with an external Git/GitHub server (fetch, clone, pull, push, remote queries, GitHub API calls, and network operations spawned by hooks), use Pi's GitHub account flow outside the VM. Do not use guest Git/gh, GH_TOKEN placeholders, or the Gondolin credential proxy as a fallback, even if the guest credential helper is configured.",
+		"- If the outside-VM GitHub account flow is not exposed in the available tools, ask the user to enable/select it or perform the remote step. Do not invent an unavailable tool, assume account selection grants host-shell execution, or bypass sandbox or credential approval. GH_TOKEN supplies credentials to guest processes; it is not an outside-VM execution tool.",
+		"- Keep required hooks enabled. If a hook needs remote access unavailable through the approved account flow, stop and report the blocker instead of disabling the hook or allowing guest network access.",
+		"- Treat TLS failures separately from authentication failures. Do not retry a TLS failure merely by changing the username, and do not disable TLS verification to bypass it. On a pi-gondolin 403, stop and report it; do not retry or bypass the broker.",
+		"- Commit only when explicitly requested; push only after explicit push authorization. Permission to commit does not authorize pushing.",
 	];
 	if (installed.has("chromium") && localBins.includes("playwright")) {
 		lines.push(

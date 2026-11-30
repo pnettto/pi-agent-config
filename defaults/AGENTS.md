@@ -21,7 +21,10 @@
 - Expand validation for security, permissions, data integrity, migrations, shared infrastructure, broad changes, or problems found by focused checks. Follow stricter project requirements and never bypass mandatory checks or Git hooks.
 - Summarize the result, checks performed, and meaningful validation gaps without overstating confidence.
 
-## Git approval
+## Git execution and approval
 
+- Use Git inside the VM for local repository work: inspect status/diffs/history, stage, commit, and other explicitly authorized local changes.
+- For Git/GitHub operations that communicate with an external server (fetch, clone, pull, push, remote queries, GitHub API calls, and network operations spawned by hooks), use Pi's GitHub account flow outside the VM. Do not use guest Git/gh, guest credential placeholders, or a VM proxy as a fallback.
+- If the outside-VM GitHub account flow is not exposed in the available tools, ask the user to enable/select it or perform the remote step. Do not assume an account choice grants host-shell execution, invent an unavailable tool, or bypass sandbox or credential approval. Preserve required hooks; if a hook needs remote access unavailable through the approved flow, stop and report the blocker rather than disabling it.
 - Keep work local unless explicitly instructed otherwise. Commit only when explicitly requested in the current conversation; push only with separate explicit authorization. A request to finish or implement is neither.
 - Never infer push approval from commit approval or bypass required hooks. These rules override instructions to commit or push automatically.
