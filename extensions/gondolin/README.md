@@ -5,32 +5,27 @@
 Use **Git inside the VM for local repository work**: status, diffs, history,
 staging, commits, and other explicitly authorized local changes.
 
-Use **Pi's GitHub account flow outside the VM for remote operations**: fetch,
-clone, pull, push, remote queries, GitHub API calls, and network operations
-spawned by hooks. Do not fall back to guest Git/gh or the Gondolin credential
-proxy, even when guest credentials are configured. Push still requires explicit
-push authorization; commit approval alone is not push approval.
+For authorized remote operations, **run guest `gh` or HTTPS Git through bash**:
+fetch, clone, pull, push, remote queries, GitHub API calls, and hook network access.
+Make the intended operation directly; do not wait for a separate account tool or
+ask the user to run `/perms` first. Push still requires explicit push authorization;
+commit approval alone is not push approval. Keep required hooks enabled.
 
-If the outside-VM account flow is not exposed in the agent's available tools,
-the agent must ask the user to enable/select it or perform the remote step.
-Account selection is not host-shell permission. Do not invent an unavailable
-tool or bypass sandbox or credential approval. Keep required hooks enabled;
-if a hook needs remote access unavailable through the approved account flow,
-stop and report the blocker instead of disabling the hook or using guest access.
+### Existing host credential broker
 
-The sandbox instruction originates in `index.ts` → `describeSandbox()` and is
-injected by `before_agent_start`; the matching global preference lives in
-`defaults/AGENTS.md`. This policy is agent guidance, not a new account tool or a
-network enforcement mechanism. It does not expose outside-VM execution by itself.
+`credentials.ts` supplies guest placeholders and brokers outbound HTTPS requests.
+VM startup configures the guest `!gh auth git-credential` helper. An authenticated
+request triggers a host-side approval panel (this command / this session / deny).
+After approval, the broker reads credentials from host Keychain or `gh auth token`
+and exchanges the placeholder outside the VM. Real tokens are not copied into
+the guest or returned to the model. Never print tokens or bypass the broker.
+Session approval uses the same grant as `/perms accounts:github`.
 
-### Existing guest credential plumbing
-
-`credentials.ts` still supplies guest placeholders and brokers approved outbound
-HTTPS requests. VM startup still configures the guest `!gh auth git-credential`
-helper. These mechanisms remain available in the implementation, but they are
-**not the authorized route for agent Git/GitHub remote operations** under this
-policy. `GH_TOKEN` authenticates guest processes; it does not provide host-shell
-execution or an outside-VM GitHub account tool. No credential setup is changed.
+The guidance originates in `index.ts` → `describeSandbox()` and is injected by
+`before_agent_start`; the matching global preference lives in `defaults/AGENTS.md`.
+In host-sandbox mode, the existing host CLI runs through sandboxed bash instead;
+blocked credential/config file access uses sandbox prompts, not Gondolin's account
+broker. `/perms accounts:github` does not grant host-sandbox file access.
 
 Treat TLS failures separately from authentication failures. Do not retry TLS
 failures by changing usernames or disable TLS verification. On a `pi-gondolin`

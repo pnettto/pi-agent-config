@@ -23,8 +23,9 @@
 
 ## Git execution and approval
 
-- Use Git inside the VM for local repository work: inspect status/diffs/history, stage, commit, and other explicitly authorized local changes.
-- For Git/GitHub operations that communicate with an external server (fetch, clone, pull, push, remote queries, GitHub API calls, and network operations spawned by hooks), use Pi's GitHub account flow outside the VM. Do not use guest Git/gh, guest credential placeholders, or a VM proxy as a fallback.
-- If the outside-VM GitHub account flow is not exposed in the available tools, ask the user to enable/select it or perform the remote step. Do not assume an account choice grants host-shell execution, invent an unavailable tool, or bypass sandbox or credential approval. Preserve required hooks; if a hook needs remote access unavailable through the approved flow, stop and report the blocker rather than disabling it.
+- Use the existing bash tool for authorized Git/GitHub operations; do not wait for a separate GitHub tool or ask the user to run `/perms` first.
+- In Gondolin, run `gh` and HTTPS Git in the VM using its configured credential helper and placeholder environment. The host credential broker pauses authenticated requests for user approval, then reads the host credentials and exchanges the placeholder outside the VM. It shares account session grants with `/perms accounts:github`; real tokens must never be copied into the guest or printed.
+- In host-sandbox mode, use the installed host `gh` and Git through sandboxed bash. Let existing sandbox approval prompts handle blocked credential/config access; account grants for the Gondolin broker do not grant host-sandbox file access. Follow the tool's approval/retry instructions, and never bypass a denial or invent host execution tools.
+- Make the intended operation directly rather than reading or printing tokens to test access. If approval is denied, the broker returns a `pi-gondolin` 403, or host login is missing, stop and report the blocker. Keep required hooks enabled and TLS verification on.
 - Keep work local unless explicitly instructed otherwise. Commit only when explicitly requested in the current conversation; push only with separate explicit authorization. A request to finish or implement is neither.
 - Never infer push approval from commit approval or bypass required hooks. These rules override instructions to commit or push automatically.
