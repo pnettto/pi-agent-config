@@ -1,21 +1,24 @@
-/** Collapsed thinking labels: mood-specific ink/background, otherwise the
- * existing retro gradient. Repainted on session/turn start; expanded thinking
+/** Collapsed thinking label: the same text everywhere, in the active theme's
+ * accent gradient (on the mood's thinking background for moods). Repainted on session/turn start; expanded thinking
  * surfaces are handled by shared/mood-rendering.ts.
  */
 import type { ExtensionAPI, ExtensionContext, Theme } from '@earendil-works/pi-coding-agent';
 import { parseColor } from '@earendil-works/pi-tui';
-import { moodByName } from './shared/mood-catalog';
+import { THINKING_LABEL, moodByName } from './shared/mood-catalog';
 import { borderBands, cached, gradient } from './shared/ornament';
 
-export const LABEL = '░▒▓ thinking ▓▒░';
+export const LABEL = THINKING_LABEL;
 
 /** Label in stepped xterm-256 bands; plain text when the theme has no concrete colours. */
 export function thinkingLabel(theme: Theme | undefined): string {
 	if (!theme) return LABEL;
 	const mood = moodByName(theme.name);
-	if (mood) return theme.style(`[ ${mood.thought} ]`, {fg:parseColor(mood.thinkInk), bg:parseColor(mood.thinkBg)});
-	return cached(theme, 'thinking-label', () => {
+	return cached(theme, `thinking-label:${mood?.name ?? ''}`, () => {
 		const steps = borderBands(theme);
+		if (mood) {
+			const bg = parseColor(mood.thinkBg);
+			return steps.length ? theme.style(gradient(LABEL, steps), {bg}) : theme.style(LABEL, {fg:parseColor(mood.thinkInk), bg});
+		}
 		return steps.length ? gradient(LABEL, steps) : LABEL;
 	});
 }

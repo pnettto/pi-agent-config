@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { getThemeByName, jiti, root, strip, tui } from "./visual-fixtures.mjs";
-const { MOODS } = await jiti.import("../shared/mood-catalog.ts");
+const { MOODS, THINKING_LABEL } = await jiti.import("../shared/mood-catalog.ts");
 const { moodLines, installMoodRendering } = await jiti.import(
   "../shared/mood-rendering.ts",
 );
@@ -14,16 +14,19 @@ const load = (name) =>
   loadThemeFromPath(
     new URL(`../../themes/${name}.json`, import.meta.url).pathname,
   );
-test("all 21 chosen moods load with complete tokens and their own thinking labels", () => {
+test("all 21 chosen moods load with complete tokens and the shared thinking label", () => {
   assert.equal(MOODS.length, 21);
   assert.equal(new Set(MOODS.map((m) => m.name)).size, 21);
   for (const m of MOODS) {
     const t = load(m.name);
     assert.equal(t.appearance, m.appearance);
-    assert.match(
-      strip(thinkingLabel(t)),
-      new RegExp(m.thought.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")),
-    );
+    assert.equal(strip(thinkingLabel(t)), THINKING_LABEL);
+    // Collapsed and expanded labels use the mood theme's accent colours.
+    assert.match(thinkingLabel(t), /38;5;\d+/, m.name + " label colour");
+    if (m.frame !== "slab") {
+      const head = moodLines(t, ["x"], 60, THINKING_LABEL, true)[0];
+      assert.match(head, /38;5;\d+/, m.name + " heading colour");
+    }
     for (const width of [8, 20, 60, 120]) {
       const inset = ["rail", "ledger"].includes(m.frame) ? 2 : 0;
       const lines = moodLines(
@@ -159,7 +162,7 @@ test("real Markdown adapter: thinking streams, repaints, fits and restores on sh
       for (const width of [20, 60]) {
         const lines = markdown.render(width);
         assert.ok(
-          lines.some((l) => strip(l).includes(m.thought.slice(0, 8))),
+          lines.some((l) => strip(l).includes(THINKING_LABEL)),
           m.name,
         );
         for (const line of lines) {
@@ -280,7 +283,7 @@ test("moods and prose-width compose and fully restore Markdown in either shutdow
           const lines = md.render(width);
           assert.equal(md.text, text);
           assert.equal(
-            lines.some((l) => strip(l).includes("Undercurrent")),
+            lines.some((l) => strip(l).includes(THINKING_LABEL)),
             kind === "assistant-thinking",
           );
           for (const line of lines) assert.ok(tui.visibleWidth(line) <= width);

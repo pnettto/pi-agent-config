@@ -218,11 +218,12 @@ export const within = (path: string, dir: string) => path === dir || path.starts
  * so tools that create many files there (installers, caches with random names)
  * ask once. Falls back to the exact path when the folder would be too broad
  * (/, top-level dirs, $HOME and its direct children), contains X, or touches a
- * protected location. Reads and paths inside X stay exact.
+ * protected location. Reads, devices (/dev/…) and paths inside X stay exact.
  */
 export function sessionGrantPath(op: Op, path: string, input: PolicyInput): string {
 	const { root, home } = input;
-	if (op === "read" || within(path, root)) return path;
+	// Devices are granted one by one: a folder grant here would be all of /dev.
+	if (op === "read" || within(path, root) || within(path, "/dev")) return path;
 	const dir = dirname(path);
 	const depth = (p: string) => p.split("/").filter(Boolean).length;
 	const broad = within(dir, home) ? depth(dir) - depth(home) < 2 : depth(dir) < 3;
