@@ -114,10 +114,8 @@ the component's `render(width, maxHeight)` receives the available height. Gate c
 Every chrome frame uses `ornament.ts` (interface documented and frozen at the top of
 the file): a stepped xterm-256 gradient border (accent → success), a notched title tab
 in the top border on wide layouts (`chrome.title()` moves the label there automatically,
-or pass `chrome.border(true, label)`), a short divider pulse and a faint unfocused pane
-in the browser, and a ~150 ms centre unfold when a `panelScreen` opens. Call
-`panelDismiss(done)` instead of `done()` to collapse before closing; input is ignored
-while collapsing. Motion is off in tests and non-TTY output. Preview any panel with
+or pass `chrome.border(true, label)`). Panels render in full on the first frame; `panelDismiss(done)` closes immediately.
+Preview any panel with
 `node scripts/visual-preview.mjs <panel>`; snapshots live in `extensions/tests/__snapshots__`
 (`UPDATE_SNAPSHOTS=1 node --test tests/visual.test.mjs`).
 

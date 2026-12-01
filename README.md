@@ -389,7 +389,7 @@ long bodies scroll with PgUp/PgDn while the choices stay visible, and timeouts s
 a countdown. The permission/commit approval cards open the same way. Outside the TUI
 they fall back to Pi's native dialogs. Pi's own dialogs and which-key are unchanged.
 
-[`extensions/shared/ornament.ts`](extensions/shared/ornament.ts) is the retro styling kit used by every panel: stepped xterm-256 gradients from the active theme, glyph sets, short motion bursts (open/close unfold, focus pulse) and a per-theme render cache. Preview any panel without deploying: `node scripts/visual-preview.mjs <panel|all|list>`.
+[`extensions/shared/ornament.ts`](extensions/shared/ornament.ts) is the retro styling kit used by every panel: stepped xterm-256 gradients from the active theme, glyph sets, brief warning-card motion (panels themselves open and close instantly) and a per-theme render cache. Preview any panel without deploying: `node scripts/visual-preview.mjs <panel|all|list>`.
 See [the panel design contract and authoring guide](extensions/shared/PANELS.md).
 The existing `extensions/shared` resource includes these helpers automatically.
 

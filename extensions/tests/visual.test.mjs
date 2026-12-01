@@ -56,7 +56,7 @@ test('ornament: motion is a bounded burst that stops itself and is off in tests'
 	} finally { globalThis[key] = false; }
 });
 
-test('panel: gradient frame, notched tab, centre unfold on open and collapse on dismiss', async () => {
+test('panel: gradient frame, notched tab, full first frame and immediate dismissal', async () => {
 	const panel = await jiti.import('../shared/panel.ts');
 	const theme = getThemeByName('dark');
 	const chrome = panel.panelChrome(theme, 80, 30);
@@ -71,18 +71,10 @@ test('panel: gradient frame, notched tab, centre unfold on open and collapse on 
 		const body = { render: () => Array.from({ length: 16 }, (_, i) => `row ${i}`), handleInput(d) { this.got = d; } };
 		const screen = panel.panelScreen(body, () => host);
 		const opening = screen.render(60).map(l => l.trim()).filter(Boolean);
-		assert.ok(opening.length < 16, 'first frame is partly unfolded');
-		assert.equal(opening[0], 'row 0'); assert.equal(opening.at(-1), 'row 15');
-		screen.handleInput('x'); assert.equal(body.got, 'x', 'input works while opening');
-		await new Promise(r => setTimeout(r, 220));
-		assert.equal(screen.render(60).filter(l => l.trim()).length, 16);
+		assert.deepEqual(opening, body.render());
+		screen.handleInput('x'); assert.equal(body.got, 'x');
 		let closed = 0;
 		panel.panelDismiss(() => closed++);
-		screen.handleInput('y'); assert.equal(body.got, 'x', 'input ignored while collapsing');
-		assert.equal(closed, 0);
-		await new Promise(r => setTimeout(r, 220));
 		assert.equal(closed, 1);
-		screen.dispose();
-		panel.panelDismiss(() => closed++); assert.equal(closed, 2, 'no open screen → immediate');
 	} finally { globalThis[key] = false; }
 });

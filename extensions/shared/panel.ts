@@ -1,6 +1,6 @@
 import { Input, matchesKey, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import type { Theme } from '@earendil-works/pi-coding-agent';
-import { GLYPH, borderBands, cached, createMotion, ink, motionEnabled } from './ornament';
+import { GLYPH, borderBands, cached, ink } from './ornament';
 
 // One source of truth for centered panel chrome. Keep extension data/actions outside it.
 export const PANEL = { width: 180, narrowAt: 68, listWidth: 40, gap: 2, cardWidth: 96 };
@@ -20,54 +20,22 @@ export const panelOverlay = (host?: () => PanelHost | undefined) => ({ overlay: 
 	get maxHeight() { return host?.()?.terminal.rows ?? 30; }, margin: 0,
 } });
 
-// Open screens, newest last, so panelDismiss() can collapse the one being closed.
-const openScreens: { collapse(onDone: () => void): void }[] = [];
-/** Close the newest open panel with a short centre-collapse, then call `done` (immediate without motion). */
-export function panelDismiss(done: () => void) {
-	const screen = openScreens.at(-1);
-	if (!screen || !motionEnabled()) { done(); return; }
-	screen.collapse(done);
-}
-// Centre unfold/collapse: keep the frame's first/last rows and reveal the middle rows from the centre.
-function unfold(body: string[], height: number, progress: number) {
-	const shown = Math.max(2, Math.min(height, Math.round(progress * height)));
-	if (shown >= height) return body;
-	const out: string[] = Array(height).fill('');
-	const start = Math.floor((height - shown) / 2), inner = shown - 2;
-	const from = Math.max(1, Math.floor((height - inner) / 2));
-	out[start] = body[0] ?? '';
-	for (let i = 0; i < inner; i++) out[start + 1 + i] = body[from + i] ?? '';
-	out[start + shown - 1] = body[height - 1] ?? '';
-	return out;
-}
+/** Dismiss immediately, without scheduling another frame. */
+export function panelDismiss(done: () => void) { done(); }
 
 /** Mask the whole conversation/dock, while keeping panel layout and mouse coordinates local. */
 export function panelScreen<T extends { render(width: number): string[]; handleMouse?(event: any): any }>(component: T,
 	host: () => PanelHost | undefined, enabled: () => boolean = () => true): T {
 	let left = 0, top = 0, bodyWidth = 0, bodyHeight = 0;
-	let opened = false, closing = false, registered = false;
-	const motion = createMotion(() => host()?.requestRender?.(), { duration: 150 });
-	const unregister = () => { const i = openScreens.indexOf(controller); if (i >= 0) openScreens.splice(i, 1); registered = false; };
-	const controller = {
-		collapse(onDone: () => void) {
-			if (closing) return;
-			closing = true;
-			let called = false;
-			motion.start(() => { if (called) return; called = true; unregister(); onDone(); });
-		},
-	};
 	return new Proxy(component, {
 		get(target, key) {
 			if (key === 'render') return (width: number) => {
 				if (!enabled()) return target.render(width);
-				if (!opened) { opened = true; if (!registered) { openScreens.push(controller); registered = true; } motion.start(); }
 				const screenWidth = Math.max(1, width), rows = Math.max(1, host()?.terminal.rows ?? 30);
 				const viewport = panelViewport(host(), rows);
 				bodyWidth = Math.min(screenWidth, viewport.width); bodyHeight = viewport.height;
 				left = Math.floor((screenWidth - bodyWidth) / 2); top = viewport.top;
-				let body = target.render(bodyWidth);
-				if (motion.active) body = unfold(body, body.length, closing ? 1 - motion.progress : motion.progress);
-				else if (closing) body = [];
+				const body = target.render(bodyWidth);
 				return Array.from({ length: rows }, (_, row) => {
 					const line = row >= top && row < top + bodyHeight ? body[row - top] ?? '' : '';
 					const padded = ' '.repeat(left) + truncateToWidth(line, bodyWidth);
@@ -76,13 +44,9 @@ export function panelScreen<T extends { render(width: number): string[]; handleM
 			};
 			if (key === 'handleMouse') return (event: any) => {
 				if (!enabled()) return target.handleMouse?.(event);
-				if (closing) return { handled: true };
 				if (event.x < left || event.x >= left + bodyWidth || event.y < top || event.y >= top + bodyHeight) return { handled: false };
 				return target.handleMouse?.({ ...event, x: event.x - left, y: event.y - top, width: bodyWidth, height: bodyHeight });
 			};
-			if (key === 'handleInput' && typeof (target as any).handleInput === 'function')
-				return (data: string) => { if (!closing) return (target as any).handleInput(data); };
-			if (key === 'dispose') return () => { motion.stop(); unregister(); return (target as any).dispose?.(); };
 			const value = Reflect.get(target, key, target);
 			return typeof value === 'function' ? value.bind(target) : value;
 		},

@@ -111,7 +111,7 @@ export const fixtures = {
 
 /** Render a fixture body (no motion) at the given width/rows. */
 export async function renderFixture(name, { width = 120, rows = 30, appearance = 'dark' } = {}) {
-	globalThis[Symbol.for('pi.ornament.motion')] = false; // a still frame, not the unfold
+	globalThis[Symbol.for('pi.ornament.motion')] = false; // keep fixtures still
 	const fixture = fixtures[name];
 	if (!fixture) throw new Error(`Unknown panel "${name}". Try: ${Object.keys(fixtures).join(', ')}`);
 	const host = { terminal: { rows, columns: width }, requestRender() {} };

@@ -82,7 +82,7 @@ contain exactly: `VISUAL-PLAN.md`, `AGENTS.md` (pointer), `.gitignore` +
   auto-stop), render cache. Document its interface at the top of the file.
 - [x] **#1** stepped-gradient border, notched title tab, focused-pane pulse, dimmed
   unfocused pane (in `shared/panel.ts`).
-- [x] **#3** open/close motion (centre unfold/collapse, ~150 ms) in `panelScreen`.
+- [x] **#3** `panelScreen` opens and closes instantly (the original unfold/collapse was removed).
   Input stays responsive.
 - [x] Snapshot test helpers + snapshots for existing panels at widths 60/120/180.
 - [x] `scripts/visual-preview.mjs <panel>`: renders a panel with mock data to
