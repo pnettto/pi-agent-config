@@ -490,7 +490,6 @@ const patch = (text, count = 1) => `diff --git a/b.txt b/b.txt\n--- a/b.txt\n+++
 async function gitStatus(h, status) {
 	h.calls.at(-1).callback(null, h.root + '\n'); await settle();
 	h.calls.at(-1).callback(null, `## main\0${status}`); await settle();
-	h.calls.at(-1).callback(null, ''); await settle();
 }
 
 test('Git attached preview follows keyboard selection and mouse clicks, files stay on the left', async t => {
@@ -625,6 +624,9 @@ test('Git refresh updates the selected preview without resetting its scroll; sta
 test('Git untracked, ignored, binary and error previews are safe and use the correct diff commands', async t => {
 	const h = setup(t, {}, {}, true);
 	await h.open();
+	await gitStatus(h, '?? b.txt\0');
+	assert.ok(!h.calls.some(call => call.args.includes('--ignored=traditional')));
+	h.component().handleInput('.');
 	h.calls.at(-1).callback(null, h.root + '\n'); await settle();
 	h.calls.at(-1).callback(null, '## main\0?? b.txt\0'); await settle();
 	h.calls.at(-1).callback(null, '!! ignored/\0'); await settle();
@@ -658,14 +660,14 @@ test('Git preview handles real Unicode widths, modified arrows, hunks and resize
 	}
 	h.component().handleInput('\x1b[C');
 	h.component().handleInput('\x1b[1;2B');
-	assert.match(h.render(), /6–26\/45/);
+	assert.match(h.render(), /6–26\/125/);
 	h.component().handleInput(']');
-	assert.match(h.render(), /25–45\/45/);
+	assert.match(h.render(), /105–125\/125/);
 	h.tui.terminal.rows = 45;
 	h.render();
-	assert.match(h.render(), /10–45\/45/);
+	assert.match(h.render(), /90–125\/125/);
 	h.component().handleInput('[');
-	assert.match(h.render(), /1–36\/45/);
+	assert.match(h.render(), /1–36\/125/);
 });
 
 
@@ -1039,4 +1041,16 @@ test("PNG/JPEG files preview as half-block pictures decoded in the background; b
 	assert.match(stripAnsi(c.render(100).join("\n")), /PREVIEW · c-pic\.png[\s\S]*· PNG · 32×32/);
 	c.handleInput("escape");
 	assert.equal(h.closed(), 1);
+});
+
+test('Git wraps long code without losing the tail in inline and split previews', async t => {
+	const h = setup(t, {}, {}, true);
+	h.tui.terminal.columns = 180;
+	await h.open(); await gitStatus(h, ' M b.txt\0');
+	h.component().handleInput('down');
+	h.calls.at(-1).callback(null, patch('x'.repeat(240) + 'TAIL')); await settle();
+	assert.match(h.render(), /TAIL/);
+	h.component().handleInput('d');
+	assert.match(h.render(), /Side by side/);
+	assert.match(h.render(), /TAIL/);
 });

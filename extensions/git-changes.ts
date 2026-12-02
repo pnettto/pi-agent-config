@@ -1,32 +1,10 @@
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { execFile } from "node:child_process";
-import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { patchJson } from "./extensions-manager/index";
 import { PANEL, panelChrome, panelScreen, panelOverlay, panelViewport } from "./shared/panel";
 import { borderBands, cached, ink, inkBg, palette, xterm256 } from "./shared/ornament";
-
-// shared with file-explorer.ts
-const SETTINGS_FILE = path.join(os.homedir(), ".pi", "agent", "side-panels.json");
-const HIDDEN_EVENT = "side-panel:show-hidden";
-function loadShowHidden(): boolean {
-	try {
-		return JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8")).showHidden !== false;
-	} catch {
-		return true;
-	}
-}
-function saveShowHidden(v: boolean) {
-	try {
-		let cur: any = {};
-		try {
-			cur = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
-		} catch {}
-		fs.writeFileSync(SETTINGS_FILE, JSON.stringify({ ...cur, showHidden: v }, null, 2) + "\n");
-	} catch {}
-}
 
 /**
  * Centered "Source Control" panel using shared panel chrome.
@@ -68,7 +46,7 @@ interface DiffLine {
 }
 
 type DiffLayout = "inline" | "side-by-side";
-interface DiffRow { source: number; line?: DiffLine; left?: DiffLine; right?: DiffLine }
+interface DiffRow { source: number; continuation?: boolean; line?: DiffLine; left?: DiffLine; right?: DiffLine }
 
 /** Pair each contiguous change block, without pairing across context or hunk boundaries. */
 function splitDiff(lines: DiffLine[]): DiffRow[] {
@@ -88,6 +66,26 @@ function splitDiff(lines: DiffLine[]): DiffRow[] {
 		}
 	}
 	return rows;
+}
+
+// Hard-wrap by terminal columns without dropping indentation or splitting graphemes.
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+function wrapLine(line: DiffLine | undefined, width: number): DiffLine[] {
+	if (!line) return [];
+	if (visibleWidth(line.text) <= width) return [line];
+	const parts: DiffLine[] = [];
+	let text = "", columns = 0;
+	const flush = () => {
+		parts.push(parts.length ? { kind: line.kind, text } : { ...line, text });
+		text = ""; columns = 0;
+	};
+	for (const {segment} of graphemes.segment(line.text)) {
+		const size = visibleWidth(segment);
+		if (columns && columns + size > width) flush();
+		text += segment; columns += size;
+	}
+	flush();
+	return parts;
 }
 
 // ---------- diff minimap (#6) ----------
@@ -283,29 +281,36 @@ export default function gitChanges(pi: ExtensionAPI) {
 		}
 		return mapMarks;
 	};
+	let contentWidth = 120, gutterDigits = 0;
 	const viewRows = (): DiffRow[] => {
 		if (cachedLines !== previewLines || cachedSplit !== previewSplit) {
 			cachedLines = previewLines;
 			cachedSplit = previewSplit;
-			cachedRows = previewSplit ? splitDiff(previewLines) : previewLines.map((line, source) => ({line, source}));
+			const logical: DiffRow[] = previewSplit ? splitDiff(previewLines) : previewLines.map((line, source) => ({line, source}));
+			const leftWidth = Math.floor((contentWidth - 3) / 2);
+			cachedRows = logical.flatMap<DiffRow>(row => {
+				if (row.line) {
+					const gutter = gutterDigits && row.line.kind !== "meta" && row.line.kind !== "hunk" ? 2 * gutterDigits + 4 : 0;
+					return wrapLine(row.line, Math.max(1, contentWidth - gutter)).map((line, i) => ({ ...row, line, continuation: i > 0 }));
+				}
+				const left = wrapLine(row.left, leftWidth - gutterDigits - 3);
+				const right = wrapLine(row.right, contentWidth - 3 - leftWidth - gutterDigits - 3);
+				return Array.from({length: Math.max(left.length, right.length)}, (_, i) => ({source: row.source, left: left[i], right: right[i], continuation: i > 0}));
+			});
 		}
 		return cachedRows;
 	};
-	const setSplit = (split: boolean) => {
-		if (split === previewSplit) return;
-		const source = viewRows()[previewTop]?.source ?? 0;
-		previewSplit = split;
+	const setLayout = (split: boolean, width: number, digits: number) => {
+		if (split === previewSplit && width === contentWidth && digits === gutterDigits) return;
+		const source = cachedRows[previewTop]?.source ?? 0;
+		previewSplit = split; contentWidth = width; gutterDigits = digits;
+		cachedLines = undefined;
 		previewTop = Math.max(0, viewRows().findIndex(row => row.source >= source));
 	};
 
 	// ---------- data ----------
 
-	let showHidden = loadShowHidden();
-	pi.events.on(HIDDEN_EVENT, (v: unknown) => {
-		if (typeof v !== "boolean" || v === showHidden) return;
-		showHidden = v;
-		if (handle) void refresh();
-	});
+	let showIgnored = false;
 
 	const keyOf = (e: Entry) => `${e.group}:${e.path}`;
 
@@ -330,7 +335,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		try {
 			const nextRoot = (await readGit(cwd, ["rev-parse", "--show-toplevel"])).trim();
 			const st = parseStatus(await readGit(nextRoot, ["status", "--porcelain=v1", "-z", "-b", "--untracked-files=all"]));
-			if (showHidden) {
+			if (showIgnored) {
 				// ignored files, with fully-ignored dirs collapsed (e.g. node_modules/)
 				const ign = await readGit(nextRoot, ["status", "--porcelain=v1", "-z", "--ignored=traditional", "--untracked-files=normal"]);
 				for (const p of ign.split("\0")) {
@@ -649,10 +654,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 		else if (matchesKey(data, "home") || data === "g") previewTop = 0;
 		else if (matchesKey(data, "end") || data === "G") previewTop = viewRows().length;
 		else if (data === "]" || data === "n") {
-			const next = viewRows().findIndex((row, i) => row.line?.kind === "hunk" && i > previewTop);
+			const next = viewRows().findIndex((row, i) => !row.continuation && row.line?.kind === "hunk" && i > previewTop);
 			if (next >= 0) previewTop = next;
 		} else if (data === "[" || data === "N") {
-			previewTop = viewRows().reduce((prev, row, i) => row.line?.kind === "hunk" && i < previewTop ? i : prev, 0);
+			previewTop = viewRows().reduce((prev, row, i) => !row.continuation && row.line?.kind === "hunk" && i < previewTop ? i : prev, 0);
 		}
 		clampPreview();
 		tuiRef?.requestRender();
@@ -698,10 +703,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 		} else if (data === "a" || data === "@") {
 			if (cur?.kind === "file") addReference(cur.entry);
 		} else if (data === ".") {
-			showHidden = !showHidden;
-			saveShowHidden(showHidden);
-			pi.events.emit(HIDDEN_EVENT, showHidden);
-			notify(showHidden ? "Showing ignored files" : "Hiding ignored files", "info");
+			showIgnored = !showIgnored;
+			refreshRequest?.abort();
+			refreshRequest = undefined;
+			notify(showIgnored ? "Showing ignored files" : "Hiding ignored files", "info");
 			void refresh();
 		} else if (data === "r") void refresh();
 		else return;
@@ -817,7 +822,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 			}
 		}
 
-		const hint = focused ? " → diff · s/u stage · esc close " : " ^G close · /changes ";
+		const hint = focused ? " → diff · s/u stage · . ignored " : " ^G close · /changes ";
 		const staged = entries.filter((e) => e.group === "staged").length;
 		const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
 		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
@@ -825,10 +830,6 @@ export default function gitChanges(pi: ExtensionAPI) {
 		if (previewWidth < 4) return chrome.finish(out);
 		const pc = panelChrome(th, previewWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const combined = previewLines.some(line => line.kind === "hunk" && line.text.startsWith("@@@"));
-		setSplit(diffLayout === "side-by-side" && pc.inner >= 60 && !combined);
-		clampPreview();
-		const display = viewRows();
-		const mode = previewSplit ? "Side by side (old │ new)" : diffLayout === "side-by-side" ? `Inline (${combined ? "merge" : "narrow"})` : "Inline";
 		const row = list[selected];
 		const entry = row?.kind === "file" ? row.entry : undefined;
 		const label = entry ? `${entry.orig ? `${entry.orig} → ` : ""}${entry.path} · ${entry.group === "staged" ? "Staged" : entry.group === "merge" ? "Merge conflict" : entry.code === "U" ? "Untracked" : entry.group === "ignored" ? "Ignored" : "Working tree"}` : "Diff preview";
@@ -839,6 +840,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 		// Minimap on the right edge: one column (plus a gap) inside the frame, for real diffs only.
 		const showMap = pc.inner >= 24 && previewLines.some(line => line.kind === "add" || line.kind === "del" || line.kind === "hunk");
 		const ci = showMap ? pc.inner - 2 : pc.inner;
+		setLayout(diffLayout === "side-by-side" && pc.inner >= 60 && !combined, ci, hasGutter ? numberWidth : 0);
+		clampPreview();
+		const display = viewRows();
+		const mode = previewSplit ? "Side by side (old │ new)" : diffLayout === "side-by-side" ? `Inline (${combined ? "merge" : "narrow"})` : "Inline";
 		mapX = showMap ? renderedListWidth + 2 + ci + 1 : -1;
 		const marks = showMap ? marksFor(display, h) : [];
 		const [thumbFrom, thumbTo] = minimapThumb(display.length, previewTop, h);
@@ -860,7 +865,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		const cell = (line: DiffLine | undefined, old: boolean, width: number) => {
 			if (!line) return pc.fit("", width);
 			const color = line.kind === "del" ? "toolDiffRemoved" : line.kind === "add" ? "toolDiffAdded" : "toolDiffContext";
-			const sign = line.kind === "del" ? "-" : line.kind === "add" ? "+" : " ";
+			const sign = line.old === undefined && line.nw === undefined ? " " : line.kind === "del" ? "-" : line.kind === "add" ? "+" : " ";
 			return pc.fit(th.fg("dim", `${num(old ? line.old : line.nw)} │`) + th.fg(color, sign + line.text), width);
 		};
 		const content = Array.from({ length: h }, (_, i) => {
@@ -870,7 +875,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (!line) return frameRow("", i);
 			const gutter = hasGutter && line.kind !== "hunk" && line.kind !== "meta" ? th.fg("dim", `${num(line.old)} ${num(line.nw)} │`) : "";
 			const color = line.kind === "add" ? "toolDiffAdded" : line.kind === "del" ? "toolDiffRemoved" : line.kind === "ctx" ? "toolDiffContext" : line.kind === "hunk" ? "accent" : "dim";
-			const prefix = hasGutter ? line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "ctx" ? " " : "" : "";
+			const prefix = item.continuation && gutter ? " " : hasGutter ? line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "ctx" ? " " : "" : "";
 			return frameRow(gutter + th.fg(color, prefix + line.text), i);
 		});
 		// Wide previews carry the heading in the notched title tab; the freed row shows the hunk/line counts.

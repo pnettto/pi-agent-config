@@ -25,7 +25,7 @@
 │                                      ││  276  278 │ line 276                                                       │ │
 │                                      ││  277  279 │ line 277                                                       │ │
 │  1·0s                                ││  Inline · d layout · 1–21/28                                                 │
-│  → diff · s/u stage · esc close      ││ →/Enter focus diff · wheel scroll                                            │
+│  → diff · s/u stage · . ignored      ││ →/Enter focus diff · wheel scroll                                            │
 ╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────╯
 
 
@@ -56,7 +56,7 @@
 │                                      ││  276  278 │ line 276                                                                                                                   │ │
 │                                      ││  277  279 │ line 277                                                                                                                   │ │
 │  1·0s                                ││  Inline · d layout · 1–21/28                                                                                                             │
-│  → diff · s/u stage · esc close      ││ →/Enter focus diff · wheel scroll                                                                                                        │
+│  → diff · s/u stage · . ignored      ││ →/Enter focus diff · wheel scroll                                                                                                        │
 ╰──────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 
 
