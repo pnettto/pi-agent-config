@@ -1089,3 +1089,26 @@ test('Git wraps long code without losing the tail in inline and split previews',
 	assert.match(h.render(), /Side by side/);
 	assert.match(h.render(), /TAIL/);
 });
+
+test('Git folders start expanded, fold independently across status groups and survive refresh', async t => {
+	const h = setup(t, {}, {}, true);
+	const status = 'M  src/lib/staged.ts\0 M src/lib/work.ts\0 M root.txt\0';
+	await h.open(); await gitStatus(h, status);
+	const key = k => h.component().handleInput(k);
+	assert.match(h.render(), /▾ src\/[\s\S]*▾ lib\/[\s\S]*staged\.ts/);
+	key('down'); key('return');
+	assert.doesNotMatch(h.render(), /staged\.ts/);
+	assert.match(h.render(), /work\.ts/);
+	h.tick(); await gitStatus(h, status);
+	assert.doesNotMatch(h.render(), /staged\.ts/);
+	key('c');
+	assert.doesNotMatch(h.render(), /work\.ts|lib\//);
+	assert.match(h.render(), /root\.txt/);
+	key('C'); // uppercase is unbound
+	assert.doesNotMatch(h.render(), /work\.ts|lib\//);
+	key('c'); key('right'); key('right');
+	assert.equal(h.calls.at(-1).args.at(-1), 'src/lib/staged.ts');
+	key('left'); key('left');
+	assert.doesNotMatch(h.render(), /staged\.ts/);
+	assert.match(h.render(), /work\.ts/);
+});

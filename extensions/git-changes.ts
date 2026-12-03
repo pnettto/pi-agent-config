@@ -17,7 +17,7 @@ import { borderBands, cached, ink, inkBg, palette, xterm256 } from "./shared/orn
  *   /changes close      close the panel
  *
  * Files stay on the left; selecting/clicking a file previews its diff on the right.
- *   ↑/↓ j/k select · Enter/→ focus diff · ← collapse/jump to group
+ *   ↑/↓ j/k select · Enter/→ focus diff · ← collapse/parent · c fold/unfold all folders
  *   d toggle inline/side-by-side diff (saved) · s/u stage/unstage · o open externally · a/@ reference · . ignored · r refresh
  * Diff focus: ↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page · [ ] hunks
  *   ←/Esc/q return to list · Tab switches panes · ctrl+g closes both
@@ -38,7 +38,40 @@ interface Entry {
 	path: string; // relative to repo root
 	orig?: string; // rename/copy source
 }
-type Row = { kind: "header"; group: Group; count: number } | { kind: "file"; entry: Entry };
+type Row = { depth: number; key: string } & (
+	{ kind: "header"; group: Group; count: number } | { kind: "folder"; group: Group; name: string } | { kind: "file"; entry: Entry }
+);
+
+function treeRows(entries: Entry[]): Row[] {
+	interface Dir { dirs: Map<string, Dir>; files: Entry[] }
+	const dir = (): Dir => ({ dirs: new Map(), files: [] });
+	const out: Row[] = [];
+	for (const group of GROUP_ORDER) {
+		const list = entries.filter(e => e.group === group);
+		if (!list.length) continue;
+		out.push({kind: "header", group, count: list.length, key: group, depth: 0});
+		const root = dir();
+		for (const entry of list) {
+			let node = root;
+			// Git can report an ignored directory as a single leaf ending in '/'.
+			for (const name of entry.path.replace(/\/$/, "").split("/").slice(0, -1)) {
+				if (!node.dirs.has(name)) node.dirs.set(name, dir());
+				node = node.dirs.get(name)!;
+			}
+			node.files.push(entry);
+		}
+		const visit = (node: Dir, prefix: string, depth: number) => {
+			for (const [name, child] of [...node.dirs].sort(([a],[b]) => a.localeCompare(b))) {
+				const key = `${prefix}/${name}`;
+				out.push({kind: "folder", group, depth, key, name});
+				visit(child, key, depth + 1);
+			}
+			for (const entry of node.files) out.push({kind: "file", entry, depth, key: `${group}:${entry.path}`});
+		};
+		visit(root, group, 1);
+	}
+	return out;
+}
 interface DiffLine {
 	kind: "add" | "del" | "ctx" | "hunk" | "meta";
 	old?: number;
@@ -237,7 +270,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 	let branch = "";
 	let entries: Entry[] = [];
 	let loaded = false;
-	const collapsed = new Set<Group>();
+	const collapsed = new Set<string>();
 	let selected = 0;
 	let scroll = 0;
 	let keepSelectionVisible = true;
@@ -316,15 +349,15 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const keyOf = (e: Entry) => `${e.group}:${e.path}`;
 
+	let tree: Row[] = [], visible: Row[] | undefined;
 	const rows = (): Row[] => {
-		const out: Row[] = [];
-		for (const g of GROUP_ORDER) {
-			const list = entries.filter((e) => e.group === g);
-			if (!list.length) continue;
-			out.push({ kind: "header", group: g, count: list.length });
-			if (!collapsed.has(g)) for (const e of list) out.push({ kind: "file", entry: e });
-		}
-		return out;
+		if (visible) return visible;
+		let hiddenBelow = Infinity;
+		return visible = tree.filter(row => {
+			if (row.depth > hiddenBelow) return false;
+			hiddenBelow = collapsed.has(row.key) ? row.depth : Infinity;
+			return true;
+		});
 	};
 
 	const refresh = async () => {
@@ -347,7 +380,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (controller.signal.aborted) return;
 			// Capture the latest selection, not the one from before an asynchronous refresh.
 			const cur = rows()[selected];
-			curKey = cur ? (cur.kind === "file" ? keyOf(cur.entry) : `h:${cur.group}`) : undefined;
+			curKey = cur?.key;
 			curPath = cur?.kind === "file" ? cur.entry.path : undefined;
 			repoRoot = nextRoot;
 			branch = formatBranch(st.branch);
@@ -364,10 +397,12 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (!controller.signal.aborted) loaded = true;
 		}
 		if (controller.signal.aborted) return;
+		tree = treeRows(entries);
+		visible = undefined;
 		// keep the selection on the same item when possible
 		const list = rows();
 		if (curKey) {
-			let idx = list.findIndex((r) => (r.kind === "file" ? keyOf(r.entry) : `h:${r.group}`) === curKey);
+			let idx = list.findIndex((r) => r.key === curKey);
 			// file moved group (staged/unstaged): follow it
 			if (idx < 0 && curPath) idx = list.findIndex((r) => r.kind === "file" && r.entry.path === curPath);
 			if (idx >= 0) selected = idx;
@@ -567,6 +602,8 @@ export default function gitChanges(pi: ExtensionAPI) {
 				closePanel = () => done();
 				patchOutsideClick(tui);
 				loaded = false;
+				collapsed.clear();
+				visible = undefined;
 				void refresh();
 				timer = setInterval(() => void refresh(), REFRESH_MS);
 				panelComp = {
@@ -637,9 +674,9 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const activate = (r: Row | undefined) => {
 		if (!r) return;
-		if (r.kind === "header") {
-			if (collapsed.has(r.group)) collapsed.delete(r.group);
-			else collapsed.add(r.group);
+		if (r.kind !== "file") {
+			if (!collapsed.delete(r.key)) collapsed.add(r.key);
+			visible = undefined;
 		} else if (r.entry.group === "ignored") notify("Ignored file — o to open, a to reference", "info");
 		else focusDiff();
 	};
@@ -702,18 +739,32 @@ export default function gitChanges(pi: ExtensionAPI) {
 		else if (matchesKey(data, "tab") || matchesKey(data, "shift+tab")) focusDiff();
 		else if (matchesKey(data, "return")) activate(cur);
 		else if (matchesKey(data, "right") || data === "l") {
-			if (cur?.kind === "header") collapsed.delete(cur.group);
-			else activate(cur);
+			if (cur && cur.kind !== "file") {
+				if (!collapsed.delete(cur.key)) move(1);
+				visible = undefined;
+			} else activate(cur);
 		} else if (matchesKey(data, "left") || data === "h") {
-			if (cur?.kind === "header") collapsed.add(cur.group);
-			else if (cur) {
-				const idx = list.findIndex((r) => r.kind === "header" && r.group === cur.entry.group);
-				if (idx >= 0) selected = idx;
+			if (cur && cur.kind !== "file" && !collapsed.has(cur.key)) {
+				collapsed.add(cur.key);
+				visible = undefined;
+			} else if (cur && cur.depth > 0) {
+				while (selected > 0 && list[selected]!.depth >= cur.depth) selected--;
 			}
+		} else if (data === "c") {
+			const fold = list.some(r => r.kind === "folder" && !collapsed.has(r.key));
+			for (const r of tree) if (r.kind === "folder") {
+				if (fold) collapsed.add(r.key);
+				else collapsed.delete(r.key);
+			}
+			visible = undefined;
+			const next = rows();
+			const shown = new Set(next);
+			while (selected > 0 && !shown.has(list[selected]!)) selected--;
+			selected = Math.max(0, next.indexOf(list[selected]!));
 		} else if (data === "s") {
-			if (cur) void stage(cur.kind === "header" ? groupEntries(cur.group).filter((e) => e.group !== "staged") : [cur.entry]);
+			if (cur && cur.kind !== "folder") void stage(cur.kind === "header" ? groupEntries(cur.group).filter((e) => e.group !== "staged") : [cur.entry]);
 		} else if (data === "u") {
-			if (cur) void unstage(cur.kind === "header" ? groupEntries(cur.group) : [cur.entry]);
+			if (cur && cur.kind !== "folder") void unstage(cur.kind === "header" ? groupEntries(cur.group) : [cur.entry]);
 		} else if (data === "o") {
 			if (cur?.kind === "file") openExternally(cur.entry);
 		} else if (data === "a" || data === "@") {
@@ -764,7 +815,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		selected = idx;
 		keepSelectionVisible = false;
 		viewerFocused = false;
-		if (row.kind === "header") activate(row);
+		if (row.kind !== "file") activate(row);
 		syncPreview();
 		tuiRef?.requestRender();
 		return { handled: true };
@@ -821,27 +872,27 @@ export default function gitChanges(pi: ExtensionAPI) {
 						const pad = " ".repeat(Math.max(0, inner - 1 - visibleWidth(icon + label) - count.length - 1));
 						const lbl = isSel && !focused ? th.underline(label) : label;
 						line = fit(`${cursor}${th.fg("dim", icon)}${th.bold(th.fg("accent", lbl))}${pad}${th.fg("dim", count)} `);
+					} else if (r?.kind === "folder") {
+						const indent = " ".repeat(Math.min(2 * (r.depth - 1), inner >> 1));
+						line = fit(`${cursor}${indent}${collapsed.has(r.key) ? "▸" : "▾"} ${replaceControlCharacters(r.name)}/`);
 					} else if (r?.kind === "file") {
 						const e = r.entry;
 						const color = codeColor(e.code);
 						const isRef = refs.has(refPath(e));
 						const lead = isRef ? th.fg("accent", "@ ") : "  ";
-						const name = path.basename(e.path);
-						const dirRaw = path.dirname(e.path);
-						const dir = dirRaw === "." ? "" : dirRaw;
-						const avail = Math.max(1, inner - 6); // " " + lead(2) + name/dir + " X "
-						const nameT = truncateToWidth(name, avail, "…");
-						const dirT = dir ? truncateToWidth(` ${dir}`, Math.max(0, avail - visibleWidth(nameT)), "…") : "";
-						const pad = " ".repeat(Math.max(0, avail - visibleWidth(nameT) - visibleWidth(dirT)));
+						const indent = " ".repeat(Math.min(2 * (r.depth - 1), inner >> 1));
+						const avail = Math.max(1, inner - 6 - indent.length);
+						const nameT = truncateToWidth(replaceControlCharacters(path.basename(e.path)) + (e.path.endsWith("/") ? "/" : ""), avail, "…");
+						const pad = " ".repeat(Math.max(0, avail - visibleWidth(nameT)));
 						const styledName = isSel && !focused ? th.underline(nameT) : nameT;
-						line = fit(`${cursor}${lead}${th.fg("text", styledName)}${th.fg("dim", dirT)}${pad} ${th.bold(th.fg(color, e.code))} `);
+						line = fit(`${cursor}${indent}${lead}${th.fg("text", styledName)}${pad} ${th.bold(th.fg(color, e.code))} `);
 					}
 					if (isSel && focused && r) line = chrome.paint(line, "text", true);
 					out.push(chrome.frame(line));
 				}
 			}
 
-			const hint = focused ? " → diff · s/u stage · . ignored " : " ^G close · /changes ";
+			const hint = focused ? " c fold/unfold · s/u stage " : " ^G close · /changes ";
 			const staged = entries.filter((e) => e.group === "staged").length;
 			const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
 			out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
