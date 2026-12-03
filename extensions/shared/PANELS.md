@@ -26,13 +26,14 @@
   Explorer’s `z` toggles a document-only Zen reader, hiding the tree. All panels
   hide the conversation and input dock; Zen further narrows the document to a
   reading column
-  capped at 100 content columns plus its gutter, with two blank rows above/below
+  capped at 180 content columns plus its gutter, with two blank rows above/below
   the reader (reduced on short terminals). `z`/Esc/Left/`q` restores the
   previous pane and reading position; Ctrl+F closes it. Zen retains the themed
   preview renderer and scrolling, and remains visible on narrow terminals. Reader
   panes claim only mouse-wheel events; presses/drags/releases pass through to Pi’s
   native text selection/copy and OSC 8 Markdown link activation. Tree clicks
   remain handled by the explorer.
+  Git’s `z` hides the list and expands the diff to the shared panel width; `z`/Esc restores the previous pane.
   Git's `d` shortcut switches and saves inline/side-by-side diff layout; the same
   preference is exposed under Git Changes settings. Split diffs align old/new
   lines and share scrolling/hunk navigation, with inline fallback for narrow

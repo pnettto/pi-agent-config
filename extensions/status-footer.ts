@@ -193,7 +193,10 @@ export default function (pi: ExtensionAPI) {
 					requestRender = () => {};
 				},
 				invalidate() {},
-				render(width: number): string[] {
+				render(screenWidth: number): string[] {
+					// Match the chat gutters without sacrificing cells on tiny terminals.
+					const inset = screenWidth >= 10 ? 1 : 0;
+					const width = screenWidth - 2 * inset;
 					const cx = ctxRef ?? ctx;
 					const lines: string[] = [];
 
@@ -278,7 +281,7 @@ export default function (pi: ExtensionAPI) {
 						.filter(Boolean);
 					if (statuses.length) lines.push(truncateToWidth(statuses.join(sep), width, "…"));
 
-					return lines;
+					return inset ? lines.map(line => ` ${line} `) : lines;
 				},
 			};
 		});

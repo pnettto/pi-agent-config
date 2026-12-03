@@ -50,6 +50,21 @@ test('footer: context bar heats up in stepped bands; cost sparkline per prompt',
 	} finally { footer.dispose(); }
 });
 
+test('footer: reserves both edge cells on all rows, including extension statuses', async () => {
+	const footer = await mountFooter(host, theme);
+	try {
+		for (const width of [1, 9, 10, 30, ...WIDTHS]) {
+			const rows = footer.render(width);
+			assert.equal(rows.length, 3);
+			for (const line of rows) {
+				assert.ok(tui.visibleWidth(line) <= width);
+				if (width >= 10) assert.ok(line.startsWith(' ') && line.endsWith(' '));
+				else assert.ok(!strip(line).startsWith(' '));
+			}
+		}
+	} finally { footer.dispose(); }
+});
+
 test('footer: shows only the folder name, with a root fallback', async () => {
 	for (const [cwd, label] of [
 		['/Users/example/Development/pi-agent-config', 'pi-agent-config'],
@@ -60,7 +75,7 @@ test('footer: shows only the folder name, with a root fallback', async () => {
 		const footer = await mountFooter(host, theme, { cwd });
 		try {
 			const line = strip(footer.render(120)[0]);
-			assert.ok(line.startsWith(`📁 ${label} ⎇`), line);
+			assert.ok(line.startsWith(` 📁 ${label} ⎇`), line);
 			assert.ok(!line.includes('/Users/') && !line.includes('/work/'), line);
 		} finally { footer.dispose(); }
 	}

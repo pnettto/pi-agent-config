@@ -20,13 +20,9 @@ test("all 21 chosen moods load with complete tokens and the shared thinking labe
   for (const m of MOODS) {
     const t = load(m.name);
     assert.equal(t.appearance, m.appearance);
-    assert.equal(strip(thinkingLabel(t)), THINKING_LABEL);
-    // Collapsed and expanded labels use the mood theme's accent colours.
-    assert.match(thinkingLabel(t), /38;5;\d+/, m.name + " label colour");
-    if (m.frame !== "slab") {
-      const head = moodLines(t, ["x"], 60, THINKING_LABEL, true)[0];
-      assert.match(head, /38;5;\d+/, m.name + " heading colour");
-    }
+    assert.equal(strip(thinkingLabel(t)), ` ${THINKING_LABEL} `);
+    const thinkingStyle = { fg: tui.parseColor(m.thinkInk), bg: tui.parseColor(m.thinkBg), bold: true };
+    assert.equal(thinkingLabel(t), ` ${t.style(THINKING_LABEL, thinkingStyle)} `);
     for (const width of [8, 20, 60, 120]) {
       const inset = ["rail", "ledger"].includes(m.frame) ? 2 : 0;
       const lines = moodLines(
@@ -41,6 +37,112 @@ test("all 21 chosen moods load with complete tokens and the shared thinking labe
       }
     }
   }
+});
+test("navigation and change inks stay readable on their actual mood surfaces", () => {
+  const pairs = {
+    selectedBg: ["text", "dim", "warning", "accent"],
+    userMessageBg: ["userMessageText", "mdCode", "mdLink"],
+    toolSuccessBg: ["success", "toolTitle", "toolOutput", "toolDiffAdded", "dim"],
+    toolErrorBg: ["error", "toolTitle", "toolOutput", "toolDiffRemoved", "dim"],
+    toolPendingBg: ["warning", "dim", "toolTitle", "toolOutput"],
+  };
+  for (const { name } of MOODS) {
+    const theme = load(name);
+    const luminance = role => {
+      const { r, g, b } = tui.colorToRgb(theme.colors[role]);
+      const linear = [r, g, b].map(v => v / 255).map(v =>
+        v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      return 0.05 + linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+    };
+    for (const [bg, inks] of Object.entries(pairs)) for (const fg of inks) {
+      const a = luminance(bg), b = luminance(fg);
+      assert.ok(Math.max(a, b) / Math.min(a, b) >= 4.5, `${name}: ${fg} on ${bg}`);
+    }
+  }
+});
+test("native call and result rows stay on the mood stock through completion, expansion and failure", async () => {
+  const base = `${root}/@earendil-works/pi-coding-agent/dist/modes/interactive`;
+  const { ToolExecutionComponent } = await import(`${base}/components/tool-execution.js`);
+  const { setThemeInstance } = await import(`${base}/theme/theme.js`);
+  const ui = { requestRender() {} };
+  try {
+    for (const { name } of MOODS) {
+      const t = load(name);
+      setThemeInstance(t);
+      const { vars } = JSON.parse(readFileSync(new URL(`../../themes/${name}.json`, import.meta.url), "utf8"));
+      const bg = t.style("", { bg: tui.parseColor(vars.toolSurface) }).split("\x1b[49m")[0];
+      const component = new ToolExecutionComponent("example", "call", {}, {}, {
+        renderCall: () => new tui.Text("CALL ROW", 0, 0),
+        renderResult: (_r, { expanded }) => new tui.Text(expanded ? "FULL RESULT" : "RESULT ROW", 0, 0),
+      }, ui, "/workspace");
+      const check = (word) => {
+        const line = component.render(60).find(line => strip(line).includes(word));
+        assert.ok(line?.includes(bg), `${name}: ${word} missing the tool surface`);
+      };
+      check("CALL ROW");
+      for (const isError of [false, true]) {
+        component.setExpanded(false);
+        component.updateResult({ content: [{ type: "text", text: "result" }], isError });
+        check("CALL ROW"); check("RESULT ROW");
+        component.setExpanded(true); check("FULL RESULT");
+      }
+    }
+  } finally { setThemeInstance(getThemeByName("dark")); }
+});
+// Track background paint, not just visible width: an inner reset can leave
+// the outer box’s last padding cell bare while the string still fits exactly.
+function backgroundCells(line) {
+  const cells = [];
+  let bg = null;
+  for (const token of line.match(/\x1b\[[0-9;]*m|[^\x1b]+/g) ?? []) {
+    if (!token.startsWith("\x1b")) cells.push(...Array(tui.visibleWidth(token)).fill(bg));
+    else if (token.startsWith("\x1b[48;")) bg = token;
+    else if (/^\x1b\[(?:0|49)?m$/.test(token)) bg = null;
+  }
+  return cells;
+}
+test("chat gutters surround real bash and edit shells without changing their expansion hit areas", async () => {
+  const { ToolExecutionComponent, createBashToolDefinition, createEditToolDefinition } = await import(`${root}/@earendil-works/pi-coding-agent/dist/index.js`);
+  const { setThemeInstance } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
+  const events = new Map(), ui = { requestRender() {} };
+  let resolve, current = load("amber-terminal");
+  installMoodRendering({ registerToolRenderer: fn => resolve = fn, registerMarkdownTransformer() {}, on: (n, fn) => events.set(n, fn) });
+  const proto = ToolExecutionComponent.prototype, original = proto.render, mouse = proto.handleMouse;
+  events.get("session_start")({}, { mode: "tui", ui: { get theme() { return current; } } });
+  try {
+    for (const def of [createBashToolDefinition(process.cwd()), createEditToolDefinition(process.cwd())]) {
+      current = load("amber-terminal"); setThemeInstance(current);
+      const bash = def.name === "bash";
+      const args = bash ? { command: "echo 界" } : { path: "test.txt", edits: [] };
+      const comp = new ToolExecutionComponent(def.name, "id", args, {}, resolve(def.name, () => def), ui, process.cwd());
+      comp.updateResult({ content: [{ type: "text", text: Array.from({length: 30}, (_, i) => `row-${i}`).join("\n") }], isError: false,
+        details: bash ? {} : { diff: "- old\n+ new" } });
+      for (const width of [24, 80]) for (const expanded of [false, true]) {
+        comp.setExpanded(expanded);
+        const lines = comp.render(width);
+        assert.deepEqual(lines.map(strip), original.call(comp, width - 2).map(s => s ? ` ${strip(s)} ` : s));
+        assert.ok(lines.every(s => tui.visibleWidth(s) <= width));
+        if (bash) {
+          const paint = current.bg("toolSuccessBg", "").split("\x1b[49m")[0];
+          for (const line of lines.filter(s => strip(s).trim())) {
+            const cells = backgroundCells(line);
+            assert.deepEqual([cells[0], cells[1], cells[width - 2], cells[width - 1]],
+              [null, paint, paint, null], `uneven card edge: ${strip(line)}`);
+          }
+        }
+      }
+      comp.setExpanded(false);
+      const lines = comp.render(80), y = lines.findIndex(s => strip(s).trim());
+      const event = { type: "click", button: "left", x: 0, y, width: 80, height: lines.length, screenX: 0, screenY: y };
+      assert.equal(comp.handleMouse(event), undefined);
+      assert.equal(comp.handleMouse({ ...event, x: 79 }), undefined);
+      assert.ok(comp.handleMouse({ ...event, x: 3, screenX: 3 })?.handled);
+      assert.deepEqual(comp.render(9), original.call(comp, 9));
+      current = getThemeByName("dark"); setThemeInstance(current);
+      assert.deepEqual(comp.render(80), original.call(comp, 80));
+    }
+  } finally { events.get("session_shutdown")({}); setThemeInstance(getThemeByName("dark")); }
+  assert.equal(proto.render, original); assert.equal(proto.handleMouse, mouse);
 });
 test("tool resolver decorates without registering/executing/replacing any tool", () => {
   let resolve;
@@ -63,6 +165,19 @@ test("tool resolver decorates without registering/executing/replacing any tool",
     ),
     /ORIGINAL CALL/,
   );
+  for (const name of ["amber-terminal", "candy-shop", "darkroom"]) {
+    const t = load(name);
+    for (const [context, state, role] of [
+      [{ isPartial: true }, "preparing", "warning"],
+      [{ isPartial: true, executionStarted: true }, "running", "warning"],
+      [{ isPartial: false }, "complete", "muted"],
+      [{ isPartial: false, isError: true }, "error", "error"],
+    ]) {
+      const heading = renderer.renderCall({}, t, context).render(60)[0];
+      assert.ok(heading.includes(t.fg("toolTitle", "read")), name);
+      assert.ok(heading.includes(t.fg(role, state)), `${name}/${state}`);
+    }
+  }
   const fallback = original.renderCall({}, getThemeByName("dark"), ctx);
   assert.deepEqual(
     renderer.renderCall({}, getThemeByName("dark"), ctx).render(60),
@@ -110,7 +225,8 @@ test("conversation Markdown renders user/assistant rows across moods, cached rep
           const baseline = original.call(markdown, width);
           const expected = mood ? baseline.map((line) => current.style(
             line + " ".repeat(Math.max(0, width - tui.visibleWidth(line))),
-            { bg: tui.parseColor(mood.bg), fg: current.colors.text },
+            { bg: kind === "user" ? current.colors.userMessageBg : tui.parseColor(mood.bg),
+              fg: kind === "user" ? current.colors.userMessageText : current.colors.text },
           )) : baseline;
           assert.deepEqual(actual, expected, `${kind}/${name}@${width}`);
           assert.deepEqual(markdown.render(width), expected, "cached repaint");
@@ -167,6 +283,7 @@ test("real Markdown adapter: thinking streams, repaints, fits and restores on sh
         );
         for (const line of lines) {
           assert.ok(tui.visibleWidth(line) <= width, m.name + " " + width);
+          assert.ok(line.startsWith(" ") && line.endsWith("\x1b[49m "), m.name);
         }
       }
     }
@@ -393,9 +510,7 @@ test("selected palettes keep body, output, and thinking ink at 4.5:1 contrast", 
     ["accent", "bg"],
     ["panelInk", "panel"],
     ["thinkInk", "thinkBg"],
-    ...["pending", "success", "error"].flatMap(
-      (bg) => [["text", bg], ["muted", bg]],
-    ),
+    ["text", "toolSurface"], ["muted", "toolSurface"],
   ];
   for (const mood of MOODS) {
     const { vars } = JSON.parse(
@@ -404,6 +519,12 @@ test("selected palettes keep body, output, and thinking ink at 4.5:1 contrast", 
         "utf8",
       ),
     );
+    for (const [ink, bg] of [[vars.green, mood.diffAddedBg], [vars.red, mood.diffRemovedBg]]) {
+      const a = luminance(ink), b = luminance(bg);
+      assert.ok((Math.max(a, b) + .05) / (Math.min(a, b) + .05) >= 4.5, `${mood.name} diff band`);
+    }
+    assert.equal(vars.thinkBg, mood.thinkBg);
+    assert.equal(vars.thinkInk, mood.thinkInk);
     for (const [fg, bg] of pairs) {
       const a = luminance(vars[fg]), b = luminance(vars[bg]);
       assert.ok(

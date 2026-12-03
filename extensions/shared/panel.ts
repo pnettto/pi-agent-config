@@ -57,7 +57,7 @@ export function panelChrome(theme: Theme, width: number, terminalRows: number, h
 	const narrow = w < PANEL.narrowAt;
 	const height = panelViewport(host, terminalRows).height;
 	const paint = (text: string, role: 'text'|'accent'|'muted'|'border'|'success'|'warning'|'error' = 'text', selected = false) =>
-		selected ? theme.style(text, { fg: 'text', bg: 'userMessageBg' }) : theme.fg(role, text);
+		selected ? theme.style(text, { fg: 'text', bg: 'selectedBg' }) : theme.fg(role, text);
 	const fit = (text: string, size: number) => {
 		const clipped = truncateToWidth(text, Math.max(0, size));
 		return clipped + ' '.repeat(Math.max(0, size - visibleWidth(clipped)));
@@ -160,7 +160,7 @@ export function splitItem(theme: Theme, inner: number, text: string, selected = 
 	let label = truncateToWidth(text, room);
 	if (selected && !focused) label = theme.underline(label);
 	const line = ` ${label}${' '.repeat(Math.max(0, room - visibleWidth(label)))}${suffix ? ' ' + suffix : ''}`;
-	return selected && focused ? theme.style(truncateToWidth(line, inner) + ' '.repeat(Math.max(0, inner - visibleWidth(line))), { fg: 'text', bg: 'userMessageBg' }) : line;
+	return selected && focused ? theme.style(truncateToWidth(line, inner) + ' '.repeat(Math.max(0, inner - visibleWidth(line))), { fg: 'text', bg: 'selectedBg' }) : line;
 }
 /** Section label inside a list box (Git changes' group style). */
 export const splitSection = (theme: Theme, label: string, count?: string | number, inner = 0) => {

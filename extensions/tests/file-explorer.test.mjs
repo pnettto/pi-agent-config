@@ -5,6 +5,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
+import { moodByName } from "../shared/mood-catalog.ts";
 import * as zlib from "node:zlib";
 import { Worker } from "node:worker_threads";
 
@@ -63,7 +64,7 @@ function setup(t, settings = {}, tuiUtils = {}, gitPanel = false) {
 	};
 	const factory = vm.runInNewContext(panelSource + '\n' + (gitPanel ? gitSource + "\ngitChanges;" : source + "\nfileExplorer;"), {
 		fs: { ...fs, readdirSync: (...args) => { reads.push(args[0]); return fs.readdirSync(...args); } },
-		os, path, process, AbortController, zlib, Worker, colorToRgb: (c) => c,
+		os, path, process, AbortController, zlib, Worker, moodByName, colorToRgb: (c) => c,
 		getAgentDir: () => root, patchJson: (_path, update) => update(settings),
 		matchesKey: (data, key) => data === key,
 		replaceControlCharacters: s => s.replace(/[\x00-\x1f\x7f-\x9f]/g, ""),
@@ -389,18 +390,32 @@ test("rendered Markdown numbers preview rows without damaging styles; folders an
 });
 
 test("Git gutters preserve old/new source numbers in inline and split diffs, including five-digit coordinates", async t => {
-	const h = setup(t, {}, {}, true);
+	const styles = [], backgrounds = [];
+	const h = setup(t, {}, { theme: {
+		fg: (_c, s) => s, bg: (c, s) => { backgrounds.push([c, s]); return s; }, bold: s => s, underline: s => s,
+		style: (s, attrs) => { styles.push([s, attrs]); return s; },
+	} }, true);
+	const checkMarkers = () => {
+		assert.ok(styles.some(([s, a]) => s === '+' && a.inverse && a.fg === 'toolDiffAdded'));
+		assert.ok(styles.some(([s, a]) => s === '-' && a.underline && a.fg === 'toolDiffRemoved'));
+		assert.ok(backgrounds.some(([c, s]) => c === "toolSuccessBg" && /\+added +$/.test(s)));
+		assert.ok(backgrounds.some(([c, s]) => c === "toolErrorBg" && /-removed +$/.test(s)));
+		backgrounds.length = styles.length = 0;
+	};
 	h.tui.terminal.columns = 180;
 	await h.open(); await gitStatus(h, ' M b.txt\0');
 	h.component().handleInput('down');
 	h.calls.at(-1).callback(null, '@@ -9999,3 +10000,3 @@\n before\n-removed\n+added\n after\n'); await settle();
 	let output = h.render();
+	checkMarkers();
+	assert.match(output, /▸  b\.txt/);
 	assert.match(output, / 9999 10000 │ before/);
 	assert.match(output, /10000 {7}│-removed/);
 	assert.match(output, / {6}10001 │\+added/);
 	assert.match(output, /10001 10002 │ after/);
 	h.component().handleInput('d');
 	output = h.render();
+	checkMarkers();
 	assert.match(output, /10000 │-removed/);
 	assert.match(output, /10001 │\+added/);
 	const pair = output.split('\n').find(line => line.includes('-removed') && line.includes('+added'));
@@ -781,20 +796,40 @@ test('Git split renderer respects real Unicode column widths and layout save err
  assert.match(split.render(), /Side by side/);
 });
 
-test('Explorer z fills the screen with a centered 100-column document and restores the previous pane', async t => {
- const h = setup(t);
+test('Git Zen expands the diff without changing the prior pane', async t => {
+ const h = setup(t, {}, {}, true); h.tui.terminal.columns = 220;
+ await h.open(); await gitStatus(h, ' M b.txt\0'); const c = h.component();
+ c.handleInput('z'); assert.doesNotMatch(h.render(), /ZEN ·/);
+ c.handleInput('down'); h.calls.at(-1).callback(null, patch('long diff', 100)); await settle();
+ for (const pane of ['PREVIEW', 'DIFF']) {
+  if (pane === 'DIFF') c.handleInput('right');
+  c.handleInput('z'); const output = h.render();
+  assert.doesNotMatch(output, /Source control/); assert.match(output, /^ {20}╭.*ZEN · b.txt/m);
+  c.handleMouse({type: 'wheel', x: 23, y: 8, wheelDelta: 4}); assert.match(h.render(), /5–25/);
+  if (pane === 'DIFF') {
+   c.handleInput('d'); assert.match(h.render(), /Side by side/);
+   h.tui.terminal.columns = 60; assert.match(h.render(), /ZEN · b.txt/); assert.match(h.render(), /Inline \(narrow\)/);
+   assert.equal(h.options.overlayOptions().visible(60), true); h.tui.terminal.columns = 220; h.render();
+  }
+  c.handleInput('escape'); assert.match(h.render(), new RegExp(pane + ' · b.txt')); assert.match(h.render(), /5–25/);
+  if (pane === 'PREVIEW') { c.handleInput('right'); c.handleInput('home'); c.handleInput('left'); }
+ }
+});
+
+test('Explorer z fills the screen with a centered 180-column document and restores the previous pane', async t => {
+ const h = setup(t); h.tui.terminal.columns = 200;
  fs.writeFileSync(path.join(h.root, 'b.txt'), Array.from({length: 1000}, (_, i) => `line ${i + 1}`).join('\n'));
  await h.open(); const c = h.component();
  c.handleInput('down'); h.render();
  c.handleInput('z');
- assert.equal(h.options.overlayOptions().width, 120);
+ assert.equal(h.options.overlayOptions().width, 200);
  assert.equal(h.options.overlayOptions().maxHeight, 30);
  assert.equal(h.options.overlayOptions().margin, 0);
  const lines = h.render().split('\n');
  assert.equal(lines.length, 30);
- assert.ok(lines.every(line => line.length === 120));
+ assert.ok(lines.every(line => line.length === 200));
  assert.ok([...lines.slice(0, 2), ...lines.slice(-2)].every(line => line.trim() === ''));
- assert.match(lines[2], /^ {6}ZEN · b.txt/); // 100 content columns + 7 gutter, centered
+ assert.match(lines[2], /^ {6}ZEN · b.txt/); // 180 content columns + 7 gutter, centered
  assert.match(lines[3], /^ {6}   1 │ line 1/);
  assert.match(lines.at(-3), /1–24\/1000/);
  assert.doesNotMatch(lines.join('\n'), /Explorer ·|PREVIEW|folder/);
@@ -805,7 +840,7 @@ test('Explorer z fills the screen with a centered 100-column document and restor
  c.handleMouse({type: 'wheel', x: 0, wheelDelta: 3}); assert.match(h.render(), /9–32\/1000/);
  c.handleMouse({type: 'click', button: 'left', x: 5, y: 1}); // must not select the tree hidden behind Zen
  c.handleInput('z');
- assert.equal(h.options.overlayOptions().width, 120);
+ assert.equal(h.options.overlayOptions().width, 200);
  assert.match(h.render(), /PREVIEW · b.txt/);
  assert.match(h.render(), /9–29\/1000/);
  c.handleInput('up'); assert.doesNotMatch(h.render(), /PREVIEW · b.txt/); // tree focus restored
@@ -817,7 +852,7 @@ test('Explorer z fills the screen with a centered 100-column document and restor
 });
 
 test('Zen preserves source-line position across reflow, scrolls to EOF, and Ctrl+F closes and resets it', async t => {
- const h = setup(t);
+ const h = setup(t); h.tui.terminal.columns = 200;
  fs.writeFileSync(path.join(h.root, 'b.txt'), Array.from({length: 100}, (_, i) => `source ${i + 1}: ` + 'x'.repeat(220)).join('\n'));
  await h.open(); const c = h.component(); c.handleInput('down'); c.handleInput('right'); h.render();
  c.handleInput('shift+down'); c.handleInput('up'); const before = h.render();
@@ -825,13 +860,13 @@ test('Zen preserves source-line position across reflow, scrolls to EOF, and Ctrl
  c.handleInput('z');
  let lines = h.render().split('\n');
  assert.match(lines[3], new RegExp(`${firstSource} │ source ${firstSource}:`));
- assert.equal(lines[3].trimEnd().split('│ ')[1].length, 100);
+ assert.equal(lines[3].trimEnd().split('│ ')[1].length, 180);
  c.handleInput('z'); assert.match(h.render().split('\n')[4].slice(42), new RegExp(`${firstSource} │ source ${firstSource}:`));
  c.handleInput('z'); h.render(); c.handleInput('end');
  assert.match(h.render(), /source 100:/);
  c.handleInput('home'); assert.match(h.render(), /1–24\//);
  c.handleInput('ctrl+f'); assert.equal(h.closed(), 1); assert.ok(h.focusRestored());
- await h.open(); assert.match(h.render(), /Explorer ·/); assert.equal(h.options.overlayOptions().width, 120);
+ await h.open(); assert.match(h.render(), /Explorer ·/); assert.equal(h.options.overlayOptions().width, 200);
 });
 
 test('Zen ignores folders/unreadable files and remains navigable if its file disappears', async t => {
@@ -853,7 +888,7 @@ test('Zen ignores folders/unreadable files and remains navigable if its file dis
 test('Zen handles real Unicode widths, tiny terminals, resize, Markdown styling and theme invalidation', async t => {
  const utils = await markdownUtils();
  let layouts = 0;
- class CountingMarkdown extends utils.Markdown { render(width) { layouts++; assert.ok(width <= 100); return super.render(width); } }
+ class CountingMarkdown extends utils.Markdown { render(width) { layouts++; assert.ok(width <= 180); return super.render(width); } }
  const h = setup(t, {}, {...utils, Markdown: CountingMarkdown});
  fs.writeFileSync(path.join(h.root, 'a.md'), markdownFixture + '\n' + '中文 🌿 **wrapped paragraph** '.repeat(200));
  await h.open(); const c = h.component(); c.handleInput('down'); h.render(); c.handleInput('z');

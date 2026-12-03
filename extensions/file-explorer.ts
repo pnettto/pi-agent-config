@@ -46,7 +46,7 @@ function saveShowHidden(v: boolean) {
  *   Selecting files automatically previews text (rendered Markdown for .md/.markdown) to the right of the tree.
  *   PNG/JPEG files preview as half-block pictures (decoded in a background worker, cached).
  *   o         focus text preview (configurable in /extensions); unsupported files/folders externally
- *   z         toggle full-screen Zen reader (100 content columns); z/Esc returns to prior pane.
+ *   z         toggle full-screen Zen reader (180 content columns); z/Esc returns to prior pane.
  * Reader: ↑/↓ scroll, Shift+↑/↓ jump 5 lines, PgUp/PgDn page, ←/Esc/q return to tree.
  *   esc / q   close panel and return to editor
  *
@@ -64,7 +64,7 @@ function saveShowHidden(v: boolean) {
  * breadcrumb ribbon (root › dir › …) of the selected row's folder in the same depth colours.
  */
 
-const ZEN_CONTENT_WIDTH = 100;
+const ZEN_CONTENT_WIDTH = PANEL.width;
 const ZEN_VERTICAL_PADDING = 2;
 const PANEL_WIDTH = 40;
 const MIN_TERM_WIDTH = 90;
@@ -652,7 +652,7 @@ export default function fileExplorer(pi: ExtensionAPI) {
 
 	const renderZen = (width: number): string[] => {
 		const w = Math.max(1, width), height = Math.max(1, tuiRef?.terminal?.rows ?? 30);
-		// Cap the document itself at 100 columns, in addition to its line-number gutter.
+		// Cap the document itself at the shared panel width, in addition to its line-number gutter.
 		const gutter = layoutPreview(w, ZEN_CONTENT_WIDTH)();
 		clampPreview();
 		const columnWidth = Math.min(w, ZEN_CONTENT_WIDTH + gutter);

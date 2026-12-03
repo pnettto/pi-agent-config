@@ -1,5 +1,5 @@
-/** Collapsed thinking label: the same text everywhere, in the active theme's
- * accent gradient (on the mood's thinking background for moods). Repainted on session/turn start; expanded thinking
+/** Collapsed thinking label: the same text everywhere, in the mood's dedicated thinking ink
+ * (accent gradient for non-mood themes). Repainted on session/turn start; expanded thinking
  * surfaces are handled by shared/mood-rendering.ts.
  */
 import type { ExtensionAPI, ExtensionContext, Theme } from '@earendil-works/pi-coding-agent';
@@ -14,11 +14,11 @@ export function thinkingLabel(theme: Theme | undefined): string {
 	if (!theme) return LABEL;
 	const mood = moodByName(theme.name);
 	return cached(theme, `thinking-label:${mood?.name ?? ''}`, () => {
-		const steps = borderBands(theme);
 		if (mood) {
 			const bg = parseColor(mood.thinkBg);
-			return steps.length ? theme.style(gradient(LABEL, steps), {bg}) : theme.style(LABEL, {fg:parseColor(mood.thinkInk), bg});
+			return ` ${theme.style(LABEL, {fg:parseColor(mood.thinkInk), bg, bold:true})} `;
 		}
+		const steps = borderBands(theme);
 		return steps.length ? gradient(LABEL, steps) : LABEL;
 	});
 }

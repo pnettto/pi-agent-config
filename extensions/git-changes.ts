@@ -1,8 +1,9 @@
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import { parseColor, matchesKey, replaceControlCharacters, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { execFile } from "node:child_process";
 import * as path from "node:path";
 import { patchJson } from "./extensions-manager/index";
+import { moodByName } from "./shared/mood-catalog";
 import { PANEL, panelChrome, panelScreen, panelOverlay, panelViewport } from "./shared/panel";
 import { borderBands, cached, ink, inkBg, palette, xterm256 } from "./shared/ornament";
 
@@ -252,6 +253,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let refreshRequest: AbortController | undefined;
 	let viewerFocused = false;
+	let zen = false;
 	let previewKey = "";
 	let previewEntryKey = "";
 	let previewRevision = 0;
@@ -573,6 +575,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 					handleMouse: (ev: any) => handleMouse(ev),
 					invalidate: () => {},
 					dispose: () => {
+						zen = false;
 						viewerFocused = false;
 						previewRequest?.abort();
 						refreshRequest?.abort();
@@ -607,7 +610,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 					get maxHeight() { return tuiRef?.terminal?.rows ?? 30; },
 					get margin() { return panelOverlay(() => tuiRef).overlayOptions.margin; },
 					nonCapturing: true,
-					visible: (w: number) => w >= MIN_TERM_WIDTH,
+					visible: (w: number) => zen || w >= MIN_TERM_WIDTH,
 				}),
 				onHandle: (h) => {
 					handle = h;
@@ -643,8 +646,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const groupEntries = (g: Group) => entries.filter((e) => e.group === g);
 
+	const leavesDiff = (data: string) => matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q" || matchesKey(data, "tab") || matchesKey(data, "shift+tab");
+
 	const handleDiffInput = (data: string) => {
-		if (matchesKey(data, "left") || data === "h" || matchesKey(data, "escape") || data === "q" || matchesKey(data, "tab") || matchesKey(data, "shift+tab")) viewerFocused = false;
+		if (leavesDiff(data)) viewerFocused = false;
 		else if (matchesKey(data, "shift+up")) previewTop -= 5;
 		else if (matchesKey(data, "shift+down")) previewTop += 5;
 		else if (matchesKey(data, "up") || data === "k") previewTop--;
@@ -667,7 +672,18 @@ export default function gitChanges(pi: ExtensionAPI) {
 		syncPreview();
 		if (matchesKey(data, "ctrl+g")) return close();
 		if (data === "d") return toggleLayout();
-		if (viewerFocused) return handleDiffInput(data);
+		if (zen && (data === "z" || leavesDiff(data))) {
+			zen = false;
+			tuiRef?.requestRender();
+			return;
+		}
+		if (data === "z") {
+			const row = rows()[selected];
+			zen = row?.kind === "file" && row.entry.group !== "ignored";
+			tuiRef?.requestRender();
+			return;
+		}
+		if (zen || viewerFocused) return handleDiffInput(data);
 		const list = rows();
 		const cur = list[selected];
 		const move = (d: number) => {
@@ -760,7 +776,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 		syncPreview();
 		const th = themeRef;
 		const totalWidth = Math.max(1, Math.min(PANEL.width, width));
-		renderedListWidth = Math.min(40, totalWidth);
+		renderedListWidth = zen ? 0 : Math.min(40, totalWidth);
 		const chrome = panelChrome(th, renderedListWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const inner = Math.max(1, chrome.inner);
 		const h = panelHeight();
@@ -774,60 +790,64 @@ export default function gitChanges(pi: ExtensionAPI) {
 		}
 		if (scroll > Math.max(0, list.length - h)) scroll = Math.max(0, list.length - h);
 
-		const fit = (s: string) => truncateToWidth(s, inner, "…", true);
+		const out: string[] = [];
+		if (!zen) {
+			const fit = (s: string) => truncateToWidth(s, inner, "…", true);
 
-		const title = `Source control${branch ? ` · ${branch}` : ""}`;
-		const out: string[] = [chrome.border(true), chrome.frame(th.bold(title))];
+			const title = `Source control${branch ? ` · ${branch}` : ""}`;
+			out.push(chrome.border(true), chrome.frame(th.bold(title)));
 
-		const body: string[] = [];
-		if (!loaded) body.push(fit(th.fg("dim", " Loading…")));
-		else if (repoError) {
-			body.push(fit(th.fg("warning", ` ${repoError}`)));
-			body.push(fit(th.fg("dim", ` ${cwd}`)));
-			body.push(fit(""));
-			body.push(fit(th.fg("dim", " Start pi inside a repo to use this.")));
-		} else if (!list.length) body.push(fit(th.fg("dim", " No changes — working tree clean")));
+			const body: string[] = [];
+			if (!loaded) body.push(fit(th.fg("dim", " Loading…")));
+			else if (repoError) {
+				body.push(fit(th.fg("warning", ` ${repoError}`)));
+				body.push(fit(th.fg("dim", ` ${cwd}`)));
+				body.push(fit(""));
+				body.push(fit(th.fg("dim", " Start pi inside a repo to use this.")));
+			} else if (!list.length) body.push(fit(th.fg("dim", " No changes — working tree clean")));
 
-		if (body.length) {
-			for (let i = 0; i < h; i++) out.push(chrome.frame(body[i] ?? ""));
-		} else {
-			for (let i = 0; i < h; i++) {
-				const r = list[scroll + i];
-				let line = fit("");
-				const isSel = scroll + i === selected;
-				if (r?.kind === "header") {
-					const icon = collapsed.has(r.group) ? "▸ " : "▾ ";
-					const count = String(r.count);
-					const label = truncateToWidth(GROUP_LABEL[r.group], Math.max(1, inner - 4 - count.length - 1));
-					const pad = " ".repeat(Math.max(0, inner - 1 - visibleWidth(icon + label) - count.length - 1));
-					const lbl = isSel && !focused ? th.underline(label) : label;
-					line = fit(` ${th.fg("dim", icon)}${th.bold(th.fg("muted", lbl))}${pad}${th.fg("dim", count)} `);
-				} else if (r?.kind === "file") {
-					const e = r.entry;
-					const color = codeColor(e.code);
-					const isRef = refs.has(refPath(e));
-					const lead = isRef ? th.fg("accent", "@ ") : "  ";
-					const name = path.basename(e.path);
-					const dirRaw = path.dirname(e.path);
-					const dir = dirRaw === "." ? "" : dirRaw;
-					const avail = Math.max(1, inner - 6); // " " + lead(2) + name/dir + " X "
-					const nameT = truncateToWidth(name, avail, "…");
-					const dirT = dir ? truncateToWidth(` ${dir}`, Math.max(0, avail - visibleWidth(nameT)), "…") : "";
-					const pad = " ".repeat(Math.max(0, avail - visibleWidth(nameT) - visibleWidth(dirT)));
-					const styledName = isSel && !focused ? th.underline(nameT) : nameT;
-					line = fit(` ${lead}${th.fg(color, styledName)}${th.fg("dim", dirT)}${pad} ${th.fg(color, e.code)} `);
+			if (body.length) {
+				for (let i = 0; i < h; i++) out.push(chrome.frame(body[i] ?? ""));
+			} else {
+				for (let i = 0; i < h; i++) {
+					const r = list[scroll + i];
+					let line = fit("");
+					const isSel = scroll + i === selected;
+					const cursor = isSel ? th.bold(th.fg("accent", "▸")) : " ";
+					if (r?.kind === "header") {
+						const icon = collapsed.has(r.group) ? "▸ " : "▾ ";
+						const count = String(r.count);
+						const label = truncateToWidth(GROUP_LABEL[r.group], Math.max(1, inner - 4 - count.length - 1));
+						const pad = " ".repeat(Math.max(0, inner - 1 - visibleWidth(icon + label) - count.length - 1));
+						const lbl = isSel && !focused ? th.underline(label) : label;
+						line = fit(`${cursor}${th.fg("dim", icon)}${th.bold(th.fg("accent", lbl))}${pad}${th.fg("dim", count)} `);
+					} else if (r?.kind === "file") {
+						const e = r.entry;
+						const color = codeColor(e.code);
+						const isRef = refs.has(refPath(e));
+						const lead = isRef ? th.fg("accent", "@ ") : "  ";
+						const name = path.basename(e.path);
+						const dirRaw = path.dirname(e.path);
+						const dir = dirRaw === "." ? "" : dirRaw;
+						const avail = Math.max(1, inner - 6); // " " + lead(2) + name/dir + " X "
+						const nameT = truncateToWidth(name, avail, "…");
+						const dirT = dir ? truncateToWidth(` ${dir}`, Math.max(0, avail - visibleWidth(nameT)), "…") : "";
+						const pad = " ".repeat(Math.max(0, avail - visibleWidth(nameT) - visibleWidth(dirT)));
+						const styledName = isSel && !focused ? th.underline(nameT) : nameT;
+						line = fit(`${cursor}${lead}${th.fg("text", styledName)}${th.fg("dim", dirT)}${pad} ${th.bold(th.fg(color, e.code))} `);
+					}
+					if (isSel && focused && r) line = chrome.paint(line, "text", true);
+					out.push(chrome.frame(line));
 				}
-				if (isSel && focused && r) line = chrome.paint(line, "text", true);
-				out.push(chrome.frame(line));
 			}
-		}
 
-		const hint = focused ? " → diff · s/u stage · . ignored " : " ^G close · /changes ";
-		const staged = entries.filter((e) => e.group === "staged").length;
-		const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
-		out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
+			const hint = focused ? " → diff · s/u stage · . ignored " : " ^G close · /changes ";
+			const staged = entries.filter((e) => e.group === "staged").length;
+			const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
+			out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
+		}
 		const previewWidth = totalWidth - renderedListWidth;
-		if (previewWidth < 4) return chrome.finish(out);
+		if (!zen && previewWidth < 4) return chrome.finish(out);
 		const pc = panelChrome(th, previewWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		const combined = previewLines.some(line => line.kind === "hunk" && line.text.startsWith("@@@"));
 		const row = list[selected];
@@ -861,12 +881,25 @@ export default function gitChanges(pi: ExtensionAPI) {
 			return inThumb ? inkBg(colors.thumb, cell) : cell;
 		};
 		const frameRow = (text: string, row: number) => pc.frame(showMap ? pc.fit(text, ci) + " " + mapCell(row) : text);
+		// Give changed lines a one-column cue that survives monochrome rendering.
+		const signInk = (sign: string) => sign === "+" ? th.style(sign, { fg: "toolDiffAdded", inverse: true })
+			: sign === "-" ? th.style(sign, { fg: "toolDiffRemoved", bold: true, underline: true }) : sign;
+		// Diff bands express additions/deletions, not the execution state of a tool card.
+		const diffInks = cached(th, "git-changes:diff-bands", () => {
+			const mood = moodByName(th.name);
+			return mood && { add: parseColor(mood.diffAddedBg), del: parseColor(mood.diffRemovedBg) };
+		});
+		const band = (kind: DiffLine["kind"], text: string, width: number) => {
+			const fitted = pc.fit(text, width);
+			if (diffInks && (kind === "add" || kind === "del")) return th.style(fitted, { bg: diffInks[kind] });
+			return kind === "add" ? th.bg("toolSuccessBg", fitted) : kind === "del" ? th.bg("toolErrorBg", fitted) : fitted;
+		};
 		const cellWidth = Math.max(1, Math.floor((ci - 3) / 2));
 		const cell = (line: DiffLine | undefined, old: boolean, width: number) => {
 			if (!line) return pc.fit("", width);
 			const color = line.kind === "del" ? "toolDiffRemoved" : line.kind === "add" ? "toolDiffAdded" : "toolDiffContext";
 			const sign = line.old === undefined && line.nw === undefined ? " " : line.kind === "del" ? "-" : line.kind === "add" ? "+" : " ";
-			return pc.fit(th.fg("dim", `${num(old ? line.old : line.nw)} │`) + th.fg(color, sign + line.text), width);
+			return band(line.kind, th.fg("dim", `${num(old ? line.old : line.nw)} │`) + signInk(sign) + th.fg(color, line.text), width);
 		};
 		const content = Array.from({ length: h }, (_, i) => {
 			const item = display[previewTop + i];
@@ -876,10 +909,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 			const gutter = hasGutter && line.kind !== "hunk" && line.kind !== "meta" ? th.fg("dim", `${num(line.old)} ${num(line.nw)} │`) : "";
 			const color = line.kind === "add" ? "toolDiffAdded" : line.kind === "del" ? "toolDiffRemoved" : line.kind === "ctx" ? "toolDiffContext" : line.kind === "hunk" ? "accent" : "dim";
 			const prefix = item.continuation && gutter ? " " : hasGutter ? line.kind === "add" ? "+" : line.kind === "del" ? "-" : line.kind === "ctx" ? " " : "" : "";
-			return frameRow(gutter + th.fg(color, prefix + line.text), i);
+			return frameRow(band(line.kind, gutter + signInk(prefix) + th.fg(color, line.text), ci), i);
 		});
 		// Wide previews carry the heading in the notched title tab; the freed row shows the hunk/line counts.
-		const heading = `${viewerFocused ? "DIFF" : "PREVIEW"} · ${replaceControlCharacters(label)}`;
+		const heading = `${zen ? "ZEN" : viewerFocused ? "DIFF" : "PREVIEW"} · ${replaceControlCharacters(label)}`;
 		if (countsKey !== previewLines) {
 			countsKey = previewLines;
 			const n = (kind: DiffLine["kind"]) => previewLines.filter(line => line.kind === kind).length;
@@ -887,7 +920,8 @@ export default function gitChanges(pi: ExtensionAPI) {
 		}
 		const preview = [...(pc.narrow ? [pc.border(true), pc.frame(th.bold(heading))] : [pc.border(true, heading), pc.frame(th.fg("muted", counts))]),
 			...content, pc.frame(th.fg("muted", ` ${mode} · d layout · ${previewTop + 1}–${Math.min(display.length, previewTop + h)}/${display.length}`)),
-			pc.frame(th.fg("muted", viewerFocused ? "↑↓ scroll · Shift+↑↓ 5 · [ ] hunk · ←/Esc list" : "→/Enter focus diff · wheel scroll")), pc.border(false)];
+			pc.frame(th.fg("muted", zen ? "↑↓ scroll · [ ] hunk · z/Esc back" : viewerFocused ? "↑↓ scroll · [ ] hunk · z zen · ←/Esc list" : "→/Enter focus diff · z zen · wheel scroll")), pc.border(false)];
+		if (zen) return pc.finish(preview);
 		const full = panelChrome(th, totalWidth, tuiRef?.terminal?.rows ?? 30, tuiRef);
 		return full.finish(out.map((line, i) => chrome.fit(line, renderedListWidth) + preview[i]));
 	};

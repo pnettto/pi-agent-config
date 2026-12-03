@@ -71,7 +71,7 @@ export function palette(theme: Theme): Palette {
 		return {
 			accent: c.accent, border: c.border, borderAccent: c.borderAccent ?? c.accent,
 			borderMuted: c.borderMuted ?? c.border, text: c.text, muted: c.muted, dim: c.dim,
-			success: c.success, warning: c.warning, error: c.error, selectedBg: c.userMessageBg ?? c.borderMuted,
+			success: c.success, warning: c.warning, error: c.error, selectedBg: c.selectedBg ?? c.userMessageBg ?? c.borderMuted,
 		};
 	});
 }

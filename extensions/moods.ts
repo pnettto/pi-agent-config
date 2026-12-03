@@ -195,8 +195,8 @@ export function moodPreview(t: Theme, entry: Entry, now: Date, width: number): s
 	lines.push(t.bg('userMessageBg', t.fg('userMessageText', pad(' › Make the empty state feel calmer.'))), '');
 	const inset = w >= 8 && (mood?.frame === 'rail' || mood?.frame === 'ledger') ? 2 : 0;
 	lines.push(...moodLines(t, wrap(t.fg('thinkingText', t.italic('Sample plan: inspect the component, soften the copy, then check the tests.')), inset), w, THINKING_LABEL, true), '');
-	lines.push(t.bg('toolPendingBg', pad(t.fg('toolTitle', ' ◌ bash ') + t.fg('toolOutput', 'npm test · running'))));
-	lines.push(...moodLines(t, wrap(t.fg('toolTitle', '✓ read ') + t.fg('toolOutput', 'src/empty-state.tsx · 42 lines'), inset), w, 'read / complete'));
+	lines.push(t.bg('toolPendingBg', pad(t.fg('toolTitle', ' ◌ bash ') + t.fg('toolOutput', 'npm test · ') + t.fg('warning', 'running'))));
+	lines.push(...moodLines(t, wrap(t.fg('toolTitle', '✓ read ') + t.fg('toolOutput', 'src/empty-state.tsx · 42 lines'), inset), w, 'read / complete').map(line => t.bg('toolSuccessBg', line)));
 	lines.push(t.bg('toolSuccessBg', pad(t.fg('toolDiffRemoved', ' − Nothing here. Try again.'))),
 		t.bg('toolSuccessBg', pad(t.fg('toolDiffAdded', ' + A little space for your next idea.'))),
 		t.bg('toolErrorBg', pad(t.fg('toolTitle', ' ✕ bash ') + t.fg('error', '1 snapshot needs updating'))), '',
