@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi configuration overview</title>
+<style>
+:root {
+  color-scheme: light;
+  font: 16px/1.55 system-ui, sans-serif;
+  color: #222724;
+  background: #eff0ed;
+  --muted: #515953;
+  --line: #d4d8d2;
+  --accent: #245b48;
+  --paper: #fff;
+  --ink: #172922;
+  --mint: #edf6f0;
+  --soft: #f5f7f3;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: grid; align-items: center; padding: 1.1rem; }
+.deck { width: min(100%, 67rem); min-width: 0; margin: auto; }
+.slide { display: flex; flex-direction: column; justify-content: center; min-height: min(72vh, 39rem); padding: clamp(1rem, 3.7vw, 2.4rem); background: var(--paper); border: 1px solid var(--line); border-radius: .6rem; }
+.slide + .slide:not([hidden]) { margin-top: .7rem; }
+h1, h2 { margin: 0; font-weight: 650; line-height: 1.12; letter-spacing: -.025em; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); }
+h2 { font-size: clamp(1.5rem, 3.75vw, 2.3rem); }
+p { max-width: 70ch; margin: .6rem 0 0; }
+.slide > p:first-of-type:not(.note) { font-size: clamp(1.06rem, 1.6vw, 1.23rem); }
+.timer-stages { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; max-width: none; margin: 1.35rem 0 .5rem; padding: 0; }
+.timer-stages li { margin: 0; padding: .8rem 1rem; border: 1px solid var(--line); border-radius: .4rem; }
+.timer-stages li:first-child { background: var(--mint); }
+.timer-stages li:nth-child(2) { background: #faf2df; }
+.timer-stages li:nth-child(2) strong { color: #785011; }
+.timer-stages strong { display: block; color: var(--accent); font: 650 clamp(1.5rem, 4vw, 2.4rem)/1.1 ui-monospace, monospace; margin-bottom: .3rem; }
+ul { max-width: 78ch; margin: .65rem 0 0; padding-left: 1.25em; }
+li + li { margin-top: .4em; }
+.note, figcaption { color: var(--muted); font-size: .9rem; }
+a { color: var(--accent); text-underline-offset: .2em; }
+kbd, code { font: .93em ui-monospace, monospace; }
+kbd { border: 1px solid var(--line); border-radius: .22rem; padding: 0 .23rem; white-space: nowrap; }
+figure { margin: .95rem 0 0; min-width: 0; }
+figure > a { display: block; width: fit-content; max-width: 100%; margin: auto; }
+img { display: block; width: auto; height: auto; max-width: 100%; max-height: clamp(8rem, 47vh, 27rem); border: 1px solid var(--line); border-radius: .38rem; }
+figcaption { margin-top: .45rem; }
+nav, .replay-controls { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+nav { margin-top: .6rem; }
+button { cursor: pointer; background: var(--paper); color: inherit; border: 1px solid var(--line); border-radius: .3rem; min-height: 2.4rem; padding: .35rem .7rem; font: 600 .86rem system-ui, sans-serif; }
+button:enabled:hover { background: #edf3ee; }
+button:disabled { opacity: .52; cursor: default; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#count { margin-inline: auto; }
+#count, .step-count { color: var(--muted); font-size: .87rem; font-variant-numeric: tabular-nums; }
+.replay { margin-top: 1rem; min-width: 0; }
+.capture { margin: 0; }
+.capture img { max-height: min(40vh, 23rem); }
+.command-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; margin: .75rem 0 0; }
+.command-tiles > div { min-width: 0; padding: .8rem .95rem; background: var(--soft); border: 1px solid var(--line); border-radius: .5rem; }
+.command-tiles code { color: var(--accent); overflow-wrap: anywhere; }
+.prompt-list { display: grid; grid-template-columns: minmax(0, 15rem) 1fr; gap: .32rem 1rem; max-width: 43rem; margin: 1rem 0 .2rem; }
+.prompt-list dt, .prompt-list dd { margin: 0; padding: .25rem 0; }
+.prompt-list code { white-space: nowrap; }
+.command-tiles dt { font-weight: 650; }
+.command-tiles dd { margin: 0; color: var(--muted); }
+.command-tiles.settings-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.approval-demo { background: #1c1c1c; color: #e6e6e6; border: 1px solid #414141; border-radius: .55rem; padding: clamp(.8rem, 2.6vw, 1.5rem); font: clamp(.8rem, 1.65vw, 1rem)/1.6 ui-monospace, monospace; overflow-wrap: anywhere; }
+.approval-demo strong { color: #dfbe79; }
+.approval-demo code { display: block; color: #d4d4d4; margin-top: .45rem; }
+.approval-demo ul { list-style: none; padding: 0; margin: .7rem 0 0; }
+.approval-demo li { padding: .1em .55em; margin: 0; }
+.approval-demo li:first-child { background: #35352d; }
+.audit-card { border: 1px solid var(--line); border-radius: .55rem; overflow: hidden; }
+.audit-head { display: flex; align-items: center; justify-content: space-between; gap: .3rem .75rem; flex-wrap: wrap; padding: .65rem 1rem; background: var(--ink); color: #eff6ed; }
+.audit-head small { color: #c3ddcb; }
+.audit-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; margin: 0; padding: .8rem; }
+.audit-metrics > div { padding: .55rem .75rem; background: var(--mint); border: 1px solid #d0e3d5; border-radius: .35rem; }
+.audit-metrics dt { font-size: .86rem; color: var(--muted); }
+.audit-metrics dd { margin: .15rem 0 0; font: 650 clamp(1.2rem, 3.4vw, 2rem)/1.2 ui-monospace, monospace; color: var(--accent); }
+.audit-actions { margin: 0; padding: 0 .85rem .75rem; color: var(--muted); font-size: .9rem; }
+.frame + .frame { margin-top: .45rem; }
+.replay-controls { margin-top: .42rem; }
+.replay-controls button { min-height: 2rem; }
+.step-count { margin-left: .25rem; }
+@media (max-width: 36rem) {
+  body { align-items: start; padding: .65rem; }
+  .slide { min-height: min(72vh, 35rem); justify-content: start; }
+  img { max-height: none; }
+  .capture img { max-height: none; }
+  .command-tiles > div { padding: .55rem .65rem; }
+  .prompt-list { grid-template-columns: 1fr; gap: 0; }
+  .prompt-list dd { padding: 0 0 .45rem; }
+  .command-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .timer-stages { grid-template-columns: 1fr; gap: .4rem; }
+  .timer-stages li { display: flex; align-items: baseline; gap: .7rem; padding: .55rem .65rem; }
+  .timer-stages strong { margin: 0; }
+}
+@media (max-height: 42rem) and (min-width: 37rem) {
+  img { max-height: max(8rem, 42vh); }
+  .slide { padding-block: 1rem; }
+}
+@media print {
+  :root { background: white; }
+  body { padding: 0; display: block; }
+  .deck { width: 100%; }
+  nav, .replay-controls { display: none !important; }
+  .slide, .slide[hidden] { display: block !important; min-height: 0; margin: 0 !important; border: 0; break-after: page; }
+  .slide:last-child { break-after: auto; }
+  img { max-height: 27rem; }
+  .replay .frame:not(:last-of-type) { display: none !important; }
+  .replay .frame:last-of-type { display: block !important; }
+  .audit-head, .audit-metrics > div { print-color-adjust: exact; }
+  .capture img { max-height: 27rem; }
+}
+</style>
+</head>
+<body>
+<div class="deck">
+<main aria-label="Presentation">
+  <section class="slide" aria-labelledby="intro">
+    <h1 id="intro">Pi configuration overview</h1>
+  </section>
+
+  <section class="slide" aria-labelledby="time-limit">
+    <h2 id="time-limit">Time limit</h2>
+    <p>A countdown for each prompt. Five minutes by default.</p>
+    <ol class="timer-stages" aria-label="Example five-minute countdown">
+      <li><strong>05:00</strong> New prompt, fresh timer</li>
+      <li><strong>01:00</strong> Heads-up to wrap up</li>
+      <li><strong>00:00</strong> Stop or extend once the run settles</li>
+    </ol>
+    <p class="note"><code>/time-limit 10m</code> changes the budget. <code>/time-limit off</code> turns it off for this session.</p>
+  </section>
+
+  <section class="slide" aria-labelledby="explorer">
+    <h2 id="explorer">File explorer</h2>
+    <p><kbd>Ctrl+F</kbd> previews <code>docs/pagination.md</code>. The change: 20 → 50 results per page.</p>
+    <figure>
+      <a href="pi-slides/explorer.png" target="_blank" rel="noopener"><img src="pi-slides/explorer.png" alt="File explorer previewing the pagination requirements, including the change from 20 to 50 results."></a>
+      <figcaption><kbd>Enter</kbd> adds the file to chat. <kbd>z</kbd> opens a focused reader.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="services">
+    <h2 id="services">Web search with Parallel</h2>
+    <p>“Find design guidance for results per page.”</p>
+    <figure>
+      <a href="pi-slides/parallel.png" target="_blank" rel="noopener"><img src="pi-slides/parallel.png" alt="Pi’s Parallel web_search tool showing three ranked results about page size, with source URLs and excerpts."></a>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="conversation">
+    <h2 id="conversation">Side questions</h2>
+    <p><code>/btw</code> opens a side thread without adding it to the main chat.</p>
+    <figure>
+      <a href="pi-slides/btw.png" target="_blank" rel="noopener"><img src="pi-slides/btw.png" alt="Pi’s side-question panel answering a demo question about 50 results per page."></a>
+      <figcaption><kbd>Esc</kbd> returns to the main task.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="git">
+    <h2 id="git">Git changes and checkpoints</h2>
+    <p><kbd>Ctrl+G</kbd> shows the 20 → 50 diff in <code>src/paginate.ts</code>.</p>
+    <figure>
+      <a href="pi-slides/git.png" target="_blank" rel="noopener"><img src="pi-slides/git.png" alt="Working-tree diff for paginate.ts showing pageSize changing from 20 to 50."></a>
+      <figcaption><kbd>d</kbd> switches diff layout. <kbd>s</kbd> stages; <kbd>u</kbd> unstages. <code>/fork</code> can restore a checkpoint.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="timeline">
+    <h2 id="timeline">Tool-call history</h2>
+    <p><code>/tool-calls</code> → <kbd>t</kbd> timeline → <kbd>e</kbd> next error.</p>
+    <figure>
+      <a href="pi-slides/timeline.png" target="_blank" rel="noopener"><img src="pi-slides/timeline.png" alt="Tool timeline focused on a failed npm test command, with its output visible."></a>
+      <figcaption><code>npm test</code> failed: the test expected 20 items and got 50.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="audit">
+    <h2 id="audit">Code audit</h2>
+    <p><code>/audit changed</code> uses Lizard to flag complex functions without calling a model.</p>
+    <figure>
+      <div class="audit-card">
+        <div class="audit-head"><code>buildPageLinks()</code><small>Example · Before → after</small></div>
+        <dl class="audit-metrics">
+          <div><dt>Complexity</dt><dd>18 → 9</dd></div>
+          <div><dt>Parameters</dt><dd>7 → 4</dd></div>
+        </dl>
+        <p class="audit-actions"><code>/audit show</code> reviews findings. <code>/audit fix</code> refactors one selected finding and rescans.</p>
+      </div>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="answer-length">
+    <h2 id="answer-length">Answer length commands</h2>
+    <p>Applies to the next reply only.</p>
+    <dl class="prompt-list">
+      <dt><code>/sentence</code> or <code>/nano</code></dt><dd>One sentence.</dd>
+      <dt><code>/paragraph</code> or <code>/mini</code></dt><dd>One paragraph or a short list.</dd>
+      <dt><code>/short</code></dt><dd>At most three paragraphs.</dd>
+      <dt><code>/long</code></dt><dd>A detailed answer.</dd>
+      <dt><code>/expand</code></dt><dd>More detail on the current topic.</dd>
+    </dl>
+    <p class="note">Example: <code>/sentence Why did the test fail?</code></p>
+  </section>
+
+  <section class="slide" aria-labelledby="web">
+    <h2 id="web">Browser previews</h2>
+    <p><code>/web</code> gives the updated results page a local browser URL.</p>
+    <div class="replay" data-replay>
+      <figure class="frame capture">
+        <a href="pi-slides/web.png" target="_blank" rel="noopener"><img src="pi-slides/web.png" alt="Guest 5173 is ready; both the guest and the host return HTTP 200."></a>
+        <figcaption><kbd>o</kbd> opens the app. Try <kbd>c</kbd> to close access in the replay.</figcaption>
+      </figure>
+      <figure class="frame capture" data-key="c">
+        <a href="pi-slides/web-closed.png" target="_blank" rel="noopener"><img src="pi-slides/web-closed.png" alt="Guest 5173 is closed; the guest still returns HTTP 200, but the host route is unreachable."></a>
+        <figcaption>Browser access closed. The VM server still runs. Try <kbd>e</kbd>.</figcaption>
+      </figure>
+      <figure class="frame capture" data-key="e">
+        <a href="pi-slides/web-restored.png" target="_blank" rel="noopener"><img src="pi-slides/web-restored.png" alt="Guest 5173 is ready again at the same browser URL; both checks return HTTP 200."></a>
+        <figcaption>Same URL, access restored. No restart.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="slide" aria-labelledby="approval">
+    <h2 id="approval">Isolation and approvals</h2>
+    <p>The VM can make an approved GitHub request. The token stays on the host.</p>
+    <figure>
+      <div class="approval-demo">
+        <strong>Use GitHub credentials?</strong>
+        <code>GET api.github.com/repos/demo-team/pagination<br>from: gh api repos/demo-team/pagination --jq .default_branch</code>
+        <ul>
+          <li>› Allow for this command</li>
+          <li>Allow GitHub for this session</li>
+          <li>Deny</li>
+        </ul>
+      </div>
+      <figcaption>Demo: Pi asks before reading a repo’s default branch.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="perms">
+    <h2 id="perms">Session permissions</h2>
+    <p><code>/perms</code> chooses which approval prompts to skip for this session.</p>
+    <figure>
+      <a href="pi-slides/perms.png" target="_blank" rel="noopener"><img src="pi-slides/perms.png" alt="Pi’s session permissions panel with only GitHub selected to skip approval."></a>
+      <figcaption>Example: allow GitHub only. <kbd>Space</kbd> toggles; <kbd>Enter</kbd> applies.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="footer">
+    <h2 id="footer">Status footer</h2>
+    <p>Context, cost, and model at a glance.</p>
+    <figure>
+      <a href="pi-slides/footer.png" target="_blank" rel="noopener"><img src="pi-slides/footer.png" alt="Pi’s status footer showing the Git branch, 72% context use, a cost sparkline, high thinking effort, and a session permission warning."></a>
+    </figure>
+    <dl class="command-tiles">
+      <div><dt>Project + Git</dt><dd>Folder, branch, and run status</dd></div>
+      <div><dt>Context + cost</dt><dd>Usage bar and spend per prompt</dd></div>
+      <div><dt>Model + effort</dt><dd>Active model and thinking level</dd></div>
+    </dl>
+  </section>
+
+  <section class="slide" aria-labelledby="usage">
+    <h2 id="usage">Context, activity, and cost</h2>
+    <p><code>/ctx</code> shows what’s taking up the model’s context.</p>
+    <figure>
+      <a href="pi-slides/pulse.png" target="_blank" rel="noopener"><img src="pi-slides/pulse.png" alt="Pulse dashboard with activity heatmaps, a spend trend, and a breakdown of estimated costs by model."></a>
+      <figcaption><code>/pulse</code> shows activity, active time, and estimated cost.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="models">
+    <h2 id="models">Models and shortcuts</h2>
+    <p><code>/m</code> adds a model shortlist and cards for limits and pricing.</p>
+    <figure>
+      <a href="pi-slides/models.png" target="_blank" rel="noopener"><img src="pi-slides/models.png" alt="Model picker with an In Focus shortlist and a model card showing capabilities, limits, and pricing."></a>
+      <figcaption><kbd>Ctrl+Plus</kbd> opens the shortcut map.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="mood">
+    <h2 id="mood">Themes and readability</h2>
+    <p><code>/mood</code> previews 21 themes for chat, tools, and diffs.</p>
+    <figure>
+      <a href="pi-slides/mood.png" target="_blank" rel="noopener"><img src="pi-slides/mood.png" alt="Candy Shop theme preview with separate surfaces for the prompt, thinking, and tool output."></a>
+      <figcaption>Auto mode changes the theme by time of day.</figcaption>
+    </figure>
+  </section>
+
+  <section class="slide" aria-labelledby="settings">
+    <h2 id="settings">Settings and reports</h2>
+    <dl class="command-tiles settings-tiles">
+      <div><dt>Settings</dt><dd><code>/conf</code> · Pi and extension preferences</dd></div>
+      <div><dt>Extension loading</dt><dd><code>/extensions</code> · Choose what loads</dd></div>
+      <div><dt>Tool visibility</dt><dd><code>/tools</code> · Choose what Pi sees</dd></div>
+      <div><dt>Local daily summary</dt><dd><code>/report-generate</code></dd></div>
+    </dl>
+  </section>
+
+</main>
+
+<nav aria-label="Slide controls" hidden>
+  <button type="button" id="prev" aria-keyshortcuts="ArrowLeft PageUp">← Back</button>
+  <button type="button" id="next" aria-keyshortcuts="ArrowRight PageDown">Next →</button>
+  <span id="count" role="status"></span>
+  <button type="button" id="fullscreen" aria-keyshortcuts="F" hidden>Full screen</button>
+</nav>
+</div>
+
+<template id="replay-controls">
+  <div class="replay-controls" role="group" aria-label="Replay controls">
+    <button type="button" class="play">Play example</button>
+    <button type="button" class="step">Next step</button>
+    <span class="step-count" role="status"></span>
+  </div>
+</template>
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const nav = document.querySelector('nav');
+const prev = document.querySelector('#prev');
+const next = document.querySelector('#next');
+const count = document.querySelector('#count');
+const fullscreen = document.querySelector('#fullscreen');
+const replayControls = document.querySelector('#replay-controls');
+let current = 0;
+const stopReplay = new Map();
+const stepReplay = new Map();
+
+for (const replay of document.querySelectorAll('[data-replay]')) {
+  const frames = [...replay.querySelectorAll('.frame')];
+  replay.append(replayControls.content.cloneNode(true));
+  const play = replay.querySelector('.play');
+  const step = replay.querySelector('.step');
+  const position = replay.querySelector('.step-count');
+  let frame = 0;
+  let timer;
+  function render() {
+    frames.forEach((item, i) => { item.hidden = i !== frame; });
+    play.textContent = timer ? 'Pause' : frame === frames.length - 1 ? 'Replay' : 'Play example';
+    step.textContent = frame === frames.length - 1 ? 'First step' : 'Next step';
+    position.textContent = `Step ${frame + 1} of ${frames.length}`;
+  }
+  function stop() {
+    clearInterval(timer);
+    timer = undefined;
+    render();
+  }
+  play.addEventListener('click', () => {
+    if (timer) return stop();
+    if (frame === frames.length - 1) frame = 0;
+    timer = setInterval(() => {
+      frame++;
+      if (frame === frames.length - 1) stop();
+      else render();
+    }, 2400);
+    render();
+  });
+  step.addEventListener('click', () => {
+    frame = (frame + 1) % frames.length;
+    stop();
+  });
+  const slide = replay.closest('.slide');
+  stopReplay.set(slide, stop);
+  stepReplay.set(slide, key => {
+    if (frames[frame + 1]?.dataset.key !== key) return false;
+    frame++;
+    stop();
+    return true;
+  });
+  render();
+}
+
+function show(index) {
+  const previous = current;
+  const focused = document.activeElement;
+  current = Math.max(0, Math.min(index, slides.length - 1));
+  if (previous !== current) stopReplay.get(slides[previous])?.();
+  slides.forEach((slide, i) => { slide.hidden = i !== current; });
+  prev.disabled = current === 0;
+  next.disabled = current === slides.length - 1;
+  if (focused === next && next.disabled) prev.focus({ preventScroll: true });
+  if (focused === prev && prev.disabled) next.focus({ preventScroll: true });
+  if (previous !== current && slides[previous].contains(focused)) {
+    const heading = slides[current].querySelector('h1,h2');
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
+  }
+  count.textContent = `${current + 1} / ${slides.length}`;
+  count.setAttribute('aria-label', `Slide ${current + 1} of ${slides.length}: ${slides[current].querySelector('h1,h2').textContent}`);
+}
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch { /* Some embedded browsers disable full screen. */ }
+}
+prev.addEventListener('click', () => show(current - 1));
+next.addEventListener('click', () => show(current + 1));
+fullscreen.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', () => {
+  fullscreen.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+});
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === ' ' && event.target.closest?.('button, a')) return;
+  if (stepReplay.get(slides[current])?.(event.key)) { event.preventDefault(); return; }
+  switch (event.key) {
+    case 'ArrowLeft': case 'PageUp': show(current - 1); break;
+    case 'ArrowRight': case 'PageDown': case ' ': show(current + 1); break;
+    case 'Home': show(0); break;
+    case 'End': show(slides.length - 1); break;
+    case 'f': case 'F': if (!fullscreen.hidden) void toggleFullscreen(); break;
+    default: return;
+  }
+  event.preventDefault();
+});
+fullscreen.hidden = !document.fullscreenEnabled;
+nav.hidden = false;
+show(0);
+</script>
+</body>
+</html>

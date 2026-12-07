@@ -1,5 +1,15 @@
 # Gondolin
 
+## Guest image
+
+The custom image includes Alpine’s `pnpm` on `PATH` for projects whose Git hooks
+need it. The image build checks that `pnpm --version` works offline. The bundled
+version follows Alpine’s package; check compatibility if your project pins pnpm.
+
+After deploying image configuration changes, run
+`~/.pi/agent/extensions/gondolin/build-image.sh` on the host and start a new Pi
+session to use the rebuilt image.
+
 ## Git/GitHub execution policy
 
 Use **Git inside the VM for local repository work**: status, diffs, history,

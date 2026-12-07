@@ -11,6 +11,9 @@ try {
   // Disable the link as well as host-side HTTP egress. Failure is a failed test.
   const offline = await vm.exec(['/bin/sh', '-c', 'ip link set eth0 down'], { signal });
   assert.equal(offline.exitCode, 0, 'could not disable guest network');
+  const pnpm = await vm.exec(['/bin/sh', '-c', 'pnpm --version'], { signal });
+  assert.equal(pnpm.exitCode, 0, `pnpm failed offline: ${pnpm.stdout}${pnpm.stderr}`);
+  assert.match(pnpm.stdout.trim(), /^\d+\.\d+\.\d+$/);
   const version = await vm.exec(['/usr/local/bin/lizard', '--version'], { signal });
   assert.equal(version.exitCode, 0);
   assert.match(version.stdout, /1\.17\.31/);

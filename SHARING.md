@@ -37,6 +37,11 @@ archived and points here.
 - `defaults/settings.json`: selected safe defaults, NOT live settings.
 - `defaults/keybindings.json`: shared shortcuts; deployed as `keybindings.json`.
 - `defaults/models.json`: optional DeepSeek provider template; not deployed.
+- `docs/pi-configuration-highlights.md` and `docs/pi-configuration-slides.html`:
+  presentation about shared features, not deployed. Screenshots in `docs/pi-slides/`
+  come from real panels using demo data, including the browser-access replay.
+  The Parallel slide renders excerpts from public search results. No screenshot
+  uses private session material.
 - `docs/prototypes/`: self-contained, synthetic visual studies; not deployed and
   never connected to live sessions or settings.
 - `themes/`: base `pnetto-dark` / `pnetto-light` plus 21 selected mood themes.

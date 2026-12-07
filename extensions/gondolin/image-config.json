@@ -18,6 +18,7 @@
       "e2fsprogs-extra",
       "nodejs",
       "npm",
+      "pnpm",
       "python3",
       "git",
       "github-cli",
