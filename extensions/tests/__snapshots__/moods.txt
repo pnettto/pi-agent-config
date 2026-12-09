@@ -1,162 +1,162 @@
-=== moods (auto) @ 60 ===
+=== moods (paper-lantern) @ 60 ===
 ╭──────────────────────────────────────────────────────────╮
 │ Moods                                                    │
-│ › ● Auto                                           ████  │
-│     Green Phosphor                                 ████  │
-│     Newsprint                                      ████  │
-│     Amber Terminal                                 ████  │
-│     Candy Shop                                     ████  │
-│     Blueprint                                      ████  │
-│     Zen Ink                                        ████  │
-│     Field Notes                                    ████  │
-│     Lavender Letterpress                           ████  │
-│     Redline                                        ████  │
-│     Ocean Depths                                   ████  │
-│     Chalkboard                                     ████  │
-│     Risograph                                      ████  │
-│     Punch Card                                     ████  │
-│     Porcelain                                      ████  │
-│     Thermal Receipt                                ████  │
-│     Wine Cellar                                    ████  │
-│     Bauhaus                                        ████  │
-│     Graphite Draft                                 ████  │
-│     Darkroom                                       ████  │
-│     Mariner                                        ████  │
-│ 21 moods · Auto now: Ocean Depths until 16:00            │
-│ ↑↓ choose · Tab preview · Enter apply · Esc cancel       │
+│ Paper Lantern · sample chat                              │
+│  Can you make the empty state less abrupt?               │
+│                                                          │
+│  ░▒▓ thinking ▓▒░                                        │
+│  Read the copy first. Name an action, not just a         │
+│  missing item.                                           │
+│                                                          │
+│  read / complete                                         │
+│  src/empty.ts · 3 lines                                  │
+│  edit / complete                                         │
+│  src/empty.ts                                            │
+│  − No items.                                             │
+│  + Add your first item to get started.                   │
+│                                                          │
+│ Updated the empty state                                  │
+│ The new copy gives people a first step. Only             │
+│ ──────────────────────────────────────────────────────── │
+│ Can you make it shorter?▌                                │
+│ ──────────────────────────────────────────────────────── │
+│ ~/demo · ⎇ main                              ⏱ 1m · 🔧 2 │
+│ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                sonnet · medium │
+│ 10 moods · Paper Lantern · sample chat · 1–16/17         │
+│ ↑↓ scroll · Tab list · Enter apply · Esc cancel          │
 ╰──────────────────────────────────────────────────────────╯
-=== moods (auto) @ 120 ===
+=== moods (paper-lantern) @ 120 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ › ● Auto                   ████  │ Auto                                                                              │
-│     Green Phosphor         ████  │ Follows the time of day                                                           │
-│     Newsprint              ████  │                                                                                   │
-│     Amber Terminal         ████  │ Schedule                                                                          │
-│     Candy Shop             ████  │ 06:00–16:00 Ocean Depths                                                          │
-│     Blueprint              ████  │ 16:00–21:00 Amber Terminal                                                        │
-│     Zen Ink                ████  │ 21:00–06:00 Green Phosphor                                                        │
-│     Field Notes            ████  │ Light moods stay manual. A non-mood theme pauses Auto.                            │
-│     Lavender Letterpress   ████  │                                                                                   │
-│     Redline                ████  │  › Make the empty state feel calmer.                                              │
-│     Ocean Depths           ████  │                                                                                   │
-│     Chalkboard             ████  │ ░▒▓ thinking ▓▒░                                                                  │
-│     Risograph              ████  │ │ Sample plan: inspect the component, soften the copy, then check the tests.      │
-│     Punch Card             ████  │                                                                                   │
-│     Porcelain              ████  │  ◌ bash npm test · running                                                        │
-│     Thermal Receipt        ████  │ read / complete                                                                   │
-│     Wine Cellar            ████  │ │ ✓ read src/empty-state.tsx · 42 lines                                           │
-│     Bauhaus                ████  │  − Nothing here. Try again.                                                       │
-│     Graphite Draft         ████  │  + A little space for your next idea.                                             │
-│     Darkroom               ████  │  ✕ bash 1 snapshot needs updating                                                 │
-│     Mariner                ████  │                                                                                   │
-│     Obsidian & Gold        ████  │ Softer copy, same layout. The change is in empty-state.tsx.                       │
-│ 21 moods · Auto now: Ocean Depths until 16:00                                                                        │
+│ › ● Paper Lantern          ████  │ Paper Lantern · sample chat                                                       │
+│     Ticket Booth           ████  │  Can you make the empty state less abrupt?                                        │
+│     Candy Shop             ████  │                                                                                   │
+│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                 │
+│     Unbleached Linen       ████  │  Read the copy first. Name an action, not just a missing item.                    │
+│     Shell & Claret         ████  │                                                                                   │
+│     Newsprint              ████  │  read / complete                                                                  │
+│     Graphite Draft         ████  │  src/empty.ts · 3 lines                                                           │
+│     Smoky Navy             ████  │  edit / complete                                                                  │
+│     Night Museum           ████  │  src/empty.ts                                                                     │
+│                                  │  − No items.                                                                      │
+│                                  │  + Add your first item to get started.                                            │
+│                                  │                                                                                   │
+│                                  │ Updated the empty state                                                           │
+│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                │
+│                                  │                                                                                   │
+│                                  │                                                                                   │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────── │
+│                                  │ Can you make it shorter?▌                                                         │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────── │
+│                                  │ ~/demo · ⎇ main                                                       ⏱ 1m · 🔧 2 │
+│                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                         sonnet · medium │
+│ 10 moods · Paper Lantern · sample chat                                                                               │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-=== moods (auto) @ 180 ===
+=== moods (paper-lantern) @ 180 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ › ● Auto                   ████  │ Auto                                                                                                                                          │
-│     Green Phosphor         ████  │ Follows the time of day                                                                                                                       │
-│     Newsprint              ████  │                                                                                                                                               │
-│     Amber Terminal         ████  │ Schedule                                                                                                                                      │
-│     Candy Shop             ████  │ 06:00–16:00 Ocean Depths                                                                                                                      │
-│     Blueprint              ████  │ 16:00–21:00 Amber Terminal                                                                                                                    │
-│     Zen Ink                ████  │ 21:00–06:00 Green Phosphor                                                                                                                    │
-│     Field Notes            ████  │ Light moods stay manual. A non-mood theme pauses Auto.                                                                                        │
-│     Lavender Letterpress   ████  │                                                                                                                                               │
-│     Redline                ████  │  › Make the empty state feel calmer.                                                                                                          │
-│     Ocean Depths           ████  │                                                                                                                                               │
-│     Chalkboard             ████  │ ░▒▓ thinking ▓▒░                                                                                                                              │
-│     Risograph              ████  │ │ Sample plan: inspect the component, soften the copy, then check the tests.                                                                  │
-│     Punch Card             ████  │                                                                                                                                               │
-│     Porcelain              ████  │  ◌ bash npm test · running                                                                                                                    │
-│     Thermal Receipt        ████  │ read / complete                                                                                                                               │
-│     Wine Cellar            ████  │ │ ✓ read src/empty-state.tsx · 42 lines                                                                                                       │
-│     Bauhaus                ████  │  − Nothing here. Try again.                                                                                                                   │
-│     Graphite Draft         ████  │  + A little space for your next idea.                                                                                                         │
-│     Darkroom               ████  │  ✕ bash 1 snapshot needs updating                                                                                                             │
-│     Mariner                ████  │                                                                                                                                               │
-│     Obsidian & Gold        ████  │ Softer copy, same layout. The change is in empty-state.tsx.                                                                                   │
-│ 21 moods · Auto now: Ocean Depths until 16:00                                                                                                                                    │
+│ › ● Paper Lantern          ████  │ Paper Lantern · sample chat                                                                                                                   │
+│     Ticket Booth           ████  │  Can you make the empty state less abrupt?                                                                                                    │
+│     Candy Shop             ████  │                                                                                                                                               │
+│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                                                                             │
+│     Unbleached Linen       ████  │  Read the copy first. Name an action, not just a missing item.                                                                                │
+│     Shell & Claret         ████  │                                                                                                                                               │
+│     Newsprint              ████  │  read / complete                                                                                                                              │
+│     Graphite Draft         ████  │  src/empty.ts · 3 lines                                                                                                                       │
+│     Smoky Navy             ████  │  edit / complete                                                                                                                              │
+│     Night Museum           ████  │  src/empty.ts                                                                                                                                 │
+│                                  │  − No items.                                                                                                                                  │
+│                                  │  + Add your first item to get started.                                                                                                        │
+│                                  │                                                                                                                                               │
+│                                  │ Updated the empty state                                                                                                                       │
+│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                                                                            │
+│                                  │                                                                                                                                               │
+│                                  │                                                                                                                                               │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│                                  │ Can you make it shorter?▌                                                                                                                     │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│                                  │ ~/demo · ⎇ main                                                                                                                   ⏱ 1m · 🔧 2 │
+│                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                                                                                     sonnet · medium │
+│ 10 moods · Paper Lantern · sample chat                                                                                                                                           │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-=== moods (amber-terminal) @ 60 ===
+=== moods (ticket-booth) @ 60 ===
 ╭──────────────────────────────────────────────────────────╮
 │ Moods                                                    │
-│   ● Auto                                           ████  │
-│     Green Phosphor                                 ████  │
-│ ›   Newsprint                                      ████  │
-│     Amber Terminal                                 ████  │
-│     Candy Shop                                     ████  │
-│     Blueprint                                      ████  │
-│     Zen Ink                                        ████  │
-│     Field Notes                                    ████  │
-│     Lavender Letterpress                           ████  │
-│     Redline                                        ████  │
-│     Ocean Depths                                   ████  │
-│     Chalkboard                                     ████  │
-│     Risograph                                      ████  │
-│     Punch Card                                     ████  │
-│     Porcelain                                      ████  │
-│     Thermal Receipt                                ████  │
-│     Wine Cellar                                    ████  │
-│     Bauhaus                                        ████  │
-│     Graphite Draft                                 ████  │
-│     Darkroom                                       ████  │
-│     Mariner                                        ████  │
-│ 21 moods · Auto now: Ocean Depths until 16:00            │
-│ ↑↓ choose · Tab preview · Enter apply · Esc cancel       │
+│ Ticket Booth · sample chat                               │
+│  Can you make the empty state less abrupt?               │
+│                                                          │
+│  ░▒▓ thinking ▓▒░                                        │
+│  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│  Read the copy first. Name an action, not just a         │
+│  missing item.                                           │
+│  read / complete                                         │
+│  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│  src/empty.ts · 3 lines                                  │
+│  edit / complete                                         │
+│  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│  src/empty.ts                                            │
+│  − No items.                                             │
+│  + Add your first item to get started.                   │
+│                                                          │
+│ ──────────────────────────────────────────────────────── │
+│ Can you make it shorter?▌                                │
+│ ──────────────────────────────────────────────────────── │
+│ ~/demo · ⎇ main                              ⏱ 1m · 🔧 2 │
+│ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                sonnet · medium │
+│ 10 moods · Ticket Booth · sample chat · 1–16/19          │
+│ ↑↓ scroll · Tab list · Enter apply · Esc cancel          │
 ╰──────────────────────────────────────────────────────────╯
-=== moods (amber-terminal) @ 120 ===
+=== moods (ticket-booth) @ 120 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   ● Auto                   ████  │ Newsprint                                                                         │
-│     Green Phosphor         ████  │ Black ink, white stock. A bold masthead, marginal thinking notes and a compact    │
-│ ›   Newsprint              ████  │ ruled tool ledger.                                                                │
-│     Amber Terminal         ████  │                                                                                   │
-│     Candy Shop             ████  │  › Make the empty state feel calmer.                                              │
-│     Blueprint              ████  │                                                                                   │
-│     Zen Ink                ████  │ ░▒▓ thinking ▓▒░                                                                  │
-│     Field Notes            ████  │ ───────────────────────────────────────────────────────────────────────────────── │
-│     Lavender Letterpress   ████  │ Sample plan: inspect the component, soften the copy, then check the tests.        │
-│     Redline                ████  │ ───────────────────────────────────────────────────────────────────────────────── │
-│     Ocean Depths           ████  │                                                                                   │
-│     Chalkboard             ████  │  ◌ bash npm test · running                                                        │
-│     Risograph              ████  │ read / complete                                                                   │
-│     Punch Card             ████  │ ───────────────────────────────────────────────────────────────────────────────── │
-│     Porcelain              ████  │ ✓ read src/empty-state.tsx · 42 lines                                             │
-│     Thermal Receipt        ████  │ ───────────────────────────────────────────────────────────────────────────────── │
-│     Wine Cellar            ████  │  − Nothing here. Try again.                                                       │
-│     Bauhaus                ████  │  + A little space for your next idea.                                             │
-│     Graphite Draft         ████  │  ✕ bash 1 snapshot needs updating                                                 │
-│     Darkroom               ████  │                                                                                   │
-│     Mariner                ████  │ Softer copy, same layout. The change is in empty-state.tsx.                       │
-│     Obsidian & Gold        ████  │                                                                                   │
-│ 21 moods · Auto now: Ocean Depths until 16:00                                                                        │
+│     Paper Lantern          ████  │ Ticket Booth · sample chat                                                        │
+│ › ● Ticket Booth           ████  │  Can you make the empty state less abrupt?                                        │
+│     Candy Shop             ████  │                                                                                   │
+│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                 │
+│     Unbleached Linen       ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Shell & Claret         ████  │  Read the copy first. Name an action, not just a missing item.                    │
+│     Newsprint              ████  │  read / complete                                                                  │
+│     Graphite Draft         ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Smoky Navy             ████  │  src/empty.ts · 3 lines                                                           │
+│     Night Museum           ████  │  edit / complete                                                                  │
+│                                  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│                                  │  src/empty.ts                                                                     │
+│                                  │  − No items.                                                                      │
+│                                  │  + Add your first item to get started.                                            │
+│                                  │                                                                                   │
+│                                  │ Updated the empty state                                                           │
+│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────── │
+│                                  │ Can you make it shorter?▌                                                         │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────── │
+│                                  │ ~/demo · ⎇ main                                                       ⏱ 1m · 🔧 2 │
+│                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                         sonnet · medium │
+│ 10 moods · Ticket Booth · sample chat                                                                                │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-=== moods (amber-terminal) @ 180 ===
+=== moods (ticket-booth) @ 180 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│   ● Auto                   ████  │ Newsprint                                                                                                                                     │
-│     Green Phosphor         ████  │ Black ink, white stock. A bold masthead, marginal thinking notes and a compact ruled tool ledger.                                             │
-│ ›   Newsprint              ████  │                                                                                                                                               │
-│     Amber Terminal         ████  │  › Make the empty state feel calmer.                                                                                                          │
+│     Paper Lantern          ████  │ Ticket Booth · sample chat                                                                                                                    │
+│ › ● Ticket Booth           ████  │  Can you make the empty state less abrupt?                                                                                                    │
 │     Candy Shop             ████  │                                                                                                                                               │
-│     Blueprint              ████  │ ░▒▓ thinking ▓▒░                                                                                                                              │
-│     Zen Ink                ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-│     Field Notes            ████  │ Sample plan: inspect the component, soften the copy, then check the tests.                                                                    │
-│     Lavender Letterpress   ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-│     Redline                ████  │                                                                                                                                               │
-│     Ocean Depths           ████  │  ◌ bash npm test · running                                                                                                                    │
-│     Chalkboard             ████  │ read / complete                                                                                                                               │
-│     Risograph              ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-│     Punch Card             ████  │ ✓ read src/empty-state.tsx · 42 lines                                                                                                         │
-│     Porcelain              ████  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
-│     Thermal Receipt        ████  │  − Nothing here. Try again.                                                                                                                   │
-│     Wine Cellar            ████  │  + A little space for your next idea.                                                                                                         │
-│     Bauhaus                ████  │  ✕ bash 1 snapshot needs updating                                                                                                             │
-│     Graphite Draft         ████  │                                                                                                                                               │
-│     Darkroom               ████  │ Softer copy, same layout. The change is in empty-state.tsx.                                                                                   │
-│     Mariner                ████  │                                                                                                                                               │
-│     Obsidian & Gold        ████  │                                                                                                                                               │
-│ 21 moods · Auto now: Ocean Depths until 16:00                                                                                                                                    │
+│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                                                                             │
+│     Unbleached Linen       ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Shell & Claret         ████  │  Read the copy first. Name an action, not just a missing item.                                                                                │
+│     Newsprint              ████  │  read / complete                                                                                                                              │
+│     Graphite Draft         ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Smoky Navy             ████  │  src/empty.ts · 3 lines                                                                                                                       │
+│     Night Museum           ████  │  edit / complete                                                                                                                              │
+│                                  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│                                  │  src/empty.ts                                                                                                                                 │
+│                                  │  − No items.                                                                                                                                  │
+│                                  │  + Add your first item to get started.                                                                                                        │
+│                                  │                                                                                                                                               │
+│                                  │ Updated the empty state                                                                                                                       │
+│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                                                                            │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│                                  │ Can you make it shorter?▌                                                                                                                     │
+│                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
+│                                  │ ~/demo · ⎇ main                                                                                                                   ⏱ 1m · 🔧 2 │
+│                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                                                                                     sonnet · medium │
+│ 10 moods · Ticket Booth · sample chat                                                                                                                                            │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { getThemeByName, jiti, root, strip, tui } from "./visual-fixtures.mjs";
 const { MOODS, THINKING_LABEL } = await jiti.import("../shared/mood-catalog.ts");
 const { moodLines, installMoodRendering } = await jiti.import(
@@ -14,9 +14,9 @@ const load = (name) =>
   loadThemeFromPath(
     new URL(`../../themes/${name}.json`, import.meta.url).pathname,
   );
-test("all 21 chosen moods load with complete tokens and the shared thinking label", () => {
-  assert.equal(MOODS.length, 21);
-  assert.equal(new Set(MOODS.map((m) => m.name)).size, 21);
+test("all 10 chosen moods load with complete tokens and the shared thinking label", () => {
+  assert.equal(MOODS.length, 10);
+  assert.equal(new Set(MOODS.map((m) => m.name)).size, 10);
   for (const m of MOODS) {
     const t = load(m.name);
     assert.equal(t.appearance, m.appearance);
@@ -46,7 +46,8 @@ test("navigation and change inks stay readable on their actual mood surfaces", (
     toolErrorBg: ["error", "toolTitle", "toolOutput", "toolDiffRemoved", "dim"],
     toolPendingBg: ["warning", "dim", "toolTitle", "toolOutput"],
   };
-  for (const { name } of MOODS) {
+  for (const mood of MOODS) {
+    const { name } = mood;
     const theme = load(name);
     const luminance = role => {
       const { r, g, b } = tui.colorToRgb(theme.colors[role]);
@@ -55,6 +56,7 @@ test("navigation and change inks stay readable on their actual mood surfaces", (
       return 0.05 + linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
     };
     for (const [bg, inks] of Object.entries(pairs)) for (const fg of inks) {
+      if (bg === "userMessageBg" && fg !== "userMessageText" && mood.plainUserInk) continue;
       const a = luminance(bg), b = luminance(fg);
       assert.ok(Math.max(a, b) / Math.min(a, b) >= 4.5, `${name}: ${fg} on ${bg}`);
     }
@@ -105,13 +107,13 @@ test("chat gutters surround real bash and edit shells without changing their exp
   const { ToolExecutionComponent, createBashToolDefinition, createEditToolDefinition } = await import(`${root}/@earendil-works/pi-coding-agent/dist/index.js`);
   const { setThemeInstance } = await import(`${root}/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js`);
   const events = new Map(), ui = { requestRender() {} };
-  let resolve, current = load("amber-terminal");
+  let resolve, current = load("ticket-booth");
   installMoodRendering({ registerToolRenderer: fn => resolve = fn, registerMarkdownTransformer() {}, on: (n, fn) => events.set(n, fn) });
   const proto = ToolExecutionComponent.prototype, original = proto.render, mouse = proto.handleMouse;
   events.get("session_start")({}, { mode: "tui", ui: { get theme() { return current; } } });
   try {
     for (const def of [createBashToolDefinition(process.cwd()), createEditToolDefinition(process.cwd())]) {
-      current = load("amber-terminal"); setThemeInstance(current);
+      current = load("ticket-booth"); setThemeInstance(current);
       const bash = def.name === "bash";
       const args = bash ? { command: "echo 界" } : { path: "test.txt", edits: [] };
       const comp = new ToolExecutionComponent(def.name, "id", args, {}, resolve(def.name, () => def), ui, process.cwd());
@@ -165,7 +167,7 @@ test("tool resolver decorates without registering/executing/replacing any tool",
     ),
     /ORIGINAL CALL/,
   );
-  for (const name of ["amber-terminal", "candy-shop", "darkroom"]) {
+  for (const name of ["ticket-booth", "candy-shop", "night-museum"]) {
     const t = load(name);
     for (const [context, state, role] of [
       [{ isPartial: true }, "preparing", "warning"],
@@ -189,10 +191,12 @@ test("deployment has exactly the selected themes and base themes, not retired mo
   const resources = JSON.parse(
     readFileSync(new URL("../../resources.json", import.meta.url), "utf8"),
   );
-  assert.deepEqual(
-    resources.themes.slice(2),
-    MOODS.map((m) => `themes/${m.name}.json`),
-  );
+  const final = ["paper-lantern", "ticket-booth", "candy-shop", "cut-paper",
+    "unbleached-linen", "shell-claret", "newsprint", "graphite-draft", "smoky-navy", "night-museum"];
+  assert.deepEqual(MOODS.map((m) => m.name), final);
+  const files = ["pnetto-dark", "pnetto-light", ...final].map(name => `${name}.json`);
+  assert.deepEqual(resources.themes, files.map(file => `themes/${file}`));
+  assert.deepEqual(readdirSync(new URL("../../themes/", import.meta.url)).sort(), files.sort());
 });
 test("conversation Markdown renders user/assistant rows across moods, cached repaints and base themes", async () => {
   const { getMarkdownTheme } = await import(
@@ -228,8 +232,12 @@ test("conversation Markdown renders user/assistant rows across moods, cached rep
             { bg: kind === "user" ? current.colors.userMessageBg : tui.parseColor(mood.bg),
               fg: kind === "user" ? current.colors.userMessageText : current.colors.text },
           )) : baseline;
-          assert.deepEqual(actual, expected, `${kind}/${name}@${width}`);
-          assert.deepEqual(markdown.render(width), expected, "cached repaint");
+          if (kind === "user" && mood?.plainUserInk) {
+            assert.deepEqual(actual.map(strip), expected.map(strip), `${kind}/${name}@${width}`);
+          } else {
+            assert.deepEqual(actual, expected, `${kind}/${name}@${width}`);
+          }
+          assert.deepEqual(markdown.render(width), actual, "cached repaint");
         }
       }
       assert.equal(markdown.text, text, "display adapter leaves transcript text intact");
@@ -238,6 +246,48 @@ test("conversation Markdown renders user/assistant rows across moods, cached rep
     events.get("session_shutdown")({});
   }
   assert.equal(tui.Markdown.prototype.render, original);
+});
+
+test("contrasting prompts keep their own ink for native Markdown and leave reply ink alone", async () => {
+  const interactive = `${root}/@earendil-works/pi-coding-agent/dist/modes/interactive`;
+  const { setThemeInstance, getMarkdownTheme } = await import(`${interactive}/theme/theme.js`);
+  const { UserMessageComponent } = await import(`${interactive}/components/user-message.js`);
+  const events = new Map();
+  let transform;
+  let current;
+  installMoodRendering({
+    registerToolRenderer() {},
+    registerMarkdownTransformer: fn => transform = fn,
+    on: (name, fn) => events.set(name, fn),
+  });
+  events.get("session_start")({}, { mode: "tui", ui: { get theme() { return current; } } });
+  try {
+    for (const { name } of MOODS.filter(m => m.plainUserInk)) {
+      current = load(name);
+      setThemeInstance(current);
+      const text = "**Change** `code` in [the docs](https://example.com).";
+      const user = new UserMessageComponent(text, { ...getMarkdownTheme(),
+        bold: value => `\x1b[1m${value}\x1b[22m`,
+      }, 1, [transform]);
+      const ink = current.fg("userMessageText", "").split("\x1b[39m")[0];
+      for (const width of [22, 60]) {
+        const lines = user.render(width);
+        assert.match(strip(lines.join(" ")), /Change.*code.*the\s+docs/);
+        assert.ok(lines.some(line => line.includes("\x1b[1mChange")), `emphasis survives: ${JSON.stringify(lines)}`);
+        for (const line of lines) {
+          for (const sgr of line.match(/\x1b\[38;[\d;]+m/g) ?? []) assert.equal(sgr, ink, name);
+          assert.ok(line.includes(ink), name);
+        }
+      }
+      const reply = new tui.Markdown("Reply with `code`.", 0, 0, getMarkdownTheme(), undefined, {
+        transform: value => transform(value, { messageType: "assistant" }),
+      });
+      assert.ok(reply.render(60).some(line => line.includes(current.fg("mdCode", "code"))), name);
+    }
+  } finally {
+    events.get("session_shutdown")({});
+    setThemeInstance(getThemeByName("dark"));
+  }
 });
 
 test("real Markdown adapter: thinking streams, repaints, fits and restores on shutdown", async () => {
@@ -311,7 +361,7 @@ test("native Text renderer caches survive repeated argument/result updates and t
   const renderer = resolve("read", () => native);
   let last;
   for (
-    const name of ["newsprint", "newsprint", "dark", "candy-shop", "redline"]
+    const name of ["newsprint", "newsprint", "dark", "candy-shop", "graphite-draft"]
   ) {
     const theme = name === "dark" ? getThemeByName(name) : load(name);
     last = renderer.renderCall({ path: "src/界🙂.tsx" }, theme, {
@@ -379,7 +429,7 @@ test("moods and prose-width compose and fully restore Markdown in either shutdow
     prose.default(host("prose"));
     const ctx = {
       mode: "tui",
-      ui: { theme: load("ocean-depths"), notify() {} },
+      ui: { theme: load("smoky-navy"), notify() {} },
     };
     events.get("mood:session_start")({}, ctx);
     events.get("prose:session_start")({}, ctx);
@@ -476,7 +526,7 @@ test("native read/edit rendering keeps cached components, diffs, and full expans
   }
 });
 
-test("21-entry picker reaches the last mood and exposes a narrow-terminal preview", async () => {
+test("10-entry picker reaches the last mood and exposes a narrow-terminal preview", async () => {
   const moods = await jiti.import("../moods.ts");
   const { keys } = await import("./visual-fixtures.mjs");
   let chosen;
@@ -487,16 +537,14 @@ test("21-entry picker reaches the last mood and exposes a narrow-terminal previe
     (value) => chosen = value,
     {
       themes: new Map(MOODS.map((m) => [m.name, load(m.name)])),
-      now: () => new Date(2026, 1, 1, 12),
-      auto: false,
     },
   );
   panel.handleInput("\x1b[F");
-  assert.match(strip(panel.render(60).join("\n")), /Obsidian/);
+  assert.match(strip(panel.render(60).join("\n")), /Night Museum/);
   panel.handleInput("\t");
-  assert.match(strip(panel.render(60).join("\n")), /Obsidian/);
+  assert.match(strip(panel.render(60).join("\n")), /Night Museum/);
   panel.handleInput("\r");
-  assert.equal(chosen, "obsidian-gold");
+  assert.equal(chosen, "night-museum");
 });
 
 test("selected palettes keep body, output, and thinking ink at 4.5:1 contrast", () => {

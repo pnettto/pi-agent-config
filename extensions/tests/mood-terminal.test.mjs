@@ -25,7 +25,7 @@ function harness(t, { isTTY = true, term = 'xterm-ghostty' } = {}) {
   return { sync, writes, start: () => sync.start(() => palettes.get(name)), choose: n => { name = n; } };
 }
 
-test('startup and all 21 moods apply catalog backgrounds and theme text colors; repeated syncs are quiet', t => {
+test('startup and all 10 moods apply catalog backgrounds and theme text colors; repeated syncs are quiet', t => {
   const h = harness(t);
   h.start();
   assert.deepEqual(h.writes, [set(palettes.get('newsprint'))]);
@@ -45,9 +45,9 @@ test('native theme previews, cancellation and non-mood themes are detected while
   t.mock.timers.enable({ apis: ['setInterval'] });
   const h = harness(t);
   h.start();
-  h.choose('ocean-depths');
+  h.choose('graphite-draft');
   t.mock.timers.tick(100);
-  assert.equal(h.writes.at(-1), set(palettes.get('ocean-depths')));
+  assert.equal(h.writes.at(-1), set(palettes.get('graphite-draft')));
   h.choose('newsprint'); // cancelling a native theme preview
   t.mock.timers.tick(100);
   assert.equal(h.writes.at(-1), set(palettes.get('newsprint')));
@@ -68,12 +68,12 @@ test('shutdown/reload restores both colors once, stops polling, removes exit fal
   h.sync.stop();
   assert.deepEqual(h.writes, [set(palettes.get('newsprint')), reset]);
   assert.equal(process.listenerCount('exit'), before);
-  h.choose('green-phosphor');
+  h.choose('night-museum');
   t.mock.timers.tick(1000);
   h.sync.stop();
   assert.equal(h.writes.length, 2);
   h.start();
-  assert.equal(h.writes.at(-1), set(palettes.get('green-phosphor')));
+  assert.equal(h.writes.at(-1), set(palettes.get('night-museum')));
 });
 
 test('base theme startup and non-TTY/dumb outputs emit no terminal controls', t => {

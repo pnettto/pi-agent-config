@@ -17,6 +17,12 @@ const padLine = (text: string, width: number) =>
 const gutter = (width: number) => width >= 10 ? 1 : 0;
 const insetRows = (lines: readonly string[]) => lines.map(line => line ? ` ${line}\x1b[49m ` : line);
 
+// Inverse prompts need one readable ink, not the Markdown colors intended for
+// light reply stock. Preserve typography and OSC links alongside prompt colors.
+const promptInkOnly = (line: string) => line
+  .replace(/\x1b\[(?:(?:38|48);(?:2;\d+;\d+;\d+|5;\d+)|[349][0-9]|10[0-7])m/g, "")
+  .replace(/\x1b\[(?:0)?m/g, "\x1b[22;23;24;25;27;28;29m");
+
 // A native Box wraps each padded row in BG ... BG-reset. Nested SGR resets
 // (including Pi’s truncation marker) mean “back to the card”, not the chat.
 // Preserve intentional colored spans and the final reset before the gutter.
@@ -65,11 +71,6 @@ export function moodLines(
 ): string[] {
   const mood = moodByName(theme.name);
   if (!mood) return lines;
-  // Inverse photographic thinking uses dark ink, including native Markdown
-  // tokens that otherwise carry the dark palette’s light foregrounds.
-  if (thinking && mood.name === "darkroom") {
-    lines = lines.map((line) => line.replace(/\x1b\[[0-9;]*m/g, ""));
-  }
   const bg = thinking ? parseColor(mood.thinkBg) : theme.colors.toolSuccessBg;
   const ink = thinking ? parseColor(mood.thinkInk) : theme.colors.toolOutput;
   // The native tool Box paints its own horizontal padding after rendering us.
@@ -212,9 +213,10 @@ export function installMoodRendering(pi: ExtensionAPI) {
           // Explicit conversation background makes light palettes readable even in a
           // dark terminal; this paints message rows, not terminal settings or OSC state.
           const background = kind === "user" ? theme.colors.userMessageBg : parseColor(mood.bg);
+          const singleInk = kind === "user" && "plainUserInk" in mood && mood.plainUserInk;
           return lines.map((line) =>
             theme.style(
-              line + " ".repeat(Math.max(0, width - visibleWidth(line))),
+              (singleInk ? promptInkOnly(line) : line) + " ".repeat(Math.max(0, width - visibleWidth(line))),
               { bg: background, fg: kind === "user" ? theme.colors.userMessageText : theme.colors.text },
             )
           );

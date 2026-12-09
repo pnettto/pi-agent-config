@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mood Studio · Pi</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { color-scheme: light; color: #1e2924; background: #f2f4ec; font-family: system-ui, sans-serif; }
+  body { max-width: 93rem; margin: auto; padding: clamp(1rem, 3.5vw, 3.5rem); }
+  h1 { font: 700 clamp(3rem, 8vw, 6rem)/.95 Georgia, serif; letter-spacing: -.065em; margin: .12em 0 .22em; }
+  .kicker { font: 700 .75rem ui-monospace, monospace; text-transform: uppercase; letter-spacing: .13em; }
+  .intro { max-width: 68ch; line-height: 1.55; }
+  .toolbar { background: #e1e8da; border: 1px solid #afbbae; padding: .85rem; margin: 1.3rem 0; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+  button { font: inherit; color: inherit; background: #fbfcf6; border: 1px solid #798778; border-radius: 4px; padding: .38rem .65rem; cursor: pointer; }
+  button[aria-pressed="true"] { color: white; background: #253a31; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 3px solid #225fb2; outline-offset: 3px; }
+  .toolbar p { color: #3c5246; font-size: .875rem; margin: .55rem 0 0; }
+  textarea { display: block; margin-top: .55rem; width: min(100%, 40rem); padding: .5rem; font: inherit; }
+  [hidden] { display: none !important; }
+  nav a { color: #2b5542; }
+  #gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1.15rem; }
+  .column { min-width: 0; }
+  .column h2 small { font: 700 .8rem ui-monospace, monospace; color: #405047; }
+  .stack { display: grid; gap: 1.15rem; }
+  @media (max-width: 680px) { #gallery { grid-template-columns: minmax(0, 1fr); } }
+  .card { min-width: 0; display: flex; flex-direction: column; border: 1px solid #b6c0b6; background: #fcfdf8; }
+  .card > header { padding: .85rem 1rem; }
+  .card .card-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; }
+  .card .include { font-size: .85rem; }
+  .card > header h3 { font-size: 1.3rem; margin: .28rem 0; }
+  .card header p { font-size: .9rem; color: #405047; margin: 0; line-height: 1.4; }
+  .stage { display: grid; justify-items: center; align-items: stretch; background: #dce3db; flex: 1; }
+  .terminal { width: 100%; min-width: 0; background: var(--bg); color: var(--text); padding: .85rem min(3vw, 1.25rem); font: .84rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+  .narrow .terminal { max-width: 36ch; }
+  .terminal p { margin: 0; }
+  .turn { display: grid; gap: 1em; }
+  .prompt { background: var(--panel); color: var(--panelInk); padding: .4em 1ch; }
+  .block { margin-inline: 1ch; padding-block: .24em; min-width: 0; }
+  .thinking { color: var(--thinkInk); background: var(--thinkBg); }
+  .tool { color: var(--text); background: var(--toolBg); }
+  .title, .payload { padding-inline: 1ch; }
+  .title { font-weight: 700; }
+  summary.title { cursor: pointer; }
+  summary.title:focus-visible { outline-offset: -2px; outline-color: currentColor; }
+  .tool-name, .reply h4, .cursor { color: var(--accent); }
+  .done { color: var(--muted); font-weight: 400; }
+  .reply h4 { font: inherit; font-weight: 700; margin: 0 0 .25em; }
+  .reply { margin-block: .1em .4em; }
+  code { font: inherit; color: var(--code); }
+  .diff div { padding-inline: 1ch; }
+  .add { color: var(--addedInk); background: var(--addedBg); }
+  .remove { color: var(--removedInk); background: var(--removedBg); }
+  .state-error { color: var(--error); font-weight: 700; }
+  .state-running { color: var(--warning); font-weight: 700; }
+  .line { display: none; height: 1.45em; color: var(--line); overflow: hidden; white-space: nowrap; user-select: none; }
+  .thinking .line { color: var(--thinkInk); }
+  .line::before { content: '────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────'; }
+  .composer { margin-top: .8em; }
+  .composer .line { display: block; }
+  .composer p { padding-inline: 1ch; }
+  .status { color: var(--muted); font-size: .875em; }
+  .status div { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1ch; }
+  .sequence { font-size: .9em; font-weight: 400; }
+  [data-frame="cut"] .prompt { margin-right: .7rem; }
+  [data-frame="cut"] :is(.tool,.thinking) { margin-left: 1.65rem; box-shadow: -.2rem .15rem var(--line); }
+  [data-frame="ticket"] :is(.tool,.composer) { border-block: 1px dashed var(--line); }
+  [data-frame="ticket"] .sequence { border: 1px solid var(--accent); border-radius: 3px; padding-inline: .15rem; }
+  .card > footer { padding: .55rem .8rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  .swatches { display: flex; gap: .25rem; }
+  .swatches i { width: 1.1rem; height: .9rem; border: 1px solid #67746b; }
+</style>
+<body>
+<header>
+  <div class="kicker">Pi / terminal chat studies</div>
+  <h1>Mood Studio</h1>
+  <p class="intro">Light moods are on the left and dark moods are on the right. The ten final moods run from warm and playful to quiet paper on the left, and from graphite to near-black on the right.</p>
+  <nav aria-label="Jump to a column"><a href="#light-heading">Light moods</a> · <a href="#dark-heading">Dark moods</a></nav>
+</header>
+<section class="toolbar" aria-label="Preview and selection controls">
+  <div class="actions">
+    <b id="selection-count" aria-live="polite"></b>
+    <button id="width" type="button" aria-pressed="false">Narrow pane</button>
+    <button id="states" type="button" aria-pressed="false">Show running &amp; error</button>
+    <button id="share" type="button" aria-expanded="false" aria-controls="picks">Show final list</button>
+  </div>
+  <p>The final list updates as you select or unselect themes. Choices are saved in this browser when storage is available. Earlier concept frames are mockups; no Pi settings change.</p>
+  <textarea id="picks" aria-label="Final mood list" rows="8" placeholder="No moods selected." readonly hidden></textarea>
+</section>
+<main id="gallery">
+  <section class="column" aria-labelledby="light-heading">
+    <h2 id="light-heading">Light moods <small id="light-count"></small></h2>
+    <div class="stack" id="light-themes"></div>
+  </section>
+  <section class="column" aria-labelledby="dark-heading">
+    <h2 id="dark-heading">Dark moods <small id="dark-count"></small></h2>
+    <div class="stack" id="dark-themes"></div>
+  </section>
+</main>
+<noscript>Enable JavaScript to view the mood concepts.</noscript>
+<script>
+// Colors are in Pi role order: canvas, text, muted, accent, editor rule, code,
+// user surface/ink, thinking surface/ink, tool surface. Earlier picks retain
+// their prototype treatment; base references use the common open layout.
+const roles = ['bg','text','muted','accent','line','code','panel','panelInk','thinkBg','thinkInk','toolBg'];
+// Display and export order: warm/playful through neutral/cool on the left;
+// steel and blue through warm charcoal and near-black on the right.
+const themes = [
+  ["Paper Lantern", "Light", "A luminous amber canvas and cool grape ink; its deeper prompt strip is the strongest visual boundary in the chat.", "f7d575 332738 564635 562565 86693f 4c4164 783d6a fff1f6 fff8db 4d3553 eab556"],
+  ["Ticket Booth", "Light", "Cream ticket stock, crimson stamps, and dashed lines between tool steps.", "fff9e9 36231e 634c42 9b2438 9c6b58 75392d f7d2bc 36231e f1e7c9 68452d f6e3b8", "ticket", "stub note", "ticket"],
+  ["Candy Shop", "Light", "Butter paper, raspberry headings, and lilac tools.", "fff3d4 38243c 62505b a10b56 87615c 9b2948 f6d5e6 38243c ebdbff 57327c ebdcf4", "open", null, null, {"frame": "slab", "diffAddedBg": "#e0e7d6", "diffRemovedBg": "#fbdad8", "green": "#005a35", "red": "#91163c"}],
+  ["Cut Paper", "Light", "Offset salmon, lilac, and mint blocks make each speaker easy to spot.", "f9f3ea 302333 5a4b5f 673b67 87758f 80412e f5d5ca 302333 e9dff5 583875 d9ede3", "cut", "scrap", "cut"],
+  ["Unbleached Linen", "Light", "Flax-colored paper, an umber prompt, and a lighter thinking block.", "e2ddd0 312c22 484132 503b25 786f58 54402c 63503d f9f8f7 fefefd 464133 c7bda4"],
+  ["Shell & Claret", "Light", "Nearly neutral shell paper with a deep wine accent and chalky thinking block.", "ded7d4 322b29 49403d 5f3139 7b6c68 62373e 6f494f f9f8f8 f9f8f7 483f3d c4b6b2"],
+  ["Newsprint", "Light", "Dark ink on clean white paper with subtle warm-gray surfaces.", "fffefa 161715 52534d 161715 343430 783b30 e5e2d9 161715 f1efe9 4a4b45 e8e4da", "open", null, null, {"frame": "rule", "diffAddedBg": "#dbebdb", "diffRemovedBg": "#f8dcde", "green": "#005a35", "red": "#91163c"}],
+  ["Graphite Draft", "Dark", "Pencil-gray canvas with construction-orange headings.", "30312f f0f0e5 c1c7b9 ffca91 93988c ffc294 453c36 f0f0e5 383741 d7d9c9 3e3a34", "open", null, null, {"frame": "rail", "diffAddedBg": "#264034", "diffRemovedBg": "#492c35", "green": "#92ffad", "red": "#ff9eae"}],
+  ["Smoky Navy", "Dark", "Blue-black on the canvas with pewter lettering and a quiet steel-blue accent.", "262a34 e5e6ea c0c2c9 ccd5e2 9a9ea7 d5dae1 5d6a8c fcfcfc 4e566c d2d4da 3b4152"],
+  ["Night Museum", "Dark", "Warm captions on a black gallery wall. Tool calls read like exhibit labels.", "111314 f1eadd c6c0b6 eacb9c 74736b e7bd92 1c1f20 f1eadd 181a1b d5cebf 212524", "open", "wall text", "exhibit"],
+];
+// Subtle semantic fills are blended with each canvas; foregrounds remain
+// independently readable. These are the full-row diff colors, not tool fills.
+function mix(a, b, weight) {
+  const rgb = hex => hex.match(/../g).map(h => parseInt(h, 16));
+  const to = rgb(b);
+  return '#' + rgb(a).map((n,i) => Math.round(n*(1-weight) + to[i]*weight).toString(16).padStart(2,'0')).join('');
+}
+const gallery = document.querySelector('#gallery');
+const share = document.querySelector('#share');
+const picks = document.querySelector('#picks');
+const selectionCount = document.querySelector('#selection-count');
+const columns = ['Light','Dark'];
+const storageKey = 'pi-mood-studio-final-exclusions-v3';
+const excluded = new Set();
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(saved)) {
+    for (const [name] of themes) if (saved.includes(name)) excluded.add(name);
+  }
+} catch { /* The preview still works when browser storage is unavailable. */ }
+let showStates = false;
+const line = '<div class="line" aria-hidden="true"></div>';
+
+function tool(name, html, expanded = false, tag = "") {
+  return `<details class="block tool"${expanded ? ' open' : ''}><summary class="title">${tag}<span class="tool-name">${name}</span> <span class="done">/ complete</span></summary>${line}${html}${line}</details>`;
+}
+function card([name, appearance, description, hex, frame = "open", thought, label, original], index) {
+  const el = document.createElement('article');
+  el.className = 'card';
+  const tag = number => label ? `<span class="sequence">${label} ${number} </span>` : "";
+  // Only authored data goes into HTML. No user input or external content.
+  el.innerHTML = `<header><div class="card-top"><div class="kicker">${original ? 'Original favorite' : `Pick ${String(index+1).padStart(2,'0')}`} · ${appearance}</div><button class="include" type="button"></button></div><h3>${name}</h3><p>${description}</p></header>
+    <div class="stage"><section class="terminal" data-frame="${frame}" data-appearance="${appearance.toLowerCase()}" aria-label="Sample Pi chat: ${name}">
+      <div class="turn">
+        <p class="prompt" aria-label="User message">Can you make the empty state less abrupt?</p>
+        <details class="block thinking" open><summary class="title">${thought ?? "░▒▓ thinking ▓▒░"}</summary>${line}<p class="payload">Read the copy first. Name an action, not just a missing item.</p>${line}</details>
+        ${tool('read','<p class="payload">src/empty.ts · 3 lines</p>',false,tag('01'))}
+        ${tool('edit','<p class="payload">src/empty.ts</p><div class="diff"><div class="remove">− No items.</div><div class="add">+ Add your first item to get started.</div></div>',true,tag('02'))}
+        <div class="block tool extra" hidden><div class="title"><span class="tool-name">bash</span> / <span class="state-running">running</span></div><p class="payload">npm test</p></div>
+        <div class="block tool extra" hidden><div class="title"><span class="tool-name">bash</span> / <span class="state-error">error</span></div><p class="payload">1 snapshot still expects the old copy.</p></div>
+        <div class="reply" aria-label="Assistant reply"><h4>Updated the empty state</h4><p>The new copy gives people a first step. Only <code>src/empty.ts</code> changed.</p></div>
+      </div>
+      <div class="composer" aria-label="Draft input">${line}<p>Can you make it shorter?<span class="cursor" aria-hidden="true">▌</span></p>${line}</div>
+      <footer class="status" aria-label="Pi status footer"><div><span>~/demo · ⎇ main</span><span>⏱ 1m</span></div><div><span>○ ▰▱▱▱ 4% 8k/200k</span><span>sonnet · medium</span></div></footer>
+    </section></div>
+    <footer><div class="swatches" aria-hidden="true"></div></footer>`;
+  const terminal = el.querySelector('.terminal');
+  const [bg] = hex.split(' ');
+  const dark = appearance === 'Dark';
+  const palette = Object.fromEntries(hex.split(' ').map((value,i) => [roles[i], '#' + value]));
+  Object.assign(palette, dark ? {
+    addedBg: mix(bg, '294738', .62),
+    removedBg: mix(bg, '58383b', .58),
+    addedInk: '#c6dbc8', removedInk: '#efc8ca',
+    warning: '#e8d5a8', error: '#edbec4',
+  } : {
+    addedBg: mix(bg, 'c7f1d2', .57),
+    removedBg: mix(bg, 'ffd4de', .61),
+    addedInk: '#133b24', removedInk: '#641c34',
+    warning: '#513905', error: '#72102f',
+  });
+  if (original) Object.assign(palette, {addedBg: original.diffAddedBg, removedBg: original.diffRemovedBg, addedInk: original.green, removedInk: original.red});
+  for (const [role,color] of Object.entries(palette)) terminal.style.setProperty('--'+role,color);
+  for (const role of ['bg','panel','thinkBg','toolBg','accent']) {
+    const chip = document.createElement('i');
+    chip.style.background = palette[role];
+    chip.title = `${role}: ${palette[role]}`;
+    el.querySelector('.swatches').append(chip);
+  }
+  const include = el.querySelector('.include');
+  include.setAttribute('aria-label', `Include ${name} in final list`);
+  function displaySelection() {
+    const selected = !excluded.has(name);
+    include.setAttribute('aria-pressed', String(selected));
+    include.textContent = selected ? '✓ Selected' : 'Not selected';
+  }
+  include.addEventListener('click', () => {
+    if (!excluded.delete(name)) excluded.add(name);
+    try { localStorage.setItem(storageKey, JSON.stringify([...excluded])); } catch { /* In-memory selection remains usable. */ }
+    displaySelection();
+    updateList();
+  });
+  displaySelection();
+  return el;
+}
+for (const appearance of columns) {
+  const stack = document.querySelector(`#${appearance.toLowerCase()}-themes`);
+  themes.forEach((theme,index) => {
+    if (theme[1] === appearance) stack.append(card(theme,index));
+  });
+}
+
+function updateList() {
+  const selected = themes.filter(([name]) => !excluded.has(name));
+  selectionCount.textContent = `${selected.length} of ${themes.length} selected`;
+  for (const appearance of columns) {
+    const total = themes.filter(theme => theme[1] === appearance).length;
+    const included = selected.filter(theme => theme[1] === appearance).length;
+    document.querySelector(`#${appearance.toLowerCase()}-count`).textContent = `${included}/${total} selected`;
+  }
+  picks.value = selected.map(([name]) => name).join('\n');
+}
+updateList();
+
+function setShare(visible) {
+  picks.hidden = !visible;
+  share.setAttribute('aria-expanded', String(visible));
+  share.textContent = visible ? 'Hide final list' : 'Show final list';
+  if (visible) { picks.focus(); picks.select(); }
+}
+share.addEventListener('click', () => setShare(picks.hidden));
+const width = document.querySelector('#width');
+width.addEventListener('click', () => width.setAttribute('aria-pressed', String(gallery.classList.toggle('narrow'))));
+const states = document.querySelector('#states');
+states.addEventListener('click', () => {
+  showStates = !showStates;
+  states.setAttribute('aria-pressed', String(showStates));
+  states.textContent = showStates ? 'Hide running & error' : 'Show running & error';
+  for (const block of gallery.querySelectorAll('.extra')) block.hidden = !showStates;
+});
+</script>
+</body>
+</html>

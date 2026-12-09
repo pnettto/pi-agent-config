@@ -17,7 +17,7 @@ Object.assign(fixtures, (await import('../extensions/tests/visual-lane-e-fixture
 	fixtures.moods = async (host, theme) => {
 		const moods = await jiti.import('../moods.ts');
 		const themes = new Map(moods.MOODS.map(({name}) => [name, loadThemeFromPath(`${themesDir}${name}.json`)]));
-		return moods.createMoodPanel(host, theme, keys, () => {}, { themes, auto: false, now: () => new Date() });
+		return moods.createMoodPanel(host, theme, keys, () => {}, { themes });
 	};
 }
 if (name === 'list' || name === 'help') {
