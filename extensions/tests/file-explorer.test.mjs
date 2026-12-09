@@ -1112,3 +1112,31 @@ test('Git folders start expanded, fold independently across status groups and su
 	assert.doesNotMatch(h.render(), /staged\.ts/);
 	assert.match(h.render(), /work\.ts/);
 });
+
+test('Git v toggles the file list without losing the selected diff or unrelated folds', async t => {
+	const h = setup(t, {}, {}, true);
+	const status = 'MM src/lib/main.ts\0 M tests/main.ts\0';
+	await h.open(); await gitStatus(h, status);
+	const key = k => h.component().handleInput(k);
+	const left = () => h.component().render(120).map(line => line.slice(0, 40)).join('\n');
+	key('c'); // all folders folded
+	key('down'); key('v'); // a folder maps to its status group
+	assert.match(left(), /▸▾ STAGED CHANGES/);
+	assert.doesNotMatch(left(), /▸ src\/|▾ lib\//);
+	assert.match(left(), /main.ts · tests/);
+	key('down'); // staged version, not working copy of the same path
+	assert.ok(h.calls.at(-1).args.includes('--cached'));
+	h.calls.at(-1).callback(null, patch('staged content')); await settle();
+	const reads = h.calls.length;
+	key('v');
+	assert.match(h.render(), /staged content/);
+	assert.match(left(), /▾ src\/[\s\S]*▾ lib\/[\s\S]*main.ts/);
+	assert.match(left(), /▸ tests\//);
+	key('v');
+	assert.equal(h.calls.length, reads);
+	key('right'); key('v'); // not a diff-pane shortcut
+	assert.match(left(), /main.ts · tests/);
+	h.tick(); await gitStatus(h, status);
+	assert.match(left(), /main.ts · tests/);
+	assert.ok(h.calls.at(-1).args.includes('--cached'));
+});

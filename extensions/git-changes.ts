@@ -17,7 +17,7 @@ import { borderBands, cached, ink, inkBg, palette, xterm256 } from "./shared/orn
  *   /changes close      close the panel
  *
  * Files stay on the left; selecting/clicking a file previews its diff on the right.
- *   ↑/↓ j/k select · Enter/→ focus diff · ← collapse/parent · c fold/unfold all folders
+ *   ↑/↓ j/k select · Enter/→ focus diff · ← collapse/parent · c fold/unfold all folders · v tree/flat file list
  *   d toggle inline/side-by-side diff (saved) · s/u stage/unstage · o open externally · a/@ reference · . ignored · r refresh
  * Diff focus: ↑↓ scroll · Shift+↑↓ 5 lines · PgUp/PgDn page · [ ] hunks
  *   ←/Esc/q return to list · Tab switches panes · ctrl+g closes both
@@ -42,7 +42,7 @@ type Row = { depth: number; key: string } & (
 	{ kind: "header"; group: Group; count: number } | { kind: "folder"; group: Group; name: string } | { kind: "file"; entry: Entry }
 );
 
-function treeRows(entries: Entry[]): Row[] {
+function fileRows(entries: Entry[], flat: boolean): Row[] {
 	interface Dir { dirs: Map<string, Dir>; files: Entry[] }
 	const dir = (): Dir => ({ dirs: new Map(), files: [] });
 	const out: Row[] = [];
@@ -50,6 +50,10 @@ function treeRows(entries: Entry[]): Row[] {
 		const list = entries.filter(e => e.group === group);
 		if (!list.length) continue;
 		out.push({kind: "header", group, count: list.length, key: group, depth: 0});
+		if (flat) {
+			for (const entry of list) out.push({kind: "file", entry, depth: 1, key: `${group}:${entry.path}`});
+			continue;
+		}
 		const root = dir();
 		for (const entry of list) {
 			let node = root;
@@ -349,11 +353,16 @@ export default function gitChanges(pi: ExtensionAPI) {
 
 	const keyOf = (e: Entry) => `${e.group}:${e.path}`;
 
-	let tree: Row[] = [], visible: Row[] | undefined;
+	let flat = false;
+	let allRows: Row[] = [], visible: Row[] | undefined;
+	const rebuildRows = () => {
+		allRows = fileRows(entries, flat);
+		visible = undefined;
+	};
 	const rows = (): Row[] => {
 		if (visible) return visible;
 		let hiddenBelow = Infinity;
-		return visible = tree.filter(row => {
+		return visible = allRows.filter(row => {
 			if (row.depth > hiddenBelow) return false;
 			hiddenBelow = collapsed.has(row.key) ? row.depth : Infinity;
 			return true;
@@ -397,8 +406,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 			if (!controller.signal.aborted) loaded = true;
 		}
 		if (controller.signal.aborted) return;
-		tree = treeRows(entries);
-		visible = undefined;
+		rebuildRows();
 		// keep the selection on the same item when possible
 		const list = rows();
 		if (curKey) {
@@ -750,9 +758,22 @@ export default function gitChanges(pi: ExtensionAPI) {
 			} else if (cur && cur.depth > 0) {
 				while (selected > 0 && list[selected]!.depth >= cur.depth) selected--;
 			}
-		} else if (data === "c") {
+		} else if (data === "v") {
+			flat = !flat;
+			// Reveal the selected file on return to the tree without disturbing other folds.
+			if (!flat && cur?.kind === "file") {
+				let parent: string = cur.entry.group;
+				for (const name of cur.entry.path.replace(/\/$/, "").split("/").slice(0, -1)) {
+					parent += `/${name}`;
+					collapsed.delete(parent);
+				}
+			}
+			rebuildRows();
+			const key = cur?.kind === "folder" ? cur.group : cur?.key;
+			selected = Math.max(0, rows().findIndex(r => r.key === key));
+		} else if (data === "c" && !flat) {
 			const fold = list.some(r => r.kind === "folder" && !collapsed.has(r.key));
-			for (const r of tree) if (r.kind === "folder") {
+			for (const r of allRows) if (r.kind === "folder") {
 				if (fold) collapsed.add(r.key);
 				else collapsed.delete(r.key);
 			}
@@ -882,7 +903,10 @@ export default function gitChanges(pi: ExtensionAPI) {
 						const lead = isRef ? th.fg("accent", "@ ") : "  ";
 						const indent = " ".repeat(Math.min(2 * (r.depth - 1), inner >> 1));
 						const avail = Math.max(1, inner - 6 - indent.length);
-						const nameT = truncateToWidth(replaceControlCharacters(path.basename(e.path)) + (e.path.endsWith("/") ? "/" : ""), avail, "…");
+						const name = path.basename(e.path) + (e.path.endsWith("/") ? "/" : "");
+						const parent = path.dirname(e.path);
+						const label = flat && parent !== "." ? `${name} · ${parent}` : name;
+						const nameT = truncateToWidth(replaceControlCharacters(label), avail, "…");
 						const pad = " ".repeat(Math.max(0, avail - visibleWidth(nameT)));
 						const styledName = isSel && !focused ? th.underline(nameT) : nameT;
 						line = fit(`${cursor}${indent}${lead}${th.fg("text", styledName)}${pad} ${th.bold(th.fg(color, e.code))} `);
@@ -892,7 +916,7 @@ export default function gitChanges(pi: ExtensionAPI) {
 				}
 			}
 
-			const hint = focused ? " c fold/unfold · s/u stage " : " ^G close · /changes ";
+			const hint = focused ? (flat ? " v tree view · s/u stage " : " v flat list · c fold · s/u stage ") : " ^G close · /changes ";
 			const staged = entries.filter((e) => e.group === "staged").length;
 			const pos = loaded && !repoError ? ` ${entries.length - staged}·${staged}s ` : "";
 			out.push(chrome.frame(th.fg("muted", pos)), chrome.frame(th.fg("muted", hint)), chrome.border(false));
