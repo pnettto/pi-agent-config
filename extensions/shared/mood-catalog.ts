@@ -1,8 +1,10 @@
-// Final Studio collection. Runtime metadata stays outside strict theme JSON.
+// Studio selections and palette additions. Runtime metadata stays outside strict theme JSON.
 
 /** Single heading for every thinking block, collapsed or expanded, in all moods. */
 export const THINKING_LABEL = "░▒▓ thinking ▓▒░";
 
+// Keep picker order aligned with Mood Studio: warm/light through quiet paper,
+// then slate and navy through near-black and bronze.
 export const MOODS = [
   {
     "name": "paper-lantern",
@@ -15,6 +17,19 @@ export const MOODS = [
     "thinkInk": "#4d3553",
     "diffAddedBg": "#dce5aa",
     "diffRemovedBg": "#fcd4b5",
+    "plainUserInk": true
+  },
+  {
+    "name": "apricot-terracotta",
+    "label": "Apricot Terracotta",
+    "blurb": "Apricot paper with sage thinking, terracotta rules, and a wine-colored prompt.",
+    "appearance": "light",
+    "frame": "rule",
+    "bg": "#ffe1a8",
+    "thinkBg": "#c9cba3",
+    "thinkInk": "#39412d",
+    "diffAddedBg": "#dfeac0",
+    "diffRemovedBg": "#ffd9c9",
     "plainUserInk": true
   },
   {
@@ -43,6 +58,18 @@ export const MOODS = [
     "diffRemovedBg": "#fbdad8",
   },
   {
+    "name": "lavender-marigold",
+    "label": "Lavender Marigold",
+    "blurb": "Lavender paper and a marigold prompt, with sage notes and plum headings.",
+    "appearance": "light",
+    "frame": "slab",
+    "bg": "#c3bef7",
+    "thinkBg": "#dbe6d9",
+    "thinkInk": "#304637",
+    "diffAddedBg": "#c5dbe2",
+    "diffRemovedBg": "#e8cbe8"
+  },
+  {
     "name": "cut-paper",
     "label": "Cut Paper",
     "blurb": "Offset salmon, lilac, and mint blocks make each speaker easy to spot.",
@@ -55,6 +82,18 @@ export const MOODS = [
     "diffRemovedBg": "#fde0e3"
   },
   {
+    "name": "blush-sage",
+    "label": "Blush & Sage",
+    "blurb": "Cream canvas, a pink prompt, sage tool cards, and slate text.",
+    "appearance": "light",
+    "frame": "open",
+    "bg": "#ffe5b1",
+    "thinkBg": "#b0b495",
+    "thinkInk": "#222b24",
+    "diffAddedBg": "#dfecc4",
+    "diffRemovedBg": "#ffdbcc"
+  },
+  {
     "name": "unbleached-linen",
     "label": "Unbleached Linen",
     "blurb": "Flax-colored paper, an umber prompt, and a lighter thinking block.",
@@ -65,6 +104,19 @@ export const MOODS = [
     "thinkInk": "#464133",
     "diffAddedBg": "#d3e8d1",
     "diffRemovedBg": "#f4d8d9",
+    "plainUserInk": true
+  },
+  {
+    "name": "olive-ochre",
+    "label": "Olive & Ochre",
+    "blurb": "Ivory paper with a deep olive prompt, sage thinking, and warm ochre tools.",
+    "appearance": "light",
+    "frame": "rail",
+    "bg": "#fefae0",
+    "thinkBg": "#e2e5cb",
+    "thinkInk": "#283618",
+    "diffAddedBg": "#dff5d8",
+    "diffRemovedBg": "#ffe3df",
     "plainUserInk": true
   },
   {
@@ -130,6 +182,18 @@ export const MOODS = [
     "thinkInk": "#d5cebf",
     "diffAddedBg": "#20332a",
     "diffRemovedBg": "#3a282b"
+  },
+  {
+    "name": "ember-cellar",
+    "label": "Ember Cellar",
+    "blurb": "Purple-black canvas, an oxblood prompt, green-black thinking, and bronze tool panels.",
+    "appearance": "dark",
+    "frame": "open",
+    "bg": "#0d060f",
+    "thinkBg": "#1e2824",
+    "thinkInk": "#dce5dc",
+    "diffAddedBg": "#1e2e28",
+    "diffRemovedBg": "#392329"
   },
 ] as const;
 export type MoodName = typeof MOODS[number]["name"];

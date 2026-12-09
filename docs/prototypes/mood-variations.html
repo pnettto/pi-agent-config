@@ -75,7 +75,7 @@
 <header>
   <div class="kicker">Pi / terminal chat studies</div>
   <h1>Mood Studio</h1>
-  <p class="intro">Light moods are on the left and dark moods are on the right. The ten final moods run from warm and playful to quiet paper on the left, and from graphite to near-black on the right.</p>
+  <p class="intro">Light moods are on the left and dark moods are on the right. Browse the ten Studio picks and five Coolors-inspired additions.</p>
   <nav aria-label="Jump to a column"><a href="#light-heading">Light moods</a> · <a href="#dark-heading">Dark moods</a></nav>
 </header>
 <section class="toolbar" aria-label="Preview and selection controls">
@@ -108,15 +108,20 @@ const roles = ['bg','text','muted','accent','line','code','panel','panelInk','th
 // steel and blue through warm charcoal and near-black on the right.
 const themes = [
   ["Paper Lantern", "Light", "A luminous amber canvas and cool grape ink; its deeper prompt strip is the strongest visual boundary in the chat.", "f7d575 332738 564635 562565 86693f 4c4164 783d6a fff1f6 fff8db 4d3553 eab556"],
+  ["Apricot Terracotta", "Light", "Apricot paper with sage thinking, terracotta rules, and a wine-colored prompt.", "ffe1a8 472d30 5e4143 723d46 e26d5c 653938 723d46 fff5df c9cba3 39412d f6c6ae"],
   ["Ticket Booth", "Light", "Cream ticket stock, crimson stamps, and dashed lines between tool steps.", "fff9e9 36231e 634c42 9b2438 9c6b58 75392d f7d2bc 36231e f1e7c9 68452d f6e3b8", "ticket", "stub note", "ticket"],
   ["Candy Shop", "Light", "Butter paper, raspberry headings, and lilac tools.", "fff3d4 38243c 62505b a10b56 87615c 9b2948 f6d5e6 38243c ebdbff 57327c ebdcf4", "open", null, null, {"frame": "slab", "diffAddedBg": "#e0e7d6", "diffRemovedBg": "#fbdad8", "green": "#005a35", "red": "#91163c"}],
+  ["Lavender Marigold", "Light", "Lavender paper and a marigold prompt, with sage notes and plum headings.", "c3bef7 30263f 514262 682759 6a8d73 56355c ffd23f 30263f dbe6d9 304637 e2defb"],
   ["Cut Paper", "Light", "Offset salmon, lilac, and mint blocks make each speaker easy to spot.", "f9f3ea 302333 5a4b5f 673b67 87758f 80412e f5d5ca 302333 e9dff5 583875 d9ede3", "cut", "scrap", "cut"],
+  ["Blush & Sage", "Light", "Cream canvas, a pink prompt, sage tool cards, and slate text.", "ffe5b1 303b47 3c4854 344354 95846c 384934 ffdbdf 303b47 b0b495 222b24 e5e6d3"],
   ["Unbleached Linen", "Light", "Flax-colored paper, an umber prompt, and a lighter thinking block.", "e2ddd0 312c22 484132 503b25 786f58 54402c 63503d f9f8f7 fefefd 464133 c7bda4"],
+  ["Olive & Ochre", "Light", "Ivory paper with a deep olive prompt, sage thinking, and warm ochre tools.", "fefae0 283618 4b542d 58401f bc6c25 614322 283618 fefae0 e2e5cb 283618 edcc9f"],
   ["Shell & Claret", "Light", "Nearly neutral shell paper with a deep wine accent and chalky thinking block.", "ded7d4 322b29 49403d 5f3139 7b6c68 62373e 6f494f f9f8f8 f9f8f7 483f3d c4b6b2"],
   ["Newsprint", "Light", "Dark ink on clean white paper with subtle warm-gray surfaces.", "fffefa 161715 52534d 161715 343430 783b30 e5e2d9 161715 f1efe9 4a4b45 e8e4da", "open", null, null, {"frame": "rule", "diffAddedBg": "#dbebdb", "diffRemovedBg": "#f8dcde", "green": "#005a35", "red": "#91163c"}],
   ["Graphite Draft", "Dark", "Pencil-gray canvas with construction-orange headings.", "30312f f0f0e5 c1c7b9 ffca91 93988c ffc294 453c36 f0f0e5 383741 d7d9c9 3e3a34", "open", null, null, {"frame": "rail", "diffAddedBg": "#264034", "diffRemovedBg": "#492c35", "green": "#92ffad", "red": "#ff9eae"}],
   ["Smoky Navy", "Dark", "Blue-black on the canvas with pewter lettering and a quiet steel-blue accent.", "262a34 e5e6ea c0c2c9 ccd5e2 9a9ea7 d5dae1 5d6a8c fcfcfc 4e566c d2d4da 3b4152"],
   ["Night Museum", "Dark", "Warm captions on a black gallery wall. Tool calls read like exhibit labels.", "111314 f1eadd c6c0b6 eacb9c 74736b e7bd92 1c1f20 f1eadd 181a1b d5cebf 212524", "open", "wall text", "exhibit"],
+  ["Ember Cellar", "Dark", "Purple-black canvas, an oxblood prompt, green-black thinking, and bronze tool panels.", "0d060f f6e9d8 cfc1b4 eac492 766b65 edc8a5 451a21 f6e9d8 1e2824 dce5dc 5d3c18"],
 ];
 // Subtle semantic fills are blended with each canvas; foregrounds remain
 // independently readable. These are the full-row diff colors, not tool fills.

@@ -25,7 +25,7 @@ function harness(t, { isTTY = true, term = 'xterm-ghostty' } = {}) {
   return { sync, writes, start: () => sync.start(() => palettes.get(name)), choose: n => { name = n; } };
 }
 
-test('startup and all 10 moods apply catalog backgrounds and theme text colors; repeated syncs are quiet', t => {
+test('startup and all 15 moods apply catalog backgrounds and theme text colors; repeated syncs are quiet', t => {
   const h = harness(t);
   h.start();
   assert.deepEqual(h.writes, [set(palettes.get('newsprint'))]);

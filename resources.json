@@ -60,15 +60,20 @@
     "themes/pnetto-dark.json",
     "themes/pnetto-light.json",
     "themes/paper-lantern.json",
+    "themes/apricot-terracotta.json",
     "themes/ticket-booth.json",
     "themes/candy-shop.json",
+    "themes/lavender-marigold.json",
     "themes/cut-paper.json",
+    "themes/blush-sage.json",
     "themes/unbleached-linen.json",
+    "themes/olive-ochre.json",
     "themes/shell-claret.json",
     "themes/newsprint.json",
     "themes/graphite-draft.json",
     "themes/smoky-navy.json",
-    "themes/night-museum.json"
+    "themes/night-museum.json",
+    "themes/ember-cellar.json"
   ],
   "sounds": [
     "sounds/Kalimba.mp3"

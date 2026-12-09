@@ -14,9 +14,9 @@ const load = (name) =>
   loadThemeFromPath(
     new URL(`../../themes/${name}.json`, import.meta.url).pathname,
   );
-test("all 10 chosen moods load with complete tokens and the shared thinking label", () => {
-  assert.equal(MOODS.length, 10);
-  assert.equal(new Set(MOODS.map((m) => m.name)).size, 10);
+test("all 15 chosen moods load with complete tokens and the shared thinking label", () => {
+  assert.equal(MOODS.length, 15);
+  assert.equal(new Set(MOODS.map((m) => m.name)).size, 15);
   for (const m of MOODS) {
     const t = load(m.name);
     assert.equal(t.appearance, m.appearance);
@@ -191,8 +191,9 @@ test("deployment has exactly the selected themes and base themes, not retired mo
   const resources = JSON.parse(
     readFileSync(new URL("../../resources.json", import.meta.url), "utf8"),
   );
-  const final = ["paper-lantern", "ticket-booth", "candy-shop", "cut-paper",
-    "unbleached-linen", "shell-claret", "newsprint", "graphite-draft", "smoky-navy", "night-museum"];
+  const final = ["paper-lantern", "apricot-terracotta", "ticket-booth", "candy-shop",
+    "lavender-marigold", "cut-paper", "blush-sage", "unbleached-linen", "olive-ochre",
+    "shell-claret", "newsprint", "graphite-draft", "smoky-navy", "night-museum", "ember-cellar"];
   assert.deepEqual(MOODS.map((m) => m.name), final);
   const files = ["pnetto-dark", "pnetto-light", ...final].map(name => `${name}.json`);
   assert.deepEqual(resources.themes, files.map(file => `themes/${file}`));
@@ -526,7 +527,7 @@ test("native read/edit rendering keeps cached components, diffs, and full expans
   }
 });
 
-test("10-entry picker reaches the last mood and exposes a narrow-terminal preview", async () => {
+test("15-entry picker reaches the last mood and exposes a narrow-terminal preview", async () => {
   const moods = await jiti.import("../moods.ts");
   const { keys } = await import("./visual-fixtures.mjs");
   let chosen;
@@ -540,11 +541,11 @@ test("10-entry picker reaches the last mood and exposes a narrow-terminal previe
     },
   );
   panel.handleInput("\x1b[F");
-  assert.match(strip(panel.render(60).join("\n")), /Night Museum/);
+  assert.match(strip(panel.render(60).join("\n")), /Ember Cellar/);
   panel.handleInput("\t");
-  assert.match(strip(panel.render(60).join("\n")), /Night Museum/);
+  assert.match(strip(panel.render(60).join("\n")), /Ember Cellar/);
   panel.handleInput("\r");
-  assert.equal(chosen, "night-museum");
+  assert.equal(chosen, "ember-cellar");
 });
 
 test("selected palettes keep body, output, and thinking ink at 4.5:1 contrast", () => {

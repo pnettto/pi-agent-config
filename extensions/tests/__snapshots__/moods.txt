@@ -22,61 +22,61 @@
 │ ──────────────────────────────────────────────────────── │
 │ ~/demo · ⎇ main                              ⏱ 1m · 🔧 2 │
 │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                sonnet · medium │
-│ 10 moods · Paper Lantern · sample chat · 1–16/17         │
+│ 15 moods · Paper Lantern · light · sample chat · 1–16/17 │
 │ ↑↓ scroll · Tab list · Enter apply · Esc cancel          │
 ╰──────────────────────────────────────────────────────────╯
 === moods (paper-lantern) @ 120 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ › ● Paper Lantern          ████  │ Paper Lantern · sample chat                                                       │
-│     Ticket Booth           ████  │  Can you make the empty state less abrupt?                                        │
-│     Candy Shop             ████  │                                                                                   │
-│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                 │
-│     Unbleached Linen       ████  │  Read the copy first. Name an action, not just a missing item.                    │
-│     Shell & Claret         ████  │                                                                                   │
-│     Newsprint              ████  │  read / complete                                                                  │
-│     Graphite Draft         ████  │  src/empty.ts · 3 lines                                                           │
-│     Smoky Navy             ████  │  edit / complete                                                                  │
-│     Night Museum           ████  │  src/empty.ts                                                                     │
-│                                  │  − No items.                                                                      │
-│                                  │  + Add your first item to get started.                                            │
-│                                  │                                                                                   │
-│                                  │ Updated the empty state                                                           │
-│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                │
-│                                  │                                                                                   │
-│                                  │                                                                                   │
+│   Light moods                    │ Paper Lantern · sample chat                                                       │
+│ › ● Paper Lantern          ████  │  Can you make the empty state less abrupt?                                        │
+│     Apricot Terracotta     ████  │                                                                                   │
+│     Ticket Booth           ████  │  ░▒▓ thinking ▓▒░                                                                 │
+│     Candy Shop             ████  │  Read the copy first. Name an action, not just a missing item.                    │
+│     Lavender Marigold      ████  │                                                                                   │
+│     Cut Paper              ████  │  read / complete                                                                  │
+│     Blush & Sage           ████  │  src/empty.ts · 3 lines                                                           │
+│     Unbleached Linen       ████  │  edit / complete                                                                  │
+│     Olive & Ochre          ████  │  src/empty.ts                                                                     │
+│     Shell & Claret         ████  │  − No items.                                                                      │
+│     Newsprint              ████  │  + Add your first item to get started.                                            │
+│   Dark moods                     │                                                                                   │
+│     Graphite Draft         ████  │ Updated the empty state                                                           │
+│     Smoky Navy             ████  │ The new copy gives people a first step. Only src/empty.ts changed.                │
+│     Night Museum           ████  │                                                                                   │
+│     Ember Cellar           ████  │                                                                                   │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────── │
 │                                  │ Can you make it shorter?▌                                                         │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────── │
 │                                  │ ~/demo · ⎇ main                                                       ⏱ 1m · 🔧 2 │
 │                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                         sonnet · medium │
-│ 10 moods · Paper Lantern · sample chat                                                                               │
+│ 15 moods · Paper Lantern · light · sample chat                                                                       │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 === moods (paper-lantern) @ 180 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ › ● Paper Lantern          ████  │ Paper Lantern · sample chat                                                                                                                   │
-│     Ticket Booth           ████  │  Can you make the empty state less abrupt?                                                                                                    │
-│     Candy Shop             ████  │                                                                                                                                               │
-│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                                                                             │
-│     Unbleached Linen       ████  │  Read the copy first. Name an action, not just a missing item.                                                                                │
-│     Shell & Claret         ████  │                                                                                                                                               │
-│     Newsprint              ████  │  read / complete                                                                                                                              │
-│     Graphite Draft         ████  │  src/empty.ts · 3 lines                                                                                                                       │
-│     Smoky Navy             ████  │  edit / complete                                                                                                                              │
-│     Night Museum           ████  │  src/empty.ts                                                                                                                                 │
-│                                  │  − No items.                                                                                                                                  │
-│                                  │  + Add your first item to get started.                                                                                                        │
-│                                  │                                                                                                                                               │
-│                                  │ Updated the empty state                                                                                                                       │
-│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                                                                            │
-│                                  │                                                                                                                                               │
-│                                  │                                                                                                                                               │
+│   Light moods                    │ Paper Lantern · sample chat                                                                                                                   │
+│ › ● Paper Lantern          ████  │  Can you make the empty state less abrupt?                                                                                                    │
+│     Apricot Terracotta     ████  │                                                                                                                                               │
+│     Ticket Booth           ████  │  ░▒▓ thinking ▓▒░                                                                                                                             │
+│     Candy Shop             ████  │  Read the copy first. Name an action, not just a missing item.                                                                                │
+│     Lavender Marigold      ████  │                                                                                                                                               │
+│     Cut Paper              ████  │  read / complete                                                                                                                              │
+│     Blush & Sage           ████  │  src/empty.ts · 3 lines                                                                                                                       │
+│     Unbleached Linen       ████  │  edit / complete                                                                                                                              │
+│     Olive & Ochre          ████  │  src/empty.ts                                                                                                                                 │
+│     Shell & Claret         ████  │  − No items.                                                                                                                                  │
+│     Newsprint              ████  │  + Add your first item to get started.                                                                                                        │
+│   Dark moods                     │                                                                                                                                               │
+│     Graphite Draft         ████  │ Updated the empty state                                                                                                                       │
+│     Smoky Navy             ████  │ The new copy gives people a first step. Only src/empty.ts changed.                                                                            │
+│     Night Museum           ████  │                                                                                                                                               │
+│     Ember Cellar           ████  │                                                                                                                                               │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 │                                  │ Can you make it shorter?▌                                                                                                                     │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 │                                  │ ~/demo · ⎇ main                                                                                                                   ⏱ 1m · 🔧 2 │
 │                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                                                                                     sonnet · medium │
-│ 10 moods · Paper Lantern · sample chat                                                                                                                                           │
+│ 15 moods · Paper Lantern · light · sample chat                                                                                                                                   │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 === moods (ticket-booth) @ 60 ===
@@ -103,60 +103,60 @@
 │ ──────────────────────────────────────────────────────── │
 │ ~/demo · ⎇ main                              ⏱ 1m · 🔧 2 │
 │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                sonnet · medium │
-│ 10 moods · Ticket Booth · sample chat · 1–16/19          │
+│ 15 moods · Ticket Booth · light · sample chat · 1–16/19  │
 │ ↑↓ scroll · Tab list · Enter apply · Esc cancel          │
 ╰──────────────────────────────────────────────────────────╯
 === moods (ticket-booth) @ 120 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│     Paper Lantern          ████  │ Ticket Booth · sample chat                                                        │
-│ › ● Ticket Booth           ████  │  Can you make the empty state less abrupt?                                        │
-│     Candy Shop             ████  │                                                                                   │
-│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                 │
-│     Unbleached Linen       ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
-│     Shell & Claret         ████  │  Read the copy first. Name an action, not just a missing item.                    │
-│     Newsprint              ████  │  read / complete                                                                  │
-│     Graphite Draft         ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
-│     Smoky Navy             ████  │  src/empty.ts · 3 lines                                                           │
-│     Night Museum           ████  │  edit / complete                                                                  │
-│                                  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
-│                                  │  src/empty.ts                                                                     │
-│                                  │  − No items.                                                                      │
-│                                  │  + Add your first item to get started.                                            │
-│                                  │                                                                                   │
-│                                  │ Updated the empty state                                                           │
-│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                │
+│   Light moods                    │ Ticket Booth · sample chat                                                        │
+│     Paper Lantern          ████  │  Can you make the empty state less abrupt?                                        │
+│     Apricot Terracotta     ████  │                                                                                   │
+│ › ● Ticket Booth           ████  │  ░▒▓ thinking ▓▒░                                                                 │
+│     Candy Shop             ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Lavender Marigold      ████  │  Read the copy first. Name an action, not just a missing item.                    │
+│     Cut Paper              ████  │  read / complete                                                                  │
+│     Blush & Sage           ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Unbleached Linen       ████  │  src/empty.ts · 3 lines                                                           │
+│     Olive & Ochre          ████  │  edit / complete                                                                  │
+│     Shell & Claret         ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Newsprint              ████  │  src/empty.ts                                                                     │
+│   Dark moods                     │  − No items.                                                                      │
+│     Graphite Draft         ████  │  + Add your first item to get started.                                            │
+│     Smoky Navy             ████  │                                                                                   │
+│     Night Museum           ████  │ Updated the empty state                                                           │
+│     Ember Cellar           ████  │ The new copy gives people a first step. Only src/empty.ts changed.                │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────── │
 │                                  │ Can you make it shorter?▌                                                         │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────── │
 │                                  │ ~/demo · ⎇ main                                                       ⏱ 1m · 🔧 2 │
 │                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                         sonnet · medium │
-│ 10 moods · Ticket Booth · sample chat                                                                                │
+│ 15 moods · Ticket Booth · light · sample chat                                                                        │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 === moods (ticket-booth) @ 180 ===
 ╭──┤ Moods ├───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│     Paper Lantern          ████  │ Ticket Booth · sample chat                                                                                                                    │
-│ › ● Ticket Booth           ████  │  Can you make the empty state less abrupt?                                                                                                    │
-│     Candy Shop             ████  │                                                                                                                                               │
-│     Cut Paper              ████  │  ░▒▓ thinking ▓▒░                                                                                                                             │
-│     Unbleached Linen       ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
-│     Shell & Claret         ████  │  Read the copy first. Name an action, not just a missing item.                                                                                │
-│     Newsprint              ████  │  read / complete                                                                                                                              │
-│     Graphite Draft         ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
-│     Smoky Navy             ████  │  src/empty.ts · 3 lines                                                                                                                       │
-│     Night Museum           ████  │  edit / complete                                                                                                                              │
-│                                  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
-│                                  │  src/empty.ts                                                                                                                                 │
-│                                  │  − No items.                                                                                                                                  │
-│                                  │  + Add your first item to get started.                                                                                                        │
-│                                  │                                                                                                                                               │
-│                                  │ Updated the empty state                                                                                                                       │
-│                                  │ The new copy gives people a first step. Only src/empty.ts changed.                                                                            │
+│   Light moods                    │ Ticket Booth · sample chat                                                                                                                    │
+│     Paper Lantern          ████  │  Can you make the empty state less abrupt?                                                                                                    │
+│     Apricot Terracotta     ████  │                                                                                                                                               │
+│ › ● Ticket Booth           ████  │  ░▒▓ thinking ▓▒░                                                                                                                             │
+│     Candy Shop             ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Lavender Marigold      ████  │  Read the copy first. Name an action, not just a missing item.                                                                                │
+│     Cut Paper              ████  │  read / complete                                                                                                                              │
+│     Blush & Sage           ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Unbleached Linen       ████  │  src/empty.ts · 3 lines                                                                                                                       │
+│     Olive & Ochre          ████  │  edit / complete                                                                                                                              │
+│     Shell & Claret         ████  │  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  │
+│     Newsprint              ████  │  src/empty.ts                                                                                                                                 │
+│   Dark moods                     │  − No items.                                                                                                                                  │
+│     Graphite Draft         ████  │  + Add your first item to get started.                                                                                                        │
+│     Smoky Navy             ████  │                                                                                                                                               │
+│     Night Museum           ████  │ Updated the empty state                                                                                                                       │
+│     Ember Cellar           ████  │ The new copy gives people a first step. Only src/empty.ts changed.                                                                            │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 │                                  │ Can you make it shorter?▌                                                                                                                     │
 │                                  │ ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── │
 │                                  │ ~/demo · ⎇ main                                                                                                                   ⏱ 1m · 🔧 2 │
 │                                  │ ◔ ▰▱▱▱▱▱▱▱▱▱ 14% 28k/200k                                                                                                     sonnet · medium │
-│ 10 moods · Ticket Booth · sample chat                                                                                                                                            │
+│ 15 moods · Ticket Booth · light · sample chat                                                                                                                                    │
 │ ↑↓ choose · Tab preview · Enter apply · Esc cancel                                                                                                                               │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯

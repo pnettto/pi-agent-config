@@ -66,6 +66,7 @@ test('/moods previews a sample chat on the right; moves do not apply themes', as
 	const frame = () => raw().find(l => l.includes('╭'));
 	const paper = frame();
 	h.panel.handleInput('\x1b[B');
+	h.panel.handleInput('\x1b[B');
 	assert.match(right(), /Ticket Booth/);
 	assert.match(right(), /Updated the empty state/);
 	assert.notEqual(frame(), paper, 'frame colors follow the highlighted mood');
@@ -76,15 +77,44 @@ test('/moods previews a sample chat on the right; moves do not apply themes', as
 
 	result = h.open();
 	h.panel.handleInput('\x1b[B');
+	h.panel.handleInput('\x1b[B');
 	h.panel.handleInput('\r');
 	await result;
 	assert.deepEqual(h.applied, ['ticket-booth']);
 	assert.deepEqual(h.notices.at(-1), ['Mood: Ticket Booth', 'info']);
 });
 
+test('mood headings group installed themes and are skipped by keyboard navigation', () => {
+	const host = { terminal: { rows: 30 }, requestRender() {} };
+	const themes = new Map(MOOD_NAMES.map(n => [n, loadMood(n)]));
+	const makePanel = (themes, current) => moods.createMoodPanel(host, getThemeByName('dark'), keys, () => {}, { themes, current });
+	const panel = makePanel(themes, 'newsprint');
+	const left = p => p.render(120).map(row => strip(row).split('│')[1] ?? '').join('\n');
+	const grouped = left(panel);
+	const expected = ['Light moods', ...moods.MOODS.filter(m => m.appearance === 'light').map(m => m.label),
+		'Dark moods', ...moods.MOODS.filter(m => m.appearance === 'dark').map(m => m.label)];
+	let end = -1;
+	for (const label of expected) {
+		const index = grouped.indexOf(label);
+		assert.ok(index > end, `${label} belongs after the previous entry`);
+		end = index;
+	}
+	panel.handleInput('\x1b[B');
+	assert.match(left(panel), /›\s+Graphite Draft/);
+	panel.handleInput('\x1b[A');
+	assert.match(left(panel), /›\s+● Newsprint/);
+	host.terminal.rows = 9;
+	panel.handleInput('\x1b[F');
+	assert.match(left(panel), /›\s+Ember Cellar/);
+	host.terminal.rows = 30;
+	const darkOnly = makePanel(new Map([['night-museum', themes.get('night-museum')]]), 'night-museum');
+	assert.match(left(darkOnly), /Dark moods/);
+	assert.doesNotMatch(left(darkOnly), /Light moods/);
+});
+
 test('Auto is no longer offered or applied, and a narrow preview can scroll to the dock', async () => {
 	const h = harness({ current: 'graphite-draft' });
-	assert.deepEqual(h.commands.get('mood').getArgumentCompletions('a'), []);
+	assert.deepEqual(h.commands.get('mood').getArgumentCompletions('au'), []);
 	assert.equal(h.events.has('agent_start'), false, 'nothing changes the mood when a turn starts');
 	await h.open('auto');
 	assert.match(h.notices.at(-1)[0], /Unknown mood "auto"/);
@@ -114,7 +144,7 @@ test('/mood arguments, completions and missing themes', async () => {
 	assert.match(h.notices.at(-1)[0], /Unknown mood "obsidian-gold"/);
 	await h.open('Shell & Claret');
 	assert.deepEqual(h.applied.splice(0), ['shell-claret']);
-	assert.deepEqual(h.commands.get('mood').getArgumentCompletions('a').map(i => i.value), []);
+	assert.deepEqual(h.commands.get('mood').getArgumentCompletions('a').map(i => i.value), ['apricot-terracotta']);
 	h.ctx.ui.getTheme = () => undefined;
 	await h.open();
 	assert.match(h.notices.at(-1)[0], /No mood themes are installed/);

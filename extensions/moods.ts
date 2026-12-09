@@ -1,4 +1,4 @@
-/** /mood (also /moods): choose from ten moods with a view-only chat preview. */
+/** /mood (also /moods): choose from the mood collection with a view-only chat preview. */
 import { type ExtensionAPI, type ExtensionContext, type Theme } from '@earendil-works/pi-coding-agent';
 import { colorToHex, matchesKey, parseColor, truncateToWidth, visibleWidth, wrapTextWithAnsi } from '@earendil-works/pi-tui';
 import { GLYPH, borderBands, gradient } from './shared/ornament';
@@ -65,7 +65,7 @@ export function registerMoods(pi: ExtensionAPI) {
 	pi.registerCommand('moods', command);
 }
 
-type Entry = { id: MoodName; label: string };
+type Entry = { id: MoodName; label: string; appearance: typeof MOODS[number]['appearance'] };
 type Keys = Parameters<typeof panelKey>[1];
 
 /** The picker body. Every render uses the highlighted mood's own Theme instance. */
@@ -73,7 +73,7 @@ export function createMoodPanel(tui: { terminal: { rows: number }; requestRender
 	done: (choice: MoodName | undefined) => void,
 	options: { themes: ReadonlyMap<string, Theme>; current?: string }) {
 	const entries: Entry[] = MOODS.filter(m => options.themes.has(m.name))
-		.map(m => ({ id: m.name, label: m.label }));
+		.map(m => ({ id: m.name, label: m.label, appearance: m.appearance }));
 	const chosen = options.current;
 	let selected = Math.max(0, entries.findIndex(e => e.id === chosen));
 	let previewFocused = false, previewOffset = 0, previewLength = 0, previewRows = 1, listHeight = 1;
@@ -109,15 +109,21 @@ export function createMoodPanel(tui: { terminal: { rows: number }; requestRender
 			const c = panelChrome(t, width, tui.terminal.rows, tui);
 			const lw = c.narrow ? c.inner : Math.min(32, Math.max(22, Math.floor(c.inner * .28)));
 			listHeight = Math.max(1, c.height - (c.narrow ? 5 : 4));
-			const start = Math.max(0, selected - Math.floor(listHeight / 2));
 			const rw = c.narrow ? c.inner : Math.max(1, c.inner - lw - 3);
-			const list = entries.map((e, i) => {
+			let selectedRow = 0;
+			const list: string[] = [];
+			entries.forEach((e, i) => {
+				if (entries[i - 1]?.appearance !== e.appearance) {
+					list.push(t.bold(c.paint(e.appearance === 'light' ? '  Light moods' : '  Dark moods', 'accent')));
+				}
+				if (i === selected) selectedRow = list.length;
 				const active = e.id === chosen ? `${GLYPH.dot} ` : '  ';
 				const swatch = gradient('█'.repeat(4), borderBands(themeOf(e)).filter((_, j) => j % 2 === 0 || j === 5).slice(0, 4));
 				const name = `${i === selected ? GLYPH.caret : ' '} ${active}${e.label}`;
 				const pad = Math.max(1, lw - visibleWidth(name) - 5);
-				return c.paint(name + ' '.repeat(pad), 'text', i === selected) + swatch + ' ';
+				list.push(c.paint(name + ' '.repeat(pad), 'text', i === selected) + swatch + ' ');
 			});
+			const start = Math.max(0, Math.min(list.length - listHeight, selectedRow - Math.floor(listHeight / 2)));
 			const visibleList = list.slice(start, start + listHeight);
 			const { chat, dock } = moodPreview(t, entry, rw);
 			// Keep the input and footer in view when there is space for them;
@@ -132,7 +138,7 @@ export function createMoodPanel(tui: { terminal: { rows: number }; requestRender
 			const divider = t.fg('border', ` ${GLYPH.box.v} `);
 			const body = c.narrow ? (previewFocused ? visiblePreview : visibleList)
 				: Array.from({ length: Math.max(visibleList.length, visiblePreview.length) }, (_, i) => c.fit(visibleList[i] ?? '', lw) + divider + (visiblePreview[i] ?? ''));
-			const status = `${entries.length} moods · ${entry.label} · sample chat` +
+			const status = `${entries.length} moods · ${entry.label} · ${entry.appearance} · sample chat` +
 				(previewFocused && previewLength > previewRows ? ` · ${previewOffset + 1}–${previewOffset + previewRows}/${previewLength}` : '');
 			const page = panelPage(c, t.bold('Moods'), body, {
 				bottom: [c.paint(status, 'muted'), c.paint(previewFocused ? '↑↓ scroll · Tab list · Enter apply · Esc cancel' : '↑↓ choose · Tab preview · Enter apply · Esc cancel', 'muted')],

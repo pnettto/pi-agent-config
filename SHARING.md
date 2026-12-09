@@ -44,7 +44,7 @@ archived and points here.
   uses private session material.
 - `docs/prototypes/`: self-contained, synthetic visual studies; not deployed and
   never connected to live sessions or settings.
-- `themes/`: base `pnetto-dark` / `pnetto-light` plus ten selected mood themes.
+- `themes/`: base `pnetto-dark` / `pnetto-light` plus fifteen mood themes.
   `extensions/shared/mood-catalog.ts` holds display metadata; the mood renderer
   adapter is display-only, shares a reversible Markdown dispatcher with prose-width,
   and never changes tool execution, permissions or model context. The separate

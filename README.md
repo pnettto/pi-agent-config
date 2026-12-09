@@ -18,7 +18,7 @@ extensions/    Extension source, helpers, and tests (shared panel UI in shared/p
                shared/markdown-render.ts)
 prompts/       Discussion, answer-length, expansion, report, and shipping templates
 defaults/      Global agent preferences, safe settings/models, and shared keybindings
-themes/        pnetto-dark / pnetto-light themes, plus 10 selected study moods
+themes/        pnetto-dark / pnetto-light themes, plus 15 mood themes
 sounds/        Kalimba.mp3 notification chime (self-made)
 AGENTS.md      Project-only instructions for maintaining this repo
 SETUP.md       How to set up another computer
@@ -61,18 +61,27 @@ adds **15 new directions (16–30)** with the same comparison controls, plus a s
 reference to the ten selected favorites from the first collection. The first
 gallery is unchanged; neither gallery installs themes or modifies Pi.
 
-[Mood Studio](docs/prototypes/mood-variations.html) shows the final ten keepers,
+[Mood Studio](docs/prototypes/mood-variations.html) shows the ten Studio picks and five Coolors-inspired additions,
 with light moods on the left and dark on the right (stacked on small screens).
 Similar palettes sit together, and the copyable list follows that order. Selection
 changes are saved in the browser when storage is available. The previews include
 expandable thinking and tool results, a draft input, and a status footer. Earlier
 concept frames are browser mockups; the gallery does not change runtime moods.
 
-The ten selected studies are the runtime `/mood` collection (theme files under
+The `/mood` collection includes the ten Studio picks (theme files under
 `themes/`, metadata in `extensions/shared/mood-catalog.ts`): Paper Lantern, Ticket
 Booth, Candy Shop, Cut Paper, Unbleached Linen, Shell & Claret, Newsprint,
 Graphite Draft, Smoky Navy, and Night Museum. Earlier managed moods are retired;
 base `pnetto-dark` / `pnetto-light` are kept.
+
+| Added mood | Source palette |
+| --- | --- |
+| Lavender Marigold (`lavender-marigold`) | [Lavender, yellow, plum, coral, sage](https://coolors.co/palette/ffd23f-c3bef7-9c528b-f06449-6a8d73) |
+| Blush & Sage (`blush-sage`) | [Pink, sage, cream, taupe, slate](https://coolors.co/palette/ffdbdf-b0b495-ffe5b1-95846c-3c4854) |
+| Apricot Terracotta (`apricot-terracotta`) | [Sage, apricot, terracotta, wine](https://coolors.co/palette/c9cba3-ffe1a8-e26d5c-723d46-472d30) |
+| Olive & Ochre (`olive-ochre`) | [Olive, ivory, ochre](https://coolors.co/palette/606c38-283618-fefae0-dda15e-bc6c25) |
+| Ember Cellar (`ember-cellar`) | [Purple-black, forest, bronze, oxblood](https://coolors.co/palette/0d060f-1e2824-5d3c18-766b65-230000) |
+
 Pick a new mood explicitly after deployment; live settings are never migrated
 automatically. For example: `/mood newsprint`, `/mood candy-shop`, or
 `/mood night-museum`. Each mood keeps its canvas and signature accent. Selection stays blue. Prompts, inline code, links, and thinking asides use inks and surfaces chosen for each mood. Dark prompt strips that need it use one readable ink for user Markdown while keeping emphasis and links. In chat, thinking and tool cards leave one unpainted column on either side (full-width below 10 columns for expanded cards); ordinary replies keep their width. The outer tool card paints the header and result padding so their edges align. Tool calls and their results share one mood-specific surface from start to finish, including expanded output. Names use the signature accent, completion is quiet, and warning/error ink marks the state rather than flooding the block. Git diffs shade the whole changed row (or the changed side in split view). Message rows are painted by the adapter, and interactive
@@ -191,7 +200,7 @@ Extension names below are relative to `extensions/`, grouped by role.
 | `models.ts` | `/m` shows all models available in the session, with a coding and DeepSeek shortlist at the top under **In Focus**. Press `f` on any model to move it into or out of that section; `/` searches both sections and Enter switches models. Model and thinking changes in interactive Pi save the active pair as global startup defaults. Session scope, pinned effort, and project or CLI overrides still apply. Details are a retro model card (★/☆ title tab, log-scale context/output bars, cost bars vs. the priciest listed model, drop shadow); In Focus entries carry a ★. |
 | `ctx.ts` | `/ctx`: context treemap (system / tool results / files / chat), estimated at chars ÷ 4 (images ≈ 1,200 tokens), computed on open; jump to the biggest item. |
 | `pulse.ts` | `/pulse`: activity heatmaps (Tab: sessions / active time / cost; commits on the right when wide), today's time/sessions/cost, streak, cost sparkline, per-model cost bars (`m` expands the top 5 to every model, with an Other rollup) and last 7 days. Uses a background-refreshed local index (`pulse-index.json`, local-only, version 2 keeps a per-model breakdown); `r` refreshes. |
-| `moods.ts` | `/mood` (or `/moods`) previews ten moods in a sample chat on the right, including thinking, read/edit tools, a diff, a reply, a draft input, and the status footer. Tab focuses the scrollable preview or opens it on narrow terminals. Enter applies the highlighted mood; Esc leaves the theme unchanged. Selection is manual, and names or full labels work directly. Session-scoped OSC 10/11 foreground/background sync (`shared/mood-terminal.ts`) covers the input editor, unstyled text and entire terminal background, follows native theme previews/switches, and restores configured colors on non-mood themes or shutdown/reload (OSC 110/111). Explicit syntax/error/accent styling is unchanged. Display-only passive tool-call frames preserve renderer caches and sandbox execution; interactive/self-shell renderers keep their geometry. A reversible Markdown adapter paints conversation/thinking backgrounds and frames using the active mood's parsed background color; regression tests cover user/assistant rows across all moods, cached repaints, theme switches, and prose-width composition. HTML prototype layouts are adapted per block, not literal cross-tool dashboards. |
+| `moods.ts` | `/mood` (or `/moods`) groups fifteen moods by light/dark and color similarity on the left, with a sample chat on the right, including thinking, read/edit tools, a diff, a reply, a draft input, and the status footer. Tab focuses the scrollable preview or opens it on narrow terminals. Enter applies the highlighted mood; Esc leaves the theme unchanged. Selection is manual, and names or full labels work directly. Session-scoped OSC 10/11 foreground/background sync (`shared/mood-terminal.ts`) covers the input editor, unstyled text and entire terminal background, follows native theme previews/switches, and restores configured colors on non-mood themes or shutdown/reload (OSC 110/111). Explicit syntax/error/accent styling is unchanged. Display-only passive tool-call frames preserve renderer caches and sandbox execution; interactive/self-shell renderers keep their geometry. A reversible Markdown adapter paints conversation/thinking backgrounds and frames using the active mood's parsed background color; regression tests cover user/assistant rows across all moods, cached repaints, theme switches, and prose-width composition. HTML prototype layouts are adapted per block, not literal cross-tool dashboards. |
 | `which-key.ts` | `Ctrl+Plus` (`ctrl++`, also `ctrl+shift+=`) opens a key grid; the next key runs a command (e explorer, g changes, m models, k ctx, u pulse, t tool-calls, b btw, x extensions, o tools, c conf, d mood, p perms, v gondolin, …). Only registered commands are shown. |
 | `splash.ts` | Startup and `/new` header: block-letter logo, project/branch, model, VM, last session and quick keys. Details load async; any key or a prompt dismisses it. |
 | `tool-calls.ts` | `/tool-calls` uses the shared full-screen `/extensions`-style browser (centered body capped at 180 columns, top/bottom padding, top-right search, Tab focus, narrow-terminal single pane), with readable call labels and short current tool descriptions shown before the call summary in details and exports, plus args, results, and errors; Shift+↑/↓ scrolls details 5 lines at a time; search includes descriptions/args; `x` exports `toolcalls.md` to cwd. `t` swaps in a **session timeline** with you / model / tools swimlanes: ←→ scrub (Shift ×5), Home/End, `[` `]` turns, `e` next error, click a cell to jump; the detail follows the cursor, `t`/Esc returns to the list. Descriptions are looked up when opened, without model requests or execution hooks. |
