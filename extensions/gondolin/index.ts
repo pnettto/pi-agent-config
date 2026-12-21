@@ -38,6 +38,8 @@ import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
 import { findNativeBindings, guestInstallScript, type NativeBinding } from "./native-bindings.ts";
 import { matchesToolGlob } from "./glob.ts";
+import { registerHostPackageTool } from "./host-package.ts";
+import { WorkspaceDependenciesProvider } from "./workspace-deps.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 import { clearPerms } from "../shared/perms.ts";
 import { configureStartupPerms } from "../shared/perms-panel.ts";
@@ -586,6 +588,8 @@ export default function (pi: ExtensionAPI) {
 	const attention = () => pi.events?.emit("notify:attention", { source: "gondolin" });
 	const broker = createCredentialBroker(() => uiCtx, attention);
 	const approveRemoval = createRemovalApprover(() => uiCtx, attention);
+	const macHost = process.platform === "darwin";
+	if (macHost) registerHostPackageTool(pi, localCwd, attention);
 
 	async function startVm(ctx?: ExtensionContext): Promise<VM> {
 		uiCtx = ctx;
@@ -605,6 +609,7 @@ export default function (pi: ExtensionAPI) {
 				return [guestPath, new RemovalApprovalProvider(new RealFSProvider(b.hostDir), guestPath, approveRemoval)];
 			}),
 		);
+		const workspace = new RemovalApprovalProvider(new RealFSProvider(localCwd), GUEST_WORKSPACE, approveRemoval);
 		const vmOptions = {
 			httpHooks: broker.httpHooks,
 			env: { ...TOOL_ENV, ...secretEnv },
@@ -612,7 +617,7 @@ export default function (pi: ExtensionAPI) {
 			sessionLabel: `pi ${path.basename(localCwd)}`,
 			vfs: {
 				mounts: {
-					[GUEST_WORKSPACE]: new RemovalApprovalProvider(new RealFSProvider(localCwd), GUEST_WORKSPACE, approveRemoval),
+					[GUEST_WORKSPACE]: macHost ? new WorkspaceDependenciesProvider(workspace, localCwd) : workspace,
 					[GUEST_NPM_CACHE]: new RemovalApprovalProvider(new RealFSProvider(caches.npm), GUEST_NPM_CACHE, approveRemoval),
 					[GUEST_DENO_SHARED]: new RemovalApprovalProvider(new RealFSProvider(caches.deno), GUEST_DENO_SHARED, approveRemoval),
 					...bindingMounts,
@@ -890,6 +895,7 @@ export default function (pi: ExtensionAPI) {
 		const guestLine = [
 			`Current working directory: ${GUEST_WORKSPACE} (Gondolin VM; host workspace mounted from ${localCwd})`,
 			sandboxInfo,
+			...(macHost ? ["The Mac’s shared node_modules is write-protected from guest package commands. Use gondolin_host_package for Mac-side installs and checks (one-time approval), or use VM-local dependencies for Linux runs that need an install."] : []),
 			CACHE_INFO,
 			APP_GUIDANCE,
 		].join("\n");

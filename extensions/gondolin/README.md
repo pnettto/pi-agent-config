@@ -10,6 +10,26 @@ After deploying image configuration changes, run
 `~/.pi/agent/extensions/gondolin/build-image.sh` on the host and start a new Pi
 session to use the rebuilt image.
 
+## Node dependencies on macOS
+
+Use `gondolin_host_package` for Mac-side npm/pnpm installs, tests, builds, and
+formatter checks in the shared project. The terminal shows the exact arguments,
+executable and directory; the default is **Do not run**. Approval is for one
+command only, regardless of `/perms` grants. Commands can run project and
+dependency code with your Mac user’s access. The package manager must be on
+Pi’s host PATH. This tool is for finite tasks, not dev servers.
+
+Guest writes into shared Mac `node_modules` are blocked, including nested
+workspaces. This prevents accidental guest installs; it is not isolation from
+malicious changes to the rest of the shared checkout. The separate Linux native
+binding cache still works. For Linux package installs use a VM-local checkout;
+a separate pnpm store alone does not separate `node_modules`.
+
+Run the focused regression tests with `PI_NODE_MODULES=<Pi node_modules> node --test extensions/tests/gondolin-host-package.test.mjs`.
+For live validation, start a new Pi session in a trusted project, decline one
+`pnpm --version` request and approve another, then run the project's normal
+checks through the tool.
+
 ## Git/GitHub execution policy
 
 Use **Git inside the VM for local repository work**: status, diffs, history,

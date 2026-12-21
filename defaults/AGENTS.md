@@ -16,6 +16,7 @@
 
 ## Validation
 
+- For local app testing, guide me through running and testing the full app. Do not default to a feature-only runner, isolated demo, or smoke test as a substitute for testing the full app.
 - Use the smallest checks that reasonably cover the affected behavior and important failure paths. Prefer targeted regression tests for fixes and core-path/important-edge-case tests for new behavior.
 - For documentation or prompt-only changes, inspect content and relevant syntax, manifests, and deployment wiring; skip unrelated tests. Recheck only what subsequent edits affect.
 - Expand validation for security, permissions, data integrity, migrations, shared infrastructure, broad changes, or problems found by focused checks. Follow stricter project requirements and never bypass mandatory checks or Git hooks.
