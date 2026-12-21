@@ -5,6 +5,7 @@ import { stripVTControlCharacters } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
+import { MAC_PACKAGE_TOOL, macPackageBlocked } from "../shared/perms.ts";
 
 const managers = ["pnpm", "npm"] as const;
 const subcommands = ["install", "ci", "test", "run", "exec", "--version"] as const;
@@ -94,7 +95,7 @@ export function registerHostPackageTool(pi: ExtensionAPI, workspace: string, att
 	let busy = false;
 	pi.on("session_shutdown", () => lifetime.abort());
 	pi.registerTool({
-		name: "gondolin_host_package",
+		name: MAC_PACKAGE_TOOL,
 		label: "Run package command on Mac",
 		exposure: "model-only",
 		description: "Ask for one-time approval to run a finite npm or pnpm command on the Mac, in the shared project folder. Output limited to the last 32 KiB and 2,000 lines. Not for running web servers or background tasks.",
@@ -107,6 +108,10 @@ export function registerHostPackageTool(pi: ExtensionAPI, workspace: string, att
 		}, { additionalProperties: false }),
 		async execute(_id, { manager, command, args = [] }, signal, _onUpdate, ctx) {
 			if (!ctx.hasUI || ctx.mode !== "tui") throw new Error("Mac package commands require approval in the Pi terminal.");
+			const checkPolicy = () => {
+				if (macPackageBlocked(ctx)) throw new Error("Mac package commands are blocked for this session in /perms; nothing ran.");
+			};
+			checkPolicy();
 			if (busy) throw new Error("Another Mac package command is already pending or running; run one at a time.");
 			const argv = [command, ...args];
 			const display = JSON.stringify([manager, ...argv]);
@@ -129,9 +134,11 @@ export function registerHostPackageTool(pi: ExtensionAPI, workspace: string, att
 					`Executable: ${quote(executable)}`,
 					`Command and arguments: ${display}`,
 					"This can run project or dependency code with your Mac user’s access.",
+					"To block future Mac package requests for this session, use /perms.",
 				].join("\n\n"), ["Do not run", allow], { signal: runSignal, timeout: 90_000, blockedKind: "permission" });
 				runSignal.throwIfAborted();
 				if (choice !== allow) throw new Error("Mac package command not approved; nothing ran.");
+				checkPolicy();
 				const current = statSync(cwd);
 				if (realpathSync.native(workspace) !== cwd || current.dev !== dev || current.ino !== ino) {
 					throw new Error("The project folder changed before execution; nothing ran.");

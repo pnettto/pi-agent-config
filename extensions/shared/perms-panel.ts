@@ -5,12 +5,14 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createBrowserPanel, panelOverlay, panelScreen, type panelViewport } from "./panel.ts";
 import {
-	grantCategory, oncePerSession, parsePermsAllow, permCategories, permGrants, permItems, permNames,
+	grantCategory, macPackageBlocked, oncePerSession, parsePermsAllow, permCategories, permGrants, permItems, permNames,
 	permPromptCount, PERMS_FLAG, permsFlagPresent, setPermGrants, type PermCategory, type PermItem,
 } from "./perms.ts";
 import { removalSession } from "./removal-session.ts";
 
-type Row = { category: PermCategory; item?: PermItem };
+type GrantRow = { category: PermCategory; item?: PermItem };
+type Row = GrantRow | { category: "mac-package"; item?: never };
+const macLabel = "Mac package commands";
 
 const gates: Record<PermCategory, string[]> = {
 	accounts: [
@@ -50,20 +52,25 @@ function inactiveNote(ctx: ExtensionContext, category: PermCategory): string | u
 	return undefined;
 }
 
-/** Open the panel; resolves to the applied grant list, or undefined if cancelled. */
-export async function openPermsPanel(ctx: ExtensionContext, options: { title?: string; initial?: readonly string[] } = {}): Promise<string[] | undefined> {
+/** Open the panel; resolves to the applied settings, or undefined if cancelled. */
+export async function openPermsPanel(ctx: ExtensionContext, options: { title?: string; initial?: readonly string[]; showMacPackage?: boolean } = {}): Promise<{ grants: string[]; blockMacPackage: boolean } | undefined> {
 	const draft = new Set(options.initial ?? permGrants(ctx));
+	let blockMacPackage = macPackageBlocked(ctx);
+	const macState = () => blockMacPackage ? "Block" : "Ask every time";
 	// Item rows are collapsed by default; partly-granted categories start open.
 	const expanded = new Set(permNames.filter((category) => [...draft].some((grant) => grant.startsWith(`${category}:`))));
-	const rows = (): Row[] => permNames.flatMap((category) => [{ category },
-		...(expanded.has(category) ? permItems(category).map((item) => ({ category, item })) : [])]);
-	const key = (row: Row) => row.item ? `${row.category}:${row.item.id}` : row.category;
+	const rows = (): Row[] => [
+		...permNames.flatMap((category) => [{ category },
+			...(expanded.has(category) ? permItems(category).map((item) => ({ category, item })) : [])]),
+		...(options.showMacPackage ? [{ category: "mac-package" } as const] : []),
+	];
+	const key = (row: GrantRow) => row.item ? `${row.category}:${row.item.id}` : row.category;
 	const whole = (category: PermCategory) => draft.has(category);
 	const partial = (category: PermCategory) => [...draft].some((grant) => grant.startsWith(`${category}:`));
-	const allowed = (row: Row) => whole(row.category) || (!!row.item && draft.has(key(row)));
-	const mark = (row: Row) => allowed(row) ? "[x]" : !row.item && partial(row.category) ? "[-]" : "[ ]";
+	const allowed = (row: GrantRow) => whole(row.category) || (!!row.item && draft.has(key(row)));
+	const mark = (row: GrantRow) => allowed(row) ? "[x]" : !row.item && partial(row.category) ? "[-]" : "[ ]";
 
-	function toggle(row: Row) {
+	function toggle(row: GrantRow) {
 		const { category, item } = row;
 		if (!item) {
 			const on = !whole(category);
@@ -90,19 +97,26 @@ export async function openPermsPanel(ctx: ExtensionContext, options: { title?: s
 		host = tui;
 		return panelScreen(createBrowserPanel<Row>(tui, theme, keys, () => done(undefined), {
 			title: options.title ?? "Session permissions",
-			group: "Skip approval for",
+			group: options.showMacPackage ? "Permissions" : "Skip approval for",
 			items: rows,
-			searchText: (row) => `${row.category} ${row.item ? `${row.item.id} ${row.item.label}` : permCategories[row.category]}`,
-			label: (row) => row.item
+			searchText: (row) => row.category === "mac-package" ? `${macLabel} npm pnpm` : `${row.category} ${row.item ? `${row.item.id} ${row.item.label}` : permCategories[row.category]}`,
+			label: (row) => row.category === "mac-package" ? `${macLabel}: ${macState()}` : row.item
 				? `   ${mark(row)} ${row.item.label}`
 				: `${mark(row)} ${row.category}${permItems(row.category).length ? (expanded.has(row.category) ? " ▾" : " ▸") : ""}${inactiveNote(ctx, row.category) ? " ·" : ""}`,
 			status: () => {
 				const count = draft.size;
-				return count ? theme.fg("warning", `${count} allowed without asking`) : "Every approval asks";
+				const approval = count ? theme.fg("warning", `${count} allowed without asking`) : "No approvals skipped";
+				return options.showMacPackage && blockMacPackage ? `${approval} · Mac packages blocked` : approval;
 			},
 			help: "Space toggle · e items · a/t/n presets · ⏎ apply",
-			detailTitle: (row) => row.item ? `${row.category} › ${row.item.label}` : row.category,
+			detailTitle: (row) => row.category === "mac-package" ? macLabel : row.item ? `${row.category} › ${row.item.label}` : row.category,
 			details: (row) => {
+				if (row.category === "mac-package") return [
+					theme.bold(theme.fg("accent", macLabel)), "", macState(), "",
+					"Space switches between Ask every time and Block for this session.",
+					"Commands run on your Mac and can execute project or dependency code.",
+					"No preset or grant can skip approval for a Mac package command.",
+				];
 				const { category, item } = row;
 				const note = inactiveNote(ctx, category);
 				const state = allowed(row)
@@ -123,6 +137,13 @@ export async function openPermsPanel(ctx: ExtensionContext, options: { title?: s
 				];
 			},
 			itemAction: (data, row) => {
+				if (row.category === "mac-package") {
+					if (data === " ") {
+						blockMacPackage = !blockMacPackage;
+						tui.requestRender();
+					}
+					return false;
+				}
 				if (data === "e" && permItems(row.category).length) {
 					if (expanded.has(row.category)) expanded.delete(row.category);
 					else expanded.add(row.category);
@@ -148,7 +169,7 @@ export async function openPermsPanel(ctx: ExtensionContext, options: { title?: s
 			},
 		}), () => host);
 	}, panelOverlay(() => host));
-	return applied ? [...draft] : undefined;
+	return applied ? { grants: [...draft], blockMacPackage } : undefined;
 }
 
 function warn(ctx: ExtensionContext, message: string, level: "warning" | "error" = "warning"): void {
@@ -172,7 +193,7 @@ export function configureStartupPerms(ctx: ExtensionContext, argv: readonly stri
 				warn(ctx, `--${PERMS_FLAG} needs an explicit list outside interactive mode. No approvals skipped.`);
 				return;
 			}
-			categories = await openPermsPanel(ctx, { title: "Startup permissions — choose approvals to skip", initial: [] });
+			categories = (await openPermsPanel(ctx, { title: "Startup permissions — choose approvals to skip", initial: [] }))?.grants;
 		}
 		if (!categories?.length) return;
 		setPermGrants(ctx, categories);

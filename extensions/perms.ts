@@ -15,8 +15,8 @@ import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { configureStartupPerms, openPermsPanel } from "./shared/perms-panel.ts";
 import {
-	clearPerms, describeGrants, grantCategory, onPermsChange, parsePermEdits, permCategories, permGrants,
-	permItems, permNames, PERMS_FLAG, setPermGrants,
+	clearPerms, describeGrants, grantCategory, MAC_PACKAGE_TOOL, macPackageBlocked, onPermsChange,
+	parsePermEdits, permCategories, permGrants, permItems, permNames, PERMS_FLAG, setMacPackageBlocked, setPermGrants,
 } from "./shared/perms.ts";
 
 const STATUS_KEY = "perms";
@@ -57,7 +57,7 @@ export default function (pi: ExtensionAPI) {
 	});
 
 	pi.registerCommand("perms", {
-		description: "Choose which approvals this session skips: /perms [category|-category|all|reset|status]",
+		description: "Manage session approvals: /perms [category|-category|all|reset|status]",
 		getArgumentCompletions: (prefix: string): AutocompleteItem[] | null => {
 			const words = prefix.split(/\s+/);
 			const last = words.pop() ?? "";
@@ -75,22 +75,29 @@ export default function (pi: ExtensionAPI) {
 		handler: async (args, ctx) => {
 			current = ctx;
 			const arg = args.trim();
+			const showMacPackage = pi.getAllTools().some(({ name }) => name === MAC_PACKAGE_TOOL);
+			const notify = (level: "info" | "warning" = "info") => ctx.ui.notify(
+				`Session permissions: ${describeGrants(ctx)}${showMacPackage ? ` · Mac package commands: ${macPackageBlocked(ctx) ? "Block" : "Ask every time"}` : ""}`,
+				level,
+			);
 			if (!arg) {
-				if (ctx.mode !== "tui") return ctx.ui.notify(`Session permissions: ${describeGrants(ctx)}`, "info");
-				const grants = await openPermsPanel(ctx);
-				if (!grants) return;
-				setPermGrants(ctx, grants);
-				return ctx.ui.notify(`Session permissions: ${describeGrants(ctx)}`, grants.length ? "warning" : "info");
+				if (ctx.mode !== "tui") return notify();
+				const settings = await openPermsPanel(ctx, { showMacPackage });
+				if (!settings) return;
+				if (showMacPackage) setMacPackageBlocked(ctx, settings.blockMacPackage);
+				setPermGrants(ctx, settings.grants);
+				return notify(settings.grants.length ? "warning" : "info");
 			}
 			const lower = arg.toLowerCase();
-			if (lower === "status" || lower === "list") return ctx.ui.notify(`Session permissions: ${describeGrants(ctx)}`, "info");
+			if (lower === "status" || lower === "list") return notify();
 			if (["reset", "none", "off"].includes(lower)) {
+				setMacPackageBlocked(ctx, false);
 				setPermGrants(ctx, []);
 				return ctx.ui.notify("Every approval asks again.", "info");
 			}
 			if (lower === "all") {
 				setPermGrants(ctx, permNames);
-				return ctx.ui.notify(`Session permissions: ${describeGrants(ctx)}`, "warning");
+				return notify("warning");
 			}
 			const edits = parsePermEdits(arg);
 			if ("error" in edits) return ctx.ui.notify(edits.error, "error");
@@ -108,7 +115,7 @@ export default function (pi: ExtensionAPI) {
 				if (!grants.includes(grant) && !grants.includes(grantCategory(grant))) grants.push(grant);
 			}
 			setPermGrants(ctx, grants);
-			ctx.ui.notify(`Session permissions: ${describeGrants(ctx)}`, grants.length ? "warning" : "info");
+			notify(grants.length ? "warning" : "info");
 		},
 	});
 }

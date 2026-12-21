@@ -14,8 +14,10 @@ session to use the rebuilt image.
 
 Use `gondolin_host_package` for Mac-side npm/pnpm installs, tests, builds, and
 formatter checks in the shared project. The terminal shows the exact arguments,
-executable and directory; the default is **Do not run**. Approval is for one
-command only, regardless of `/perms` grants. Commands can run project and
+executable and directory; the default is **Do not run**. In `/perms`, select
+**Mac package commands**, press Space to switch between **Ask every time**
+(default) and **Block**, then press Enter to apply for this session. No grant
+or preset can skip the one-time approval. Commands can run project and
 dependency code with your Mac user’s access. The package manager must be on
 Pi’s host PATH. This tool is for finite tasks, not dev servers.
 

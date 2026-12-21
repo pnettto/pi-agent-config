@@ -6,6 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { FsRpcService, RealFSProvider } from "../gondolin/node_modules/@earendil-works/gondolin/dist/src/index.js";
 import { WorkspaceDependenciesProvider } from "../gondolin/workspace-deps.ts";
+import { clearPerms, permNames, setMacPackageBlocked, setPermGrants } from "../shared/perms.ts";
+
+let session = 0;
 
 const install = path.join(homedir(), ".pi/agent/install");
 const modules = process.env.PI_NODE_MODULES ?? path.join(install, "releases", readFileSync(path.join(install, "current-version"), "utf8").trim(), "node_modules");
@@ -45,7 +48,9 @@ if (process.argv.includes('fail')) process.exitCode = 7;
 	let shutdown;
 	const prompts = [];
 	registerHostPackageTool({ registerTool: (value) => { tool = value; }, on: (_name, fn) => { shutdown = fn; } }, cwd, () => {});
-	const ctx = { hasUI: true, mode: "tui", ui: { select: async (...args) => { prompts.push(args); return choose(...args); } } };
+	const id = `host-package-test-${++session}`;
+	const ctx = { hasUI: true, mode: "tui", sessionManager: { getSessionId: () => id }, ui: { select: async (...args) => { prompts.push(args); return choose(...args); } } };
+	t.after(() => clearPerms(ctx));
 	return {
 		cwd, prompts, ctx, shutdown,
 		run: (signal, args = [], params = {}) => tool.execute("test", { manager: "pnpm", command: "exec", args, ...params }, signal, undefined, ctx),
@@ -80,6 +85,28 @@ test("denied, non-interactive, invalid and already-cancelled calls do not spawn"
 	state.ctx.mode = "rpc";
 	await assert.rejects(state.run(), /Pi terminal/);
 	assert.equal(state.prompts.length, 1);
+	assert.equal(state.ran(), false);
+});
+
+test("/perms Block prevents prompts and execution; all grants still cannot preapprove", async (t) => {
+	const state = packageTool(t, () => "Do not run");
+	setPermGrants(state.ctx, permNames);
+	setMacPackageBlocked(state.ctx, true);
+	await assert.rejects(state.run(), /blocked.*\/perms/);
+	assert.equal(state.prompts.length, 0);
+	setMacPackageBlocked(state.ctx, false);
+	await assert.rejects(state.run(), /not approved/);
+	assert.equal(state.prompts.length, 1);
+	assert.equal(state.ran(), false);
+});
+
+test("blocking while a prompt is pending prevents a late approval from running", async (t) => {
+	let approve;
+	const state = packageTool(t, () => new Promise(resolve => { approve = resolve; }));
+	const pending = assert.rejects(state.run(), /blocked.*\/perms/);
+	setMacPackageBlocked(state.ctx, true);
+	approve("Run once on Mac");
+	await pending;
 	assert.equal(state.ran(), false);
 });
 

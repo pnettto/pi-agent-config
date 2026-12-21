@@ -11,6 +11,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export const PERMS_FLAG = "perms-allow";
+export const MAC_PACKAGE_TOOL = "gondolin_host_package";
 export const permCategories = {
 	accounts: "Use brokered host account credentials",
 	commits: "Run git commit",
@@ -32,6 +33,7 @@ type Registry = {
 	items: Map<PermCategory, PermItem[]>;
 	listeners: Set<(sessionId: string) => void>;
 	startup: Map<string, Promise<void>>;
+	macPackageBlocks?: Set<string>;
 };
 const key = Symbol.for("pi.extensions.perms.v1");
 const global = globalThis as typeof globalThis & { [key]?: Registry };
@@ -91,9 +93,20 @@ export function revokePerm(ctx: SessionContext, category: PermCategory, item?: s
 	setPermGrants(ctx, expanded.filter((grant) => grant !== grantKey(category, item)));
 }
 
-/** Clear grants and prompt counters (session lifecycle). */
+// Separate from grants: neither /perms all nor --perms-allow can preapprove a Mac command.
+export const macPackageBlocked = (ctx: SessionContext): boolean => registry.macPackageBlocks?.has(sid(ctx)) ?? false;
+
+export function setMacPackageBlocked(ctx: SessionContext, block: boolean): void {
+	if (macPackageBlocked(ctx) === block) return;
+	const blocked = registry.macPackageBlocks ??= new Set();
+	if (block) blocked.add(sid(ctx));
+	else blocked.delete(sid(ctx));
+}
+
+/** Clear grants, blocks and prompt counters (session lifecycle). */
 export function clearPerms(ctx: SessionContext): void {
 	registry.prompts.delete(sid(ctx));
+	setMacPackageBlocked(ctx, false);
 	setPermGrants(ctx, []);
 }
 

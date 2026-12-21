@@ -342,7 +342,11 @@ after startup. Health checks inspect PATH executables, not shell functions/alias
 
 ### Session permissions (`/perms`, `--perms-allow`)
 
-`/perms` opens a panel listing every approval category; `pi --perms-allow`
+`/perms` opens a panel listing approval categories. In Gondolin on macOS, the
+**Mac package commands** row switches between **Ask every time** and **Block**
+for the session. No grant or preset can preapprove a Mac command.
+
+`pi --perms-allow`
 opens the same panel at startup (before the Gondolin VM boots). Space toggles,
 `e` expands a category into individual items (e.g. only GitHub under
 `accounts`, only `force push` under `dangerous-shell`, only non-destructive `writes` under `hawk`), `a`/`t`/`n` apply the

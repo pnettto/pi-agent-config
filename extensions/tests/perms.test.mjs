@@ -24,10 +24,10 @@ const strip = s => s.replace(/\x1b\[[0-9;]*m/g, '');
 const keys = { matches: (data, id) => tui.matchesKey(data, ({ 'tui.select.up': 'up', 'tui.select.down': 'down', 'tui.select.confirm': 'enter', 'tui.select.cancel': 'escape' })[id]) };
 
 let n = 0;
-function setup() {
+function setup(macPackage = false) {
 	const commands = new Map(), handlers = new Map(), notes = [];
 	permissionGate({ on() {} }); // registers dangerous-shell items
-	perms({ registerFlag() {}, on: (name, h) => handlers.set(name, h), registerCommand: (name, c) => commands.set(name, c) });
+	perms({ registerFlag() {}, getAllTools: () => macPackage ? [{ name: P.MAC_PACKAGE_TOOL }] : [], on: (name, h) => handlers.set(name, h), registerCommand: (name, c) => commands.set(name, c) });
 	const state = { script: [], screen: [], status: undefined };
 	const id = `perms-test-${++n}`;
 	const ctx = { mode: 'tui', hasUI: true, sessionManager: { getSessionId: () => id },
@@ -85,6 +85,37 @@ test('session shutdown clears grants and prompt counts', async () => {
 	await s.handlers.get('session_shutdown')({}, s.ctx);
 	assert.deepEqual(P.permGrants(s.ctx), []);
 	assert.equal(P.permPromptCount(s.ctx, 'commits'), 0);
+});
+
+test('Mac package row toggles only Ask and Block, and presets do not change it', async () => {
+	const s = setup(true);
+	const down = () => Array(P.permNames.length).fill('j');
+	await s.run('status');
+	assert.match(s.notes.at(-1), /Mac package commands: Ask every time/);
+	s.state.script = [...down(), ' ', '\x1b'];
+	await s.run('');
+	assert.equal(P.macPackageBlocked(s.ctx), false);
+	s.state.script = [...down(), ' ', '\r'];
+	await s.run('');
+	assert.equal(P.macPackageBlocked(s.ctx), true);
+	assert.ok(s.state.screen.some(line => line.includes('Mac package commands: Block')));
+	s.state.script = ['a', '\r'];
+	await s.run('');
+	await s.run('all');
+	assert.equal(P.macPackageBlocked(s.ctx), true);
+	assert.deepEqual(P.permGrants(s.ctx), P.permNames);
+	assert.ok('error' in P.parsePermEdits('mac-package'));
+	assert.throws(() => P.parsePermsAllow(['--perms-allow=mac-package']), /Unknown/);
+	assert.equal(P.macPackageBlocked(setup(true).ctx), false);
+	s.state.script = [...down(), ' ', '\r'];
+	await s.run('');
+	assert.equal(P.macPackageBlocked(s.ctx), false);
+	P.setMacPackageBlocked(s.ctx, true);
+	await s.run('reset');
+	assert.equal(P.macPackageBlocked(s.ctx), false);
+	P.setMacPackageBlocked(s.ctx, true);
+	await s.handlers.get('session_shutdown')({}, s.ctx);
+	assert.equal(P.macPackageBlocked(s.ctx), false);
 });
 
 test('startup flag applies an explicit list once and rejects invalid lists', async () => {
