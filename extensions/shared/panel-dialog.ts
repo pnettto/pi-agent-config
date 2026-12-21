@@ -1,5 +1,6 @@
 import { Editor, Input, matchesKey, truncateToWidth, wrapTextWithAnsi, type EditorTheme } from '@earendil-works/pi-tui';
 import type { ExtensionContext, Theme } from '@earendil-works/pi-coding-agent';
+import type { PanelSelectOpts } from './dialogs.ts';
 import { GLYPH } from './ornament';
 import { panelCard, panelChrome, panelDismiss, panelOverlay, panelScreen } from './panel';
 
@@ -153,9 +154,11 @@ export function openDialog(ctx: ExtensionContext, spec: DialogSpec, field: Field
 	}, { ...panelOverlay(() => host), blocked: blocked as any });
 }
 
-export async function panelSelect(ctx: ExtensionContext, title: string, options: string[], opts?: Opts) {
+export async function panelSelect(ctx: ExtensionContext, title: string, options: string[], opts?: PanelSelectOpts) {
 	if (useNative(ctx)) return ctx.ui.select(title, options, opts);
-	return openDialog(ctx, split(title), { kind: 'select', options }, opts);
+	const spec = split(title);
+	return openDialog(ctx, spec, { kind: 'select', options }, opts,
+		{ kind: opts?.blockedKind ?? 'question', message: spec.title });
 }
 export async function panelConfirm(ctx: ExtensionContext, title: string, message: string, opts?: Opts) {
 	if (useNative(ctx)) return ctx.ui.confirm(title, message, opts);

@@ -15,8 +15,8 @@ import type { AutocompleteItem } from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { configureStartupPerms, openPermsPanel } from "./shared/perms-panel.ts";
 import {
-	clearPerms, describeGrants, grantCategory, MAC_PACKAGE_TOOL, macPackageBlocked, onPermsChange,
-	parsePermEdits, permCategories, permGrants, permItems, permNames, PERMS_FLAG, setMacPackageBlocked, setPermGrants,
+	clearPerms, describeGrants, grantCategory, macCommandIds, macCommandMode, macCommands, onPermsChange,
+	parsePermEdits, permCategories, permGrants, permItems, permNames, PERMS_FLAG, resetMacCommands, setMacCommandMode, setPermGrants,
 } from "./shared/perms.ts";
 
 const STATUS_KEY = "perms";
@@ -35,6 +35,7 @@ export default function (pi: ExtensionAPI) {
 		const ctx = current;
 		if (!ctx?.hasUI) return;
 		const grants = permGrants(ctx);
+		if (macCommandMode(ctx, "mac-git-read") === "On") grants.push("Mac Git reads");
 		ctx.ui.setStatus(STATUS_KEY, grants.length ? ctx.ui.theme.fg("warning", `⚠ perms: ${grants.join(", ")}`) : undefined);
 	};
 
@@ -75,23 +76,27 @@ export default function (pi: ExtensionAPI) {
 		handler: async (args, ctx) => {
 			current = ctx;
 			const arg = args.trim();
-			const showMacPackage = pi.getAllTools().some(({ name }) => name === MAC_PACKAGE_TOOL);
+			const tools = new Set(pi.getAllTools().map(({ name }) => name));
+			const mac = macCommandIds.filter(id => tools.has(macCommands[id].tool));
 			const notify = (level: "info" | "warning" = "info") => ctx.ui.notify(
-				`Session permissions: ${describeGrants(ctx)}${showMacPackage ? ` · Mac package commands: ${macPackageBlocked(ctx) ? "Block" : "Ask every time"}` : ""}`,
+				[`Session permissions: ${describeGrants(ctx)}`, ...mac.map(id => {
+					const mode = macCommandMode(ctx, id);
+					return `Mac ${macCommands[id].label}: ${mode === "Ask" ? "Ask every time" : mode}`;
+				})].join("\n"),
 				level,
 			);
 			if (!arg) {
 				if (ctx.mode !== "tui") return notify();
-				const settings = await openPermsPanel(ctx, { showMacPackage });
+				const settings = await openPermsPanel(ctx, { mac });
 				if (!settings) return;
-				if (showMacPackage) setMacPackageBlocked(ctx, settings.blockMacPackage);
+				for (const [command, mode] of settings.mac) setMacCommandMode(ctx, command, mode);
 				setPermGrants(ctx, settings.grants);
-				return notify(settings.grants.length ? "warning" : "info");
+				return notify(settings.grants.length || settings.mac.get("mac-git-read") === "On" ? "warning" : "info");
 			}
 			const lower = arg.toLowerCase();
 			if (lower === "status" || lower === "list") return notify();
 			if (["reset", "none", "off"].includes(lower)) {
-				setMacPackageBlocked(ctx, false);
+				resetMacCommands(ctx);
 				setPermGrants(ctx, []);
 				return ctx.ui.notify("Every approval asks again.", "info");
 			}

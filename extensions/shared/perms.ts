@@ -12,6 +12,16 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export const PERMS_FLAG = "perms-allow";
 export const MAC_PACKAGE_TOOL = "gondolin_host_package";
+export const MAC_GIT_TOOL = "gondolin_host_git";
+export const macCommands = {
+	"mac-package": { label: "npm / pnpm", names: "pnpm npm", tool: MAC_PACKAGE_TOOL, on: false },
+	"mac-git-read": { label: "Git reads", names: "git status diff log", tool: MAC_GIT_TOOL, on: true },
+	"mac-git-commit": { label: "Git commit", names: "git commit", tool: MAC_GIT_TOOL, on: false },
+	"mac-git-push": { label: "Git push", names: "git push", tool: MAC_GIT_TOOL, on: false },
+} as const;
+export type MacCommand = keyof typeof macCommands;
+export type MacMode = "On" | "Ask";
+export const macCommandIds = Object.keys(macCommands) as MacCommand[];
 export const permCategories = {
 	accounts: "Use brokered host account credentials",
 	commits: "Run git commit",
@@ -33,7 +43,7 @@ type Registry = {
 	items: Map<PermCategory, PermItem[]>;
 	listeners: Set<(sessionId: string) => void>;
 	startup: Map<string, Promise<void>>;
-	macPackageBlocks?: Set<string>;
+	macModes?: Map<string, Partial<Record<MacCommand, MacMode>>>;
 };
 const key = Symbol.for("pi.extensions.perms.v1");
 const global = globalThis as typeof globalThis & { [key]?: Registry };
@@ -93,20 +103,33 @@ export function revokePerm(ctx: SessionContext, category: PermCategory, item?: s
 	setPermGrants(ctx, expanded.filter((grant) => grant !== grantKey(category, item)));
 }
 
-// Separate from grants: neither /perms all nor --perms-allow can preapprove a Mac command.
-export const macPackageBlocked = (ctx: SessionContext): boolean => registry.macPackageBlocks?.has(sid(ctx)) ?? false;
+// Separate from grants and presets. Only the explicit Mac setting can turn on a read action.
+export function macCommandMode(ctx: SessionContext, command: MacCommand): MacMode {
+	return macCommands[command].on && registry.macModes?.get(sid(ctx))?.[command] === "On" ? "On" : "Ask";
+}
 
-export function setMacPackageBlocked(ctx: SessionContext, block: boolean): void {
-	if (macPackageBlocked(ctx) === block) return;
-	const blocked = registry.macPackageBlocks ??= new Set();
-	if (block) blocked.add(sid(ctx));
-	else blocked.delete(sid(ctx));
+export function setMacCommandMode(ctx: SessionContext, command: MacCommand, mode: MacMode): void {
+	if (!Object.hasOwn(macCommands, command) || !["Ask", "On"].includes(mode) || (mode === "On" && !macCommands[command].on)) {
+		throw new Error(`Unsupported Mac command setting: ${command} ${mode}`);
+	}
+	if (macCommandMode(ctx, command) === mode) return;
+	const modes = registry.macModes ??= new Map();
+	const session = { ...modes.get(sid(ctx)) };
+	if (mode === "Ask") delete session[command];
+	else session[command] = mode;
+	if (Object.keys(session).length) modes.set(sid(ctx), session);
+	else modes.delete(sid(ctx));
+	changed(ctx);
+}
+
+export function resetMacCommands(ctx: SessionContext): void {
+	if (registry.macModes?.delete(sid(ctx))) changed(ctx);
 }
 
 /** Clear grants, blocks and prompt counters (session lifecycle). */
 export function clearPerms(ctx: SessionContext): void {
 	registry.prompts.delete(sid(ctx));
-	setMacPackageBlocked(ctx, false);
+	resetMacCommands(ctx);
 	setPermGrants(ctx, []);
 }
 

@@ -6,16 +6,17 @@ import path from "node:path";
 import test from "node:test";
 import { FsRpcService, RealFSProvider } from "../gondolin/node_modules/@earendil-works/gondolin/dist/src/index.js";
 import { WorkspaceDependenciesProvider } from "../gondolin/workspace-deps.ts";
-import { clearPerms, permNames, setMacPackageBlocked, setPermGrants } from "../shared/perms.ts";
+import { clearPerms, permNames, setMacCommandMode, setPermGrants } from "../shared/perms.ts";
 
 let session = 0;
 
 const install = path.join(homedir(), ".pi/agent/install");
 const modules = process.env.PI_NODE_MODULES ?? path.join(install, "releases", readFileSync(path.join(install, "current-version"), "utf8").trim(), "node_modules");
 const { createJiti } = createRequire(path.join(modules, "jiti/package.json"))("jiti");
-const { registerHostPackageTool } = await createJiti(import.meta.url, { alias: {
+const { registerHostPackageTool, macGitArgs, macGitReadSandbox, registerHostGitTool } = await createJiti(import.meta.url, { alias: {
 	typebox: path.join(modules, "typebox/build/index.mjs"),
 	"@earendil-works/pi-ai": path.join(modules, "@earendil-works/pi-ai/dist/index.js"),
+	"@earendil-works/pi-tui": path.join(modules, "@earendil-works/pi-tui/dist/index.js"),
 } }).import("../gondolin/host-package.ts");
 
 function temp(t) {
@@ -24,7 +25,7 @@ function temp(t) {
 	return dir;
 }
 
-function packageTool(t, choose) {
+function packageTool(t, choose, git = false) {
 	const dir = temp(t);
 	const cwd = path.join(dir, "workspace");
 	const bin = path.join(dir, "bin");
@@ -39,7 +40,7 @@ function packageTool(t, choose) {
 			else process.env[key] = value;
 		}
 	});
-	writeFileSync(path.join(bin, "pnpm"), `#!${process.execPath}\nconst fs = require('node:fs');
+	writeFileSync(path.join(bin, git ? "git" : "pnpm"), `#!${process.execPath}\nconst fs = require('node:fs');
 fs.writeFileSync('ran', JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2), leaked: 'GONDOLIN_TEST_SECRET' in process.env }));
 if (process.argv.includes('lots')) process.stdout.write('a'.repeat(50000) + 'output end');
 if (process.argv.includes('fail')) process.exitCode = 7;
@@ -47,7 +48,7 @@ if (process.argv.includes('fail')) process.exitCode = 7;
 	let tool;
 	let shutdown;
 	const prompts = [];
-	registerHostPackageTool({ registerTool: (value) => { tool = value; }, on: (_name, fn) => { shutdown = fn; } }, cwd, () => {});
+	(git ? registerHostGitTool : registerHostPackageTool)({ registerTool: (value) => { tool = value; }, on: (_name, fn) => { shutdown = fn; } }, cwd, () => {});
 	const id = `host-package-test-${++session}`;
 	const ctx = { hasUI: true, mode: "tui", sessionManager: { getSessionId: () => id }, ui: { select: async (...args) => { prompts.push(args); return choose(...args); } } };
 	t.after(() => clearPerms(ctx));
@@ -88,25 +89,12 @@ test("denied, non-interactive, invalid and already-cancelled calls do not spawn"
 	assert.equal(state.ran(), false);
 });
 
-test("/perms Block prevents prompts and execution; all grants still cannot preapprove", async (t) => {
+test("Mac package commands still ask with all regular grants and Mac Git reads on", async (t) => {
 	const state = packageTool(t, () => "Do not run");
 	setPermGrants(state.ctx, permNames);
-	setMacPackageBlocked(state.ctx, true);
-	await assert.rejects(state.run(), /blocked.*\/perms/);
-	assert.equal(state.prompts.length, 0);
-	setMacPackageBlocked(state.ctx, false);
+	setMacCommandMode(state.ctx, "mac-git-read", "On");
 	await assert.rejects(state.run(), /not approved/);
 	assert.equal(state.prompts.length, 1);
-	assert.equal(state.ran(), false);
-});
-
-test("blocking while a prompt is pending prevents a late approval from running", async (t) => {
-	let approve;
-	const state = packageTool(t, () => new Promise(resolve => { approve = resolve; }));
-	const pending = assert.rejects(state.run(), /blocked.*\/perms/);
-	setMacPackageBlocked(state.ctx, true);
-	approve("Run once on Mac");
-	await pending;
 	assert.equal(state.ran(), false);
 });
 
@@ -119,6 +107,61 @@ test("one approval at a time; shutdown invalidates a pending approval", async (t
 	approve("Run once on Mac");
 	await pending;
 	assert.equal(state.ran(), false);
+});
+
+test("Mac Git builds only fixed read actions and safe literal write arguments", () => {
+	assert.deepEqual(macGitArgs("commit", "-m literal").args.slice(-3), ["commit", "-m", "-m literal"]);
+	assert.equal(macGitArgs("push", undefined, "team/main").args.at(-1), "HEAD:refs/heads/team/main");
+	for (const branch of ["--force", "main:other", "../main", "main//x", "x.lock/main"]) {
+		assert.throws(() => macGitArgs("push", undefined, branch), /destination branch/);
+	}
+	assert.throws(() => macGitArgs("diff", "--ext-diff"), /Unexpected/);
+	assert.ok(macGitArgs("diff").args.includes("--no-textconv"));
+	assert.ok(macGitArgs("status").args.includes("core.fsmonitor=false"));
+	assert.match(macGitReadSandbox('/absolute/git'), /deny file-write.*deny network.*deny process-fork.*deny process-exec/);
+});
+
+test("Mac Git commit and push each need approval, independent of grants and read mode", async (t) => {
+	let approvals = 0;
+	const state = packageTool(t, (_prompt, options) => ++approvals === 1 ? options[1] : options[0], true);
+	setPermGrants(state.ctx, permNames);
+	setMacCommandMode(state.ctx, "mac-git-read", "On");
+	await state.run(undefined, [], { action: "commit", message: "Mac test" });
+	assert.deepEqual(JSON.parse(readFileSync(path.join(state.cwd, "ran"), "utf8")).args, ["--no-pager", "commit", "-m", "Mac test"]);
+	await assert.rejects(state.run(undefined, [], { action: "push", branch: "main" }), /not approved/);
+	assert.deepEqual(state.prompts[1][1], ["Do not run", "Push once to origin/main"]);
+	assert.equal(state.prompts.length, 2);
+});
+
+test("Mac package and Git approvals use the shared permission panel and default to no", async (t) => {
+	const { getThemeByName } = await import(path.join(modules, "@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js"));
+	for (const git of [false, true]) {
+		await t.test(git ? "Git commit" : "Package command", async (t) => {
+			const state = packageTool(t, () => assert.fail("Native dialog should not be used"), git);
+			let cancel;
+			let calls = 0;
+			state.ctx.ui.custom = (factory, options) => new Promise(resolve => {
+				assert.equal(options.blocked.kind, "permission");
+				const host = { terminal: { rows: 36, columns: 120 }, requestRender() {} };
+				const keys = { matches: (data, id) => data === ({ 'tui.select.confirm': '\r', 'tui.select.cancel': '\x1b' })[id] };
+				let panel;
+				panel = factory(host, getThemeByName("dark"), keys, value => { panel.dispose?.(); resolve(value); });
+				const screen = panel.render(120).join("\n").replace(/\x1b\[[0-9;]*m/g, "");
+				// The macOS temp path wraps inside the shared card's capped width.
+				assert.match(screen, /Folder:/);
+				assert.ok(screen.includes(path.basename(path.dirname(state.cwd))));
+				assert.match(screen, git ? /a test commit/ : /pnpm.*exec.*prettier/);
+				if (++calls === 1) panel.handleInput("\r"); // decline is selected by default
+				else cancel.abort();
+			});
+			const run = signal => state.run(signal, ["prettier"], { action: "commit", message: "a test commit" });
+			await assert.rejects(run(), /not approved/);
+			cancel = new AbortController();
+			await assert.rejects(run(cancel.signal), /abort/i);
+			assert.equal(calls, 2);
+			assert.equal(state.ran(), false);
+		});
+	}
 });
 
 test("shared node_modules blocks RPC mutation without blocking reads or source edits", async (t) => {

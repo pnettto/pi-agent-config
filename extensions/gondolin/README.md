@@ -13,11 +13,10 @@ session to use the rebuilt image.
 ## Node dependencies on macOS
 
 Use `gondolin_host_package` for Mac-side npm/pnpm installs, tests, builds, and
-formatter checks in the shared project. The terminal shows the exact arguments,
-executable and directory; the default is **Do not run**. In `/perms`, select
-**Mac package commands**, press Space to switch between **Ask every time**
-(default) and **Block**, then press Enter to apply for this session. No grant
-or preset can skip the one-time approval. Commands can run project and
+formatter checks in the shared project. Pi’s standard approval panel shows the exact arguments,
+executable and directory; the default is **Do not run**. In `/perms`, find
+**npm / pnpm** under **Mac commands**. No grant or preset can skip the one-time
+approval. Commands can run project and
 dependency code with your Mac user’s access. The package manager must be on
 Pi’s host PATH. This tool is for finite tasks, not dev servers.
 
@@ -32,6 +31,27 @@ For live validation, start a new Pi session in a trusted project, decline one
 `pnpm --version` request and approve another, then run the project's normal
 checks through the tool.
 
+## Mac commands in `/perms`
+
+In a Gondolin session on macOS, select **Mac commands** and press `e` to
+expand it. Like other permissions, `[ ]` means Ask and `[x]` means skip approval.
+Space toggles Git reads; Enter applies the change for this session. Presets
+and `/perms all` don’t change it; `/perms reset` restores Ask.
+
+| Mac action | Approval |
+| --- | --- |
+| `pnpm`, `npm` | Always ask |
+| Git status, diff against HEAD, recent log | Ask by default; can skip approval |
+| Git commit (staged changes only) | Always ask |
+| Git push (non-force, SSH `origin`, one destination branch) | Always ask |
+
+Use `gondolin_host_git` when the Mac Git setup is needed, for example for
+commit signing or hooks. Git reads run fixed commands in a separate read-only
+macOS sandbox and never fall back to running outside it. Use guest Git if that
+sandbox isn’t available. Git approvals use the same panel and writes keep hooks enabled. A push needs its own
+approval and explicit authorization; approving a commit does not approve a push.
+HTTPS Git and `gh` still use the guest credential broker below.
+
 ## Git/GitHub execution policy
 
 Use **Git inside the VM for local repository work**: status, diffs, history,
@@ -40,8 +60,17 @@ staging, commits, and other explicitly authorized local changes.
 For authorized remote operations, **run guest `gh` or HTTPS Git through bash**:
 fetch, clone, pull, push, remote queries, GitHub API calls, and hook network access.
 Make the intended operation directly; do not wait for a separate account tool or
-ask the user to run `/perms` first. Push still requires explicit push authorization;
-commit approval alone is not push approval. Keep required hooks enabled.
+ask the user to run `/perms` first. Keep required hooks enabled.
+
+| If you ask Pi to… | What Pi does |
+| --- | --- |
+| Commit | Review, check, and stage the intended changes, then commit. Guest Git is the default; use Mac Git when Mac hooks or signing are needed. |
+| Push | Verify the branch and destination, then push without force. For HTTPS, use guest Git with the broker. Mac push only supports SSH `origin`; if you specifically ask for Mac-side HTTPS, Pi explains the limitation and asks before switching to guest Git. |
+| Open a PR | Run guest `gh pr create` for the intended head and base, then report the URL. If the branch needs to be pushed first and you didn't ask for a push, Pi asks. |
+| Commit, push, and open a PR | Do all three in order, keep the normal approval prompts, and stop if a step fails. |
+
+A commit request doesn't authorize a push, and a PR request doesn't authorize
+a merge. Pi doesn't change the remote to work around an unsupported transport.
 
 ### Existing host credential broker
 

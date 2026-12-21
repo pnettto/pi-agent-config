@@ -342,9 +342,10 @@ after startup. Health checks inspect PATH executables, not shell functions/alias
 
 ### Session permissions (`/perms`, `--perms-allow`)
 
-`/perms` opens a panel listing approval categories. In Gondolin on macOS, the
-**Mac package commands** row switches between **Ask every time** and **Block**
-for the session. No grant or preset can preapprove a Mac command.
+`/perms` opens a panel listing approval categories. Gondolin on macOS also lists
+[Mac commands](extensions/gondolin/README.md#mac-commands-in-perms) in an expandable
+row. `npm`/`pnpm`, Git commit, and Git push always ask. Fixed, sandboxed Git reads
+ask by default and have a checkbox to skip approval for the session.
 
 `pi --perms-allow`
 opens the same panel at startup (before the Gondolin VM boots). Space toggles,

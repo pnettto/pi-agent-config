@@ -38,7 +38,7 @@ import { createImageInputHandler } from "./attachments.ts";
 import { createRemovalApprover, RemovalApprovalProvider } from "./deletion-gate.ts";
 import { findNativeBindings, guestInstallScript, type NativeBinding } from "./native-bindings.ts";
 import { matchesToolGlob } from "./glob.ts";
-import { registerHostPackageTool } from "./host-package.ts";
+import { registerHostGitTool, registerHostPackageTool } from "./host-package.ts";
 import { WorkspaceDependenciesProvider } from "./workspace-deps.ts";
 import { resetRemovalSession } from "../shared/removal-session.ts";
 import { clearPerms } from "../shared/perms.ts";
@@ -392,7 +392,9 @@ async function describeSandbox(vm: VM): Promise<string> {
 		"- Trigger account approval by making the intended operation directly; do not ask the user to run /perms first or wait for a separate GitHub tool. The broker shares session grants with /perms accounts:github. Never read/print real tokens, copy credentials into the VM, or bypass a denial.",
 		"- Keep required hooks enabled. If host login is missing or the broker blocks a request, stop and report the blocker instead of disabling hooks or bypassing approval.",
 		"- Treat TLS failures separately from authentication failures. Do not retry a TLS failure merely by changing the username, and do not disable TLS verification to bypass it. On a pi-gondolin 403, stop and report it; do not retry or bypass the broker.",
-		"- Commit only when explicitly requested; push only after explicit push authorization. Permission to commit does not authorize pushing.",
+		"- Commit, push, and open a PR are separate actions. Run only the explicitly requested actions; one request saying 'commit, push, and open a PR' authorizes all three in that order, but existing approval prompts still apply. 'Open a PR' alone does not authorize a commit or push. If the PR needs an unpublished or updated head, ask before pushing. Stop before the next step if one fails.",
+		"- Review and stage only intended changes before committing. For an authorized push, verify the current branch and intended destination, and use a normal non-force push. Create an authorized PR with guest `gh pr create` for the intended head and base, then report its URL. Do not merge unless separately requested.",
+		"- Before considering a Mac-side push, check the effective push transport without exposing credentials. Mac Git push is SSH-only. For HTTPS use guest Git with the broker by default. If the user specifically requires a Mac-side HTTPS push, explain the limitation and ask before switching to guest Git. Never change a remote or skip hooks to make a push work.",
 	];
 	if (installed.has("chromium") && localBins.includes("playwright")) {
 		lines.push(
@@ -589,7 +591,10 @@ export default function (pi: ExtensionAPI) {
 	const broker = createCredentialBroker(() => uiCtx, attention);
 	const approveRemoval = createRemovalApprover(() => uiCtx, attention);
 	const macHost = process.platform === "darwin";
-	if (macHost) registerHostPackageTool(pi, localCwd, attention);
+	if (macHost) {
+		registerHostPackageTool(pi, localCwd, attention);
+		registerHostGitTool(pi, localCwd, attention);
+	}
 
 	async function startVm(ctx?: ExtensionContext): Promise<VM> {
 		uiCtx = ctx;

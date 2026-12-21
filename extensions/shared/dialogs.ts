@@ -6,11 +6,12 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
  * implementation lazily only when a panel is actually shown (keeps non-TUI imports cheap).
  */
 type Opts = { signal?: AbortSignal; timeout?: number };
+export type PanelSelectOpts = Opts & { blockedKind?: 'question' | 'permission' };
 const impl = () => import('./panel-dialog.ts');
 const native = (ctx: ExtensionContext) =>
 	ctx.mode !== 'tui' || !ctx.hasUI || typeof (ctx.ui as { custom?: unknown }).custom !== 'function';
 
-export async function panelSelect(ctx: ExtensionContext, title: string, options: string[], opts?: Opts) {
+export async function panelSelect(ctx: ExtensionContext, title: string, options: string[], opts?: PanelSelectOpts) {
 	return native(ctx) ? ctx.ui.select(title, options, opts) : (await impl()).panelSelect(ctx, title, options, opts);
 }
 export async function panelConfirm(ctx: ExtensionContext, title: string, message: string, opts?: Opts) {
@@ -29,7 +30,7 @@ export async function panelView(ctx: ExtensionContext, title: string, text: stri
 }
 /** ctx.ui-shaped facade: `ctx.ui.select(…)` becomes `panelUi(ctx).select(…)`. */
 export const panelUi = (ctx: ExtensionContext) => ({
-	select: (title: string, options: string[], opts?: Opts) => panelSelect(ctx, title, options, opts),
+	select: (title: string, options: string[], opts?: PanelSelectOpts) => panelSelect(ctx, title, options, opts),
 	confirm: (title: string, message: string, opts?: Opts) => panelConfirm(ctx, title, message, opts),
 	input: (title: string, placeholder?: string, opts?: Opts) => panelInput(ctx, title, placeholder, opts),
 	editor: (title: string, prefill?: string) => panelEditor(ctx, title, prefill),
