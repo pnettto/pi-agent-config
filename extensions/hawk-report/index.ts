@@ -13,7 +13,7 @@ import {panelUi,withPanelDialogs} from '../shared/dialogs.ts';
 import {notePermPrompt,permAllows,PERMS_HINT,registerPermItems} from '../shared/perms.ts';
 import {operations,operationNames,describeOperations,planRequest,loadSource,describePlan,executeRequest,finishResult,parseApiArgs,formatApiResult} from './api.mjs';
 
-const exec=promisify(execFile),stateDir=join(homedir(),'.pi','agent','hawk-reports'),base='https://hawk.pnetto.store';
+const exec=promisify(execFile),stateDir=join(homedir(),'.pi','agent','hawk-reports'),base='https://hawk.pnetto.space';
 const labels={'Private note':'note','Journal note (dated)':'journal','Daily task(s)':'task','Upload file':'file','Notepad note (undated)':'notepad','Pi report':'report','Check report on Hawk (read-only)':'check','Posting status':'status','Hawk API operation (advanced)':'api'};
 const help='/hawk note|journal|task|file|notepad|report|check|status [text/path] [--date YYYY-MM-DD] [--title "Title"] [--file path] [--time HH:MM]\n/hawk api <operation> [key=value ...] [--body JSON] [--file path]  (/hawk api help lists operations)';
 

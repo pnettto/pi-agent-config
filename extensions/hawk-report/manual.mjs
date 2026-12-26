@@ -45,6 +45,6 @@ export async function sendHawk({ctx,input,signal,login,report,update=()=>{},allo
  }
  signal?.throwIfAborted();update(`Posting ${action}`);
  const token=await login(signal);signal?.throwIfAborted();
- const result=await postItem('https://hawk.pnetto.store',token,item,signal);
+ const result=await postItem('https://hawk.pnetto.space',token,item,signal);
  return {status:'published',action,...(date?{date}:{}),...(result?.id?{id:result.id}:{}),...(result?.name?{name:result.name}:{}),...(typeof result?.size==='number'?{size:result.size}:{})};
 }

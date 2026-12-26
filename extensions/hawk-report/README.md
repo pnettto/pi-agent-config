@@ -79,7 +79,7 @@ Generation is independently implemented in `../report/`; it sends session text o
 
 ## Security and persistence
 
-- Origin: https://hawk.pnetto.store . Password: macOS Keychain service `pi-hawk-password`, account = macOS username. Password/token stay in memory, never in model prompts or logs.
+- Origin: https://hawk.pnetto.space . Password: macOS Keychain service `pi-hawk-password`, account = macOS username. Password/token stay in memory, never in model prompts or logs.
 - Posting state/locks/settings: `~/.pi/agent/hawk-reports/`. Generator-owned cache: `~/.pi/agent/reports/`.
 - Report writes use a per-day local lock and revision checks (`baseRev: 0` on creation, current revision on updates). Replacement discovery avoids creating another note on a later explicit publish after a lost response. No operation restores or edits a note already known to be trashed; automatic posting cannot create replacement notes.
 - Private notes, notepad notes and journal entries explicitly use `isPublic: false` in the notes collection. Tasks use the authenticated daily-log endpoint. File uploads are not marked public or inline.
